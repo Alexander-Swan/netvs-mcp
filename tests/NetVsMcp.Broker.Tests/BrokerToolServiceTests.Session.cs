@@ -1,5 +1,6 @@
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts;
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace NetVsMcp.Broker.Tests;
@@ -254,6 +255,44 @@ public sealed partial class BrokerToolServiceTests
 
         Assert.True(response.Success);
         Assert.Equal(targetProjectRoot, response.Value!.RootPath);
+    }
+
+    [Fact]
+    public async Task GitContext_ReturnsRequestedFilesWhenStatusOutputExceedsPipeCapacity()
+    {
+        var root = Directory.CreateTempSubdirectory("NetVsMcp GitContext ");
+        try
+        {
+            using var git = Process.Start(new ProcessStartInfo
+            {
+                FileName = "git",
+                ArgumentList = { "-C", root.FullName, "init", "--quiet" },
+                UseShellExecute = false,
+                CreateNoWindow = true
+            })!;
+            await git.WaitForExitAsync();
+            Assert.Equal(0, git.ExitCode);
+
+            var suffix = new string('x', 120) + ".txt";
+            for (var index = 0; index < 1024; index++)
+            {
+                File.WriteAllText(Path.Combine(root.FullName, $"{index:D4}-{suffix}"), string.Empty);
+            }
+
+            var runtime = CreateRuntime();
+            runtime.Sessions.Register(CreateRegistration("vs-1", "App", Path.Combine(root.FullName, "App.slnx"), isActive: true));
+            runtime.Connections.AddOrUpdate("vs-1", new FakeVisualStudioSessionRpc("Editor.cs"));
+
+            var response = await runtime.Tools.GitContext(rootPath: root.FullName, maxFiles: 2, sessionId: "vs-1");
+
+            Assert.True(response.Success, response.Message);
+            Assert.True(response.Value!.Supported, response.Value.Message);
+            Assert.Equal(new[] { $"0000-{suffix}", $"0001-{suffix}" }, response.Value.ChangedFiles);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 
     [Fact]

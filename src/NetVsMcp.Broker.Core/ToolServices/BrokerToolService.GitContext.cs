@@ -31,25 +31,31 @@ internal sealed partial class BrokerToolService
             {
                 var solution = await connection.SolutionInfoAsync(ct);
                 var searchRoot = ResolveSearchRoot(rootPath, solution);
-                return ReadGitContext(searchRoot, maxFiles);
+                return await ReadGitContextAsync(searchRoot, maxFiles, ct);
             },
             cancellationToken,
             rootPath: GetRoutableWorkspacePath(rootPath));
     }
 
-    private static GitContextResult ReadGitContext(string rootPath, int maxFiles)
+    private static async Task<GitContextResult> ReadGitContextAsync(
+        string rootPath,
+        int maxFiles,
+        CancellationToken cancellationToken)
     {
         try
         {
-            using var process = new Process();
-            process.StartInfo = new ProcessStartInfo
+            cancellationToken.ThrowIfCancellationRequested();
+            using var process = new Process
             {
-                FileName = "git",
-                Arguments = $"-C \"{rootPath}\" status --short",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "git",
+                    ArgumentList = { "-C", rootPath, "status", "--short" },
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                }
             };
 
             if (!process.Start())
@@ -57,7 +63,16 @@ internal sealed partial class BrokerToolService
                 return new GitContextResult(false, "Unable to start git.", rootPath, []);
             }
 
-            if (!process.WaitForExit(5000))
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(TimeSpan.FromSeconds(5));
+            var outputTask = process.StandardOutput.ReadToEndAsync(deadline.Token);
+            var errorTask = process.StandardError.ReadToEndAsync(deadline.Token);
+            try
+            {
+                await Task.WhenAll(outputTask, errorTask, process.WaitForExitAsync(deadline.Token))
+                    .WaitAsync(deadline.Token);
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
             {
                 try
                 {
@@ -67,17 +82,18 @@ internal sealed partial class BrokerToolService
                 {
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 return new GitContextResult(false, "git status timed out.", rootPath, []);
             }
 
-            var output = process.StandardOutput.ReadToEnd();
-            var error = process.StandardError.ReadToEnd();
+            var output = await outputTask;
+            var error = await errorTask;
             if (process.ExitCode != 0)
             {
                 return new GitContextResult(false, string.IsNullOrWhiteSpace(error) ? "git status failed." : error.Trim(), rootPath, []);
             }
 
-            var changedFiles = output.Split([Environment.NewLine], StringSplitOptions.RemoveEmptyEntries)
+            var changedFiles = output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
                 .Select(line => line.Length > 3 ? line[3..].Trim() : line.Trim())
                 .Where(line => !string.IsNullOrWhiteSpace(line))
                 .Take(maxFiles)
