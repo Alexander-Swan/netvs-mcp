@@ -12,7 +12,7 @@ A subscriber captures the event watermark before issuing a command. Events publi
 
 Publication must not block the Visual Studio UI thread. Buffers are bounded. Overflow, unknown epochs, and cursors older than retained history return an explicit reconciliation requirement. A reconnect obtains a fresh authoritative snapshot and watermark before trusting further events. Missing notifications never cause mutations to be replayed.
 
-The internal VS-to-broker channel is independent of whether an external MCP client supports notifications. Request/response tools remain available; broker wait operations consume internal events and return structured results.
+The internal extension-to-router channel is independent of whether an external MCP client supports notifications. Request/response tools remain available; router wait operations consume internal events and return structured results.
 
 `debug_snapshot(include: [])` exposes the authoritative debugger state with `state.eventCursor` (session ID, epoch, watermark). `debug_status` and the debugger section of `vs_context_snapshot` use the same capture. Follow that cursor with `vs_events`; reconcile gaps with a fresh read-only snapshot. Legacy extensions and modal or stale observations omit the cursor rather than combining independently read state and events.
 
@@ -25,11 +25,11 @@ request-ID deduplication service, or durable operation-history file.
 
 Canceling a wait or reaching a timeout does not prove the IDE command stopped. Preserve the
 original modal-command ID when one is returned; inspect its outcome rather than replaying it.
-These command records belong to the current broker lifetime. After restart, reconcile current
+These command records belong to the current router lifetime. After router restart or handoff, reconcile current
 IDE state; a missing record does not establish whether work executed.
 
 ## Compatibility
 
 New wire members are additive. Features requiring correctness-critical guards or event delivery are negotiated explicitly. Missing support must produce a structured unsupported result instead of silently ignoring a guard. Internal RPC contracts retain their full state; public MCP responses use the reduced representation described in compact-debugger-output.md.
 
-Debugger MCP responses inherit identical child state by default; there is no debugger `compact` parameter. Breakpoint group mutations use a dedicated IDE-side RPC and advertise `breakpointGroupMutation`; an older VSIX returns `unsupported_by_vsix` instead of a broker-side name/location fallback.
+Debugger MCP responses inherit identical child state by default; there is no debugger `compact` parameter. Breakpoint group mutations use a dedicated IDE-side RPC and advertise `breakpointGroupMutation`; an older VSIX returns `unsupported_by_vsix` instead of a router-side name/location fallback.

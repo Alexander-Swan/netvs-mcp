@@ -1,79 +1,63 @@
 # Setup
 
-NetVsMcp is a local-only Visual Studio MCP broker plus VSIX. The broker runs on your Windows machine, exposes MCP over loopback HTTP, and routes requests to registered Visual Studio instances.
+NetVsMcp runs inside the Visual Studio extension. One VS instance hosts the loopback HTTP MCP endpoint and routes requests over named pipes to the other instances. There is no separate broker application to install or start.
 
-Three setup paths exist:
+## Install and upgrade
 
-- **Install (recommended)** -- install the VSIX. It includes the broker payload and can start it from Visual Studio. No separate broker installer is required for normal use.
-- **Standalone broker fallback** -- if the bundled broker cannot be used on a machine, install the broker MSI from the GitHub release assets, then open Visual Studio. The extension will connect to the already-running standalone broker instead of starting its bundled broker.
-- **Build from source (contributors)** -- clone the repo and build/run the broker and VSIX yourself.
+1. Install NetVsMcp from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=AlexSwan.NetVS-mcp), or use the [VSIX release assets](https://github.com/Alexander-Swan/netvs-mcp/releases). Reload Visual Studio when the extension installer requires it.
+2. Open Visual Studio. One loaded extension becomes the router.
+3. On first installation, the NetVsMcp window opens on **Clients** so you can register your MCP client. You can reopen it through **Tools > NetVsMcp**.
+4. Register a detected client or copy manual configuration, then restart or reload your MCP client.
+5. Open solutions and route requests by session ID or full solution path when several instances are available.
 
-The extension targets amd64 Visual Studio 2022 and 2026 installations. The broker is framework-dependent and requires the .NET 10 Desktop Runtime. Optional Test Explorer integration requires supported Visual Studio 18 APIs; CLI tests remain the default backend.
+The extension targets amd64 Visual Studio 2022 and 2026 and runs on .NET Framework 4.7.2. Normal extension use does not require the standalone broker's .NET 10 Desktop Runtime. Optional Test Explorer integration requires supported VS 18 APIs; CLI tests remain the default backend.
 
-## Install (Recommended)
+On upgrade from the old architecture, the extension removes the legacy broker's per-user Windows startup entry and stops verified same-user broker processes from the matching build channel before starting router election. Debug and Release remain isolated. Persisted settings and client endpoint URLs are retained. Do not install or launch the legacy broker MSI as a fallback for this version.
 
-1. **Install the Visual Studio extension**: search for "NetVsMcp" in Visual Studio's Extensions > Manage Extensions, or install it directly from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/). Restart Visual Studio when prompted.
-2. **Open Visual Studio**: the first Visual Studio instance that loads the extension connects to an already-running broker if one exists. If no compatible broker is running, the extension starts the broker bundled inside the VSIX and the broker appears in the Windows tray.
-3. **Register your MCP client**: if no detected MCP client is already registered for the broker endpoint and setup has not already been shown, the status window opens directly on the **Agents** tab so you can register detected clients or copy manual configuration.
-4. **Open a solution**: each Visual Studio instance registers itself with the broker through the per-user named pipe.
-5. Continue with [MCP Client Config](#mcp-client-config) below to point your MCP client at the running broker.
+## Management and settings
 
-If you install the standalone broker MSI, launch the broker from the Start menu or enable its start-at-login option, then open Visual Studio. Visual Studio will connect to that running broker instead of starting the VSIX-bundled one. Standalone broker launches keep standalone controls such as start at login, Exit, and broker self-updates. MSI-installed brokers must not include the VSIX marker file. Brokers running from the VSIX package hide standalone-only controls because the marker file beside the broker executable identifies that copy as part of the Visual Studio extension payload; that payload updates with the extension.
+Click **NetVsMcp (N)** in the VS status bar to open its menu. **Settings** opens the Settings tab directly; **Make this instance master** transfers router ownership without opening the window. It is disabled when this instance is already master or disconnected.
 
-## Build From Source (Contributors)
+**Tools > NetVsMcp** provides:
 
-### Prerequisites
+- **Sessions:** connected Visual Studio instances.
+- **Settings:** HTTP port, log and session-manifest directories, logging level, and optional usage analytics.
+- **Clients:** detected MCP clients, registration backups, and manual configuration for both endpoints.
+- **Statistics:** usage information in Debug builds only.
 
-- Windows with local loopback networking available.
-- Visual Studio 2026 with the Visual Studio extension development workload and VS SDK.
-- .NET SDK compatible with `NetVsMcp.slnx` project target frameworks.
-- PowerShell or another shell that can run `dotnet`.
+Settings apply without restarting VS. Port and directory changes briefly reconnect the router; invalid changes are rejected, and failed startup restores the previous port and directories. If you change the port, update your MCP clients' endpoint URLs. Blank port and directory fields restore the defaults shown in the panel.
 
-### Build
+## Build from source
 
-From the repository root:
+Prerequisites are Windows, Visual Studio extension development tooling, and a .NET SDK compatible with the solution's target frameworks.
 
 ```powershell
 dotnet restore .\NetVsMcp.slnx
-dotnet build .\NetVsMcp.slnx
+.\scripts\build.ps1 -Configuration Debug
 ```
 
-The solution contains the broker app, shared contracts, and the Visual Studio extension project.
+Install the resulting VSIX into an experimental VS profile or launch the VSIX project under the debugger. Open that VS instance to start the endpoint; running the legacy broker project is unnecessary.
 
-### Run The Broker
+Debug uses port **5051**, the `netvs-mcp-debug-*` pipe, and MCP client names `netvs-debug` / `netvs-debug-web-automation`. Release uses port **5050**, the `netvs-mcp-*` pipe, and `netvs` / `netvs-web-automation`. Persisted port overrides take precedence. Debug analytics live under `%LOCALAPPDATA%\NetVsMcp\Debug\Analytics`.
 
-For normal installed usage, open Visual Studio and let the extension start the bundled broker. Contributors can also run the broker project directly:
+Legacy source is retained for compatibility tests. The old application entry point exits without hosting, and standalone publish/MSI targets reject builds. Use the VSIX for deployment; its shared runtime libraries still retain their existing `NetVsMcp.Broker.*` names.
 
-```powershell
-dotnet run --project .\src\NetVsMcp.Broker\NetVsMcp.Broker.csproj
-```
+## Endpoints and MCP client configuration
 
-Debug builds are isolated from an installed Release broker, so you do not need to close the Release tray app before running or debugging a local broker. The Debug broker uses its own default port (`5051`), named pipe (`netvs-mcp-debug-*`), MCP client server names (`netvs-debug` and `netvs-debug-web-automation`), analytics database location, and single-instance guard.
+Release defaults:
 
-By default, the installed app listens only on loopback at:
+| Purpose | URL |
+| --- | --- |
+| Status | `http://127.0.0.1:5050/` |
+| Health | `http://127.0.0.1:5050/health` |
+| Main MCP tools | `http://127.0.0.1:5050/mcp` |
+| Optional debuggee UI/browser tools | `http://127.0.0.1:5050/mcp-wu` |
 
-- Status root: `http://127.0.0.1:5050/`
-- Health check: `http://127.0.0.1:5050/health`
-- MCP HTTP endpoint: `http://127.0.0.1:5050/mcp`
-- MCP web/UI automation endpoint: `http://127.0.0.1:5050/mcp-wu` (rarely used `ui_*`/`web_*` tools only, kept off `/mcp` to keep the default tool list smaller)
+Port **5051 is for contributors only**, used by Debug builds with the same endpoint paths. Normal users use the Release default, **5050**. Existing discovery profiles and endpoint paths remain supported.
 
-Contributor Debug builds use the same paths on port `5051`.
+On **Clients**, use **Register** for a detected client. Existing registrations are recognized by endpoint URL; unrelated configuration is preserved. Configuration backups are enabled by default and can be changed on this tab. Already registered clients do not show a redundant Register action. Manual registration below the client list provides URL and configuration copy actions for both endpoints.
 
-The broker also opens a per-user named pipe for VSIX registration. The tray/status UI is intended to show the running state, MCP registration snippet, and registered Visual Studio sessions.
-
-## MCP Client Config
-
-The easiest path is the broker's **Agents** tab. The broker opens this tab automatically when none of the detected MCP clients are already registered for the broker endpoint and setup has not already been shown. If a detected client is already registered, the broker records setup as complete and stays tray-first. After setup has been shown once, later starts stay tray-first unless you open the status window yourself.
-
-1. Open the broker status window from the Windows tray icon.
-2. Select **Agents**.
-3. Find your MCP client in the detected clients list.
-4. Click **Register**. If the client already points at this broker endpoint under any server name, the button changes to **Update** and updates the existing entry.
-5. Restart or reload your MCP client so it reads the updated config.
-
-The Agents tab can register NetVsMcp directly into a known client's own config file (Claude Desktop, Claude Code CLI, Codex CLI, GitHub Copilot CLI, Cursor, Windsurf, VS Code). It shows only clients detected on this machine and whether NetVsMcp is already registered. Clicking "Register" or "Update" writes the merged config immediately; by default, an existing file is backed up to `<path>.bak` first, overwriting that same backup on later updates. That backup can be disabled with the checkbox in the tab. Use "Open Config" there if you'd rather inspect or edit the file yourself.
-
-To configure a client manually instead, or one the Agents tab doesn't know about yet, add an HTTP MCP server that points at localhost:
+For manual configuration:
 
 ```json
 {
@@ -90,27 +74,24 @@ To configure a client manually instead, or one the Agents tab doesn't know about
 }
 ```
 
-Use `127.0.0.1` or `localhost`; the broker rejects non-loopback hosts. The `netvs-web-automation` entry is optional if you do not need the `ui_*`/`web_*` debuggee automation tools; they are intentionally excluded from `/mcp`. Some clients call this shape `mcpServers`, while others use a TOML or UI equivalent; the important values are HTTP transport plus `http://127.0.0.1:5050/mcp`.
+The second entry is optional. Use loopback hosts such as `127.0.0.1` or `localhost`; do not expose the listener through a proxy or port forwarding. Clients may use JSON, TOML, or a configuration UI; use their HTTP transport with the same endpoint URL.
 
-## Best-Practices Guides
+## Best-practices guides
 
-After configuring the MCP client, use the included NetVsMcp best-practices guides when your agent is about to use a matching tool family. The broker exposes the guide entrypoints as MCP resources such as `guide://netvsmcp/manage-visual-studio.md`; tool-only clients can call `netvs_get_best_practices` with no arguments to list guides and reference files, or with `guide` and optional `file` to read one file.
+The endpoint exposes small guide entrypoints through `guide://netvsmcp/...` resources and `netvs_get_best_practices`. Read the matching entrypoint and only the focused references needed for the operation. These guides supply Visual Studio workflow judgment; users can refine them through their own agent instructions. See the [guide overview](../README.md#best-practices-guides).
 
-The guides are intentionally small entrypoints plus focused references. For normal tool use, read the matching entrypoint first and then only the reference files needed for the current operation. For learning NetVsMcp or creating local skills for an agent, it is reasonable to read more broadly, but those local skills should also use references so they do not load large tool manuals into context for small tasks.
+## Sessions and failover
 
-The MCP server provides the tools; the guides provide the Visual Studio operating judgment. They are not required for the broker to run, but they help agents choose the right session, prefer native IDE operations, and use the build, edit, debug, navigation, and automation tools safely. They are agent-neutral defaults, not locked policy: users can layer their own project or user instructions over the bundled guides through their agent's normal instruction mechanism.
+Every loaded extension participates, including instances without a solution. A per-user, per-channel mutex permits one router and shared persistence writer. Other instances register their IDE state through named pipes.
 
-## VSIX Registration Model
+When the master closes or is killed, a waiting instance takes ownership and rebuilds registrations. Without an explicit handoff, mutex acquisition decides which contender wins; there is no fixed priority among five or any other number of open instances. An explicit Make master action temporarily prefers the selected process.
 
-The Visual Studio extension connects to the local broker through the per-user named pipe when a VS instance starts. If no compatible broker is already running, the first Visual Studio instance starts the broker bundled inside the VSIX; later Visual Studio instances connect to the same tray broker. Each instance registers session information such as the VS process, opened solution, active document, and current debugger state. The broker keeps those registrations in memory and uses solution name/path routing to select the correct VS instance for MCP tool calls. A VSIX-bundled broker exits after it has seen at least one Visual Studio session and no sessions remain; if Visual Studio is still running and the bundled broker process is killed, the extension reconnect loop starts a replacement broker.
-
-When more than one Visual Studio instance is open, MCP calls should include a solution name or solution path whenever the target is not obvious.
+Clients reconnect after a brief endpoint interruption. Reconcile command state before retrying: mutations are never automatically replayed. Closing the final participating VS instance stops the endpoint. See [architecture and migration](extension-hosted-router.md).
 
 ## Troubleshooting
 
-- Broker not running: open Visual Studio with the NetVsMcp extension enabled, then check the Windows tray and `http://127.0.0.1:5050/health`. If you use a standalone broker install, you can still start `NetVsMcp.Broker` directly.
-- Bundled broker blocked by policy: install the standalone broker MSI from the same GitHub release assets, start it manually or at login, then reopen Visual Studio so the VSIX connects to that broker.
-- Endpoint not reachable: confirm port `5050` is free, use `127.0.0.1` or `localhost`, and include `/mcp` for MCP clients.
-- VS instance not registered: make sure the VSIX is installed or running in the experimental Visual Studio instance, then open a solution so the extension has session data to report.
-- Ambiguous solution selection: specify the solution name or full solution path in the MCP request when multiple registered VS instances could match.
-- Stale session: close/reopen the affected Visual Studio instance or restart the broker so registrations are rebuilt.
+- **Endpoint unavailable:** keep at least one VS instance open with the extension loaded, check its status item, and query `/health` on the configured port.
+- **Port conflict:** check Settings and stop unrelated listeners or choose another port. Do not start the legacy broker to recover the endpoint.
+- **Panel waiting for startup:** it retries automatically every three seconds while loaded; no Refresh click is required.
+- **Missing session:** verify the extension is loaded in the intended VS profile. Use an explicit session ID or full solution path when routing.
+- **Upgrade conflict:** update all participating extensions. Cleanup targets matching-channel, same-user legacy brokers; failures are logged for diagnosis and retried on a subsequent VS startup.

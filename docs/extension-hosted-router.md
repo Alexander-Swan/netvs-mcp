@@ -47,6 +47,8 @@ The status-bar shortcut opens a themed menu with direct Settings navigation and 
 
 The standalone application and its tests remain as compatibility fixtures during migration. It is no longer part of the default VSIX payload or extension startup path. Full removal of obsolete standalone packaging requires a separate release transition.
 
+CI, release, and Marketplace workflows validate the extension-hosted runtime assets and reject retired standalone broker payloads. Release publishing uploads the VSIX and its SHA-256 checksum only; the shipped extension DLL and packaged manifest are checked against the intended version. Router-hosting regression tests run alongside the existing runtime and VSIX suites.
+
 ## Visual Studio runtime validation
 
 The VSIX registers the exact embedded command-table resource name and an explicit binding redirect for the SSE servicing assembly. Test-runner binding redirects do not apply inside Visual Studio; package loading and MCP initialization must also be verified in an installed experimental profile. Framework HTTP startup/request failures are persisted to per-process host logs in the configured log directory.

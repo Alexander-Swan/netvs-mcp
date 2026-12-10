@@ -4,7 +4,7 @@ The debugging workflow tools use reduced JSON by default. `debug_snapshot`,
 `debug_wait_for_break`, and `debug_eval_many` no longer expose a `compact` input.
 `get_help.compact` is a separate help-catalog setting and is unchanged.
 
-Internal broker/VSIX RPC contracts retain their full evidence and pause guards.
+Internal router/target-extension RPC contracts retain their full evidence and pause guards.
 Public tool descriptions in `tools/list` and `get_help` describe each projected result.
 
 ## Common rules

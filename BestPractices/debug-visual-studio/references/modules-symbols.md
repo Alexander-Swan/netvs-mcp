@@ -34,7 +34,7 @@ debug_wait_for_break({ "include": ["callStack", "modules"], "moduleOptions": { "
 
 `debug_snapshot` accepts the same `modules` section. Pass standalone `module_list` filters inside `moduleOptions` for these snapshot tools. Module collection happens once after reaching break mode; timeouts while running, ended sessions, and modal dialogs omit the section. If the extension lacks the module RPC, the module section returns `supported: false` with update guidance while other sections remain available. See `snapshots-waits.md`.
 
-Older broker/VSIX versions may lack these options or the standalone tool; update both components before using them.
+Older extension versions may lack these options or the standalone tool; update the extension in all participating Visual Studio instances before using them.
 
 When finished, remove or disable breakpoints created for the investigation and continue execution if paused, unless the user asked to leave it paused or stop.
 

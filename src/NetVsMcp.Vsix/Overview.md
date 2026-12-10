@@ -6,18 +6,18 @@ This extension exposes a standard MCP endpoint on loopback (`http://127.0.0.1:50
 
 NetVsMcp does not use repo-local configuration files and does not require separate MCP client configuration for each Visual Studio instance. Register the endpoint once, then target open Visual Studio sessions by session ID, solution path, or solution name.
 
-Click **NetVsMcp** in Visual Studio's status bar for quick access to sessions, settings, MCP client registration, and statistics. **Tools > NetVsMcp** opens the same window. No separate tray process is required.
+Click **NetVsMcp (N)** in Visual Studio's status bar for a themed menu with **Settings**, **Make this instance master**, and access to the management window. **Tools > NetVsMcp** opens the same window for sessions and client registration. Statistics are available in Debug builds only. No separate broker app, MSI, or tray process is required.
 
 ## Setup
 
 The elected router hosts MCP and routes requests; each extension executes IDE operations inside its own Visual Studio instance.
 
-1. Install the NetVsMcp Visual Studio extension.
+1. Install the [NetVsMcp Visual Studio extension](https://marketplace.visualstudio.com/items?itemName=AlexSwan.NetVS-mcp).
 2. Open Visual Studio. The extension starts or connects to the elected router.
-3. Open **Tools > NetVsMcp > Clients** and register your MCP client. You can also configure HTTP manually with the endpoint shown there, usually `http://127.0.0.1:5050/mcp`.
+3. On first installation, the management window opens on **Clients**. You can reopen it through **Tools > NetVsMcp**, select **Clients**, and register your MCP client. You can also configure HTTP manually with the endpoint shown there, usually `http://127.0.0.1:5050/mcp`.
 4. For better results, use the agent-neutral NetVsMcp best-practices guides when an agent is about to use a matching tool family. The endpoint exposes small entrypoints as MCP resources such as `guide://netvsmcp/manage-visual-studio.md`, and tool-only clients can call `netvs_get_best_practices` to list and read entrypoints or focused references.
 
-If the router instance exits, another loaded extension takes over the same endpoint. Clients reconnect after a brief interruption. Closing the final VS instance stops the endpoint.
+If the router instance exits, another loaded extension takes over the same endpoint. Clients reconnect after a brief interruption. Closing the final VS instance stops the endpoint. Settings apply without restarting VS; port and directory changes briefly reconnect the router. Upgrades stop the matching-channel legacy broker and remove its startup entry.
 
 Project source, documentation, issues, and release assets are available in the [NetVsMcp GitHub repository](https://github.com/Alexander-Swan/netvs-mcp).
 

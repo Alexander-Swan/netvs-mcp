@@ -1,64 +1,52 @@
-# VSIX-Bundled Broker Lifecycle Tests
+# Extension-hosted router lifecycle tests
 
-Use these manual regression cases for the broker copy that is bundled inside the Visual Studio extension. These cases do not apply to the standalone MSI broker, which is allowed to keep running without Visual Studio.
+These cases replace the old bundled-broker lifecycle checks. The filename is retained for existing links. The VSIX must not start a separate broker executable.
+
+Use only controlled experimental VS instances and throwaway solutions. Identify exact test process IDs before closing or terminating them; leave other VS instances untouched.
 
 ## Setup
 
-1. Build and install the Debug VSIX into the Experimental Visual Studio hive.
-2. Ensure no `devenv.exe` or `NetVsMcp.Broker.exe` process from a previous Experimental run is still active.
-3. Launch Visual Studio Experimental with a solution, for example:
+1. Build and install the Debug VSIX in an experimental profile.
+2. Open two or more controlled instances with distinct solutions.
+3. Verify one listener on the configured Debug port (default 5051), owned by one test `devenv.exe`.
+4. Verify all test sessions appear in NetVsMcp and the status count matches. No matching-channel legacy broker should remain.
+5. Keep any Release endpoint isolated on its own port (default 5050).
 
-   ```powershell
-   devenv.exe /RootSuffix Exp .\NetVsMcp.slnx
-   ```
+## Normal close and crash takeover
 
-4. Identify the bundled broker process. Its command line should point under the Experimental VS extension directory and include `Broker\NetVsMcp.Broker.exe`.
+1. Record the master process and remaining test process IDs.
+2. Close the master normally. Verify a surviving test instance acquires the listener and all remaining sessions reconnect.
+3. Repeat with forced termination of only the controlled master.
+4. Verify one owner, no replacement broker executable, and no replayed mutations. Reconcile state after any interrupted request.
 
-## Case 1: Single Visual Studio Close Stops Bundled Broker
+There is no fixed successor ordering during normal election. Do not assert a specific survivor unless explicitly requesting a handoff.
 
-1. Start one Experimental Visual Studio instance.
-2. Verify one VSIX-bundled `NetVsMcp.Broker.exe` process is running.
-3. Close that Visual Studio instance normally.
-4. Wait up to 25 seconds.
-5. Verify the bundled broker process disappears.
+## Explicit handoff
 
-Expected result: after the only Visual Studio session closes or disconnects, the VSIX-bundled broker exits.
+1. In a follower, use the status menu's Make this instance master action.
+2. Verify that exact instance becomes listener owner and every VS process remains alive.
+3. Verify the action becomes disabled for the new master.
+4. Repeat using the management-window header.
 
-## Case 2: Last Visual Studio Close Stops Bundled Broker
+## Live settings and panel recovery
 
-1. Start at least three Experimental Visual Studio instances.
-2. Verify only one VSIX-bundled broker process is running.
-3. Close one Visual Studio instance.
-4. Verify the broker process is still running.
-5. Close the remaining Visual Studio instances one by one.
-6. After the last Visual Studio instance closes, wait up to 25 seconds.
-7. Verify the broker process disappears.
+1. Change the HTTP port to an unused test port. Verify the new health endpoint and registrations without restarting VS.
+2. Verify active hints and manual registration URLs follow the new port.
+3. Test log/session directories using temporary locations.
+4. Attempt an occupied port or invalid directory; verify validation preserves the running configuration.
+5. Exercise startup failure rollback with the automated host fixture.
+6. Restore original settings and confirm the old temporary listener is closed.
+7. Open the panel during startup or handoff and verify automatic recovery without clicking Refresh.
 
-Expected result: the bundled broker remains alive while at least one Visual Studio session remains, then exits after the last session is gone.
+## Legacy upgrade cleanup
 
-## Case 3: Broker Kill While Visual Studio Is Running
+1. In an isolated test environment, create the historical per-user Run entry and start a matching-channel legacy broker.
+2. Load the new extension. Verify startup removal and broker exit precede router startup.
+3. Verify another user's process, an opposite-channel broker, and unrelated Run entries are preserved.
+4. Verify missing historical Release startup targets are removed and repeated cleanup is harmless.
 
-1. Start one Experimental Visual Studio instance.
-2. Verify the VSIX-bundled broker process is running and record its process id.
-3. Kill that broker process by process id.
-4. Verify that exact process exits.
-5. Keep Visual Studio open and wait up to 45 seconds.
-6. Verify Visual Studio starts a replacement VSIX-bundled broker process.
+Automated migration tests use a controlled fake broker process to check identity/channel filtering and shutdown without altering installed client configuration.
 
-Expected result: the killed broker process exits. Because Visual Studio is still running, the VSIX reconnect loop starts a replacement bundled broker.
+## Final-instance shutdown
 
-## Case 4: Killing All Visual Studio Instances Stops Bundled Broker
-
-1. Start multiple Experimental Visual Studio instances.
-2. Verify one VSIX-bundled broker process is running.
-3. Kill all Experimental `devenv.exe` processes by process id.
-4. Wait up to 45 seconds.
-5. Verify the bundled broker process disappears.
-
-Expected result: after all Visual Studio processes are gone, the bundled broker exits even if normal VSIX cleanup did not run.
-
-## Notes
-
-- The bundled broker self-exit behavior is gated by the VSIX marker file beside the broker executable.
-- The broker should not self-exit before it has seen at least one Visual Studio session.
-- Standalone broker runs should continue showing standalone controls such as start at login and Exit, and should not use these bundled-broker exit expectations.
+Close all controlled test instances. Verify their listener disappears and no separate broker remains. Check the other channel still works. Clean up temporary settings, files, and processes.

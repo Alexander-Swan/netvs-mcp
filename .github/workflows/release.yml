@@ -100,8 +100,11 @@ jobs:
             throw "Tag $tag already exists on origin."
           }
 
-      - name: Run broker tests
+      - name: Run runtime tests
         run: dotnet test tests/NetVsMcp.Broker.Tests/NetVsMcp.Broker.Tests.csproj -c Release
+
+      - name: Run router hosting tests
+        run: dotnet test tests/NetVsMcp.Hosting.Tests/NetVsMcp.Hosting.Tests.csproj -c Release
 
       - name: Run VSIX tests
         run: dotnet test tests/NetVsMcp.Vsix.Tests/NetVsMcp.Vsix.Tests.csproj -c Release
@@ -113,77 +116,21 @@ jobs:
       - name: Build VSIX
         run: dotnet build src/NetVsMcp.Vsix/NetVsMcp.Vsix.csproj -c Release /p:VersionPrefix=${{ steps.version.outputs.build_prefix }} /p:VersionSuffix=${{ steps.version.outputs.suffix }}
 
-      - name: Build standalone broker MSI
-        run: dotnet build src/NetVsMcp.Installer/NetVsMcp.Installer.wixproj -c Release /p:ProductVersion=${{ steps.version.outputs.build_prefix }} /p:VersionPrefix=${{ steps.version.outputs.build_prefix }} /p:VersionSuffix=${{ steps.version.outputs.suffix }}
-
-      - name: Verify standalone broker MSI payload is not marked as VSIX-bundled
+      - name: Verify extension-only VSIX package
         shell: pwsh
-        run: |
-          $marker = "artifacts/publish/NetVsMcp.Broker/.netvsmcp-vsix-bundled-broker"
-          if (Test-Path $marker) {
-            throw "Standalone broker MSI payload must not contain the VSIX-bundled marker file: $marker"
-          }
-
-      - name: Verify VSIX includes bundled broker
-        shell: pwsh
-        run: |
-          $vsixPath = "src/NetVsMcp.Vsix/bin/Release/net472/NetVsMcp.Vsix.vsix"
-          if (-not (Test-Path $vsixPath)) {
-            throw "VSIX was not produced at $vsixPath."
-          }
-
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $vsixPath))
-          try {
-            $entries = @{}
-            foreach ($entry in $archive.Entries) {
-              $entries[$entry.FullName] = $true
-            }
-
-            $required = @(
-              "Broker/NetVsMcp.Broker.exe",
-              "Broker/NetVsMcp.Broker.dll",
-              "Broker/NetVsMcp.Broker.deps.json",
-              "Broker/NetVsMcp.Broker.runtimeconfig.json",
-              "Broker/.netvsmcp-vsix-bundled-broker",
-              "Broker/BestPractices/manage-visual-studio.md"
-            )
-
-            foreach ($path in $required) {
-              if (-not $entries.ContainsKey($path)) {
-                throw "VSIX is missing required bundled broker payload entry: $path"
-              }
-            }
-          }
-          finally {
-            $archive.Dispose()
-          }
+        run: ./scripts/verify-vsix-package.ps1 -VsixPath "src/NetVsMcp.Vsix/bin/Release/net472/NetVsMcp.Vsix.vsix"
 
       - name: Verify VSIX manifest version
         shell: pwsh
         run: ./scripts/set-vsix-version.ps1 -Version "${{ steps.version.outputs.build_prefix }}" -VsixPath "src/NetVsMcp.Vsix/bin/Release/net472/NetVsMcp.Vsix.vsix"
 
-      - name: Verify shipped binary version matches the intended channel version
-        # Verify the produced binary version before publishing MSI/VSIX assets.
+      - name: Verify shipped extension version matches the intended channel version
         shell: pwsh
         run: |
           $prefix = "${{ steps.version.outputs.build_prefix }}"
           $suffix = "${{ steps.version.outputs.suffix }}"
           $expectedInformational = if ($suffix) { "$prefix-$suffix" } else { $prefix }
-
-          $brokerDll = Get-ChildItem -Recurse -Filter "NetVsMcp.Broker.dll" -Path "src/NetVsMcp.Broker/bin/Release" |
-            Where-Object { $_.FullName -notmatch '\\refs?\\' } |
-            Select-Object -First 1
-          if (-not $brokerDll) {
-            throw "Could not find built NetVsMcp.Broker.dll to verify its version."
-          }
-
-          $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($brokerDll.FullName)
-          Write-Host "NetVsMcp.Broker.dll ProductVersion: $($info.ProductVersion); FileVersion: $($info.FileVersion)"
-
-          if ($info.ProductVersion -notlike "$expectedInformational*") {
-            throw "NetVsMcp.Broker.dll ProductVersion '$($info.ProductVersion)' does not match the intended channel version '$expectedInformational'. Aborting before publishing a mis-versioned release."
-          }
+          ./scripts/verify-vsix-package.ps1 -VsixPath "src/NetVsMcp.Vsix/bin/Release/net472/NetVsMcp.Vsix.vsix" -ExpectedInformationalVersion $expectedInformational
 
       - name: Collect release assets
         shell: pwsh
@@ -194,17 +141,12 @@ jobs:
             throw "NetVsMcp.Vsix.vsix was not produced."
           }
           Copy-Item $vsix.FullName "release-assets/NetVsMcp.Vsix-${{ steps.version.outputs.full }}.vsix"
-          $msi = Get-ChildItem -Recurse -Filter "NetVsMcp.Broker.msi" -Path "src/NetVsMcp.Installer/bin/Release" | Select-Object -First 1
-          if (-not $msi) {
-            throw "NetVsMcp.Broker.msi was not produced."
-          }
-          Copy-Item $msi.FullName "release-assets/NetVsMcp.Broker-${{ steps.version.outputs.full }}.msi"
 
       - name: Generate release asset checksums
         shell: pwsh
         run: |
           # Publish SHA-256 sidecars for downloaded release asset verification.
-          Get-ChildItem -Path release-assets -File | ForEach-Object {
+          Get-ChildItem -Path release-assets -Filter *.vsix -File | ForEach-Object {
             $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             Set-Content -Path "$($_.FullName).sha256" -Value $hash -NoNewline -Encoding ascii
           }
@@ -228,7 +170,7 @@ jobs:
 
           git tag -a $tag -m "Release $full"
           git push origin $tag
-          gh release create $tag release-assets/* --title "NetVsMcp $full" --generate-notes @prerelease
+          gh release create $tag "release-assets/NetVsMcp.Vsix-$full.vsix" "release-assets/NetVsMcp.Vsix-$full.vsix.sha256" --title "NetVsMcp $full" --generate-notes @prerelease
 
       - name: Publish VSIX to Visual Studio Marketplace
         if: inputs.channel == 'release'

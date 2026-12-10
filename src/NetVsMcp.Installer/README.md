@@ -1,4 +1,8 @@
-# NetVsMcp Broker Installer
+# Legacy NetVsMcp Broker Installer
+
+This project is retained for older-release compatibility and tests. **Do not install this MSI for the current architecture.** Install the Visual Studio extension instead; it hosts the MCP endpoint directly and needs no separate broker or tray application. See [current setup](../../docs/SETUP.md).
+
+On upgrade, the extension removes the legacy broker's per-user startup entry and stops verified same-user processes in the matching build channel. The packaging details below describe the retained legacy project, not the current installation path.
 
 This project builds a per-user MSI for the NetVsMcp Broker tray app using WiX Toolset SDK.
 

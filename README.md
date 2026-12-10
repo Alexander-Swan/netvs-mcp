@@ -1,16 +1,16 @@
-﻿# NetVsMcp
+# NetVsMcp
 
 NetVsMcp connects MCP clients to live Visual Studio sessions on your Windows machine. It provides editor buffers, Roslyn navigation, build diagnostics, test execution, and debugger control through an extension-hosted loopback endpoint.
 
-Install the Visual Studio extension once. One VS instance hosts the endpoint and routes calls over named pipes to your other instances. Register your MCP client once, then route calls by session ID, solution path, or solution name.
+Install the Visual Studio extension once. Starting with version 2.5, there is no separate broker app, MSI, or tray process to run. One VS instance hosts the endpoint and routes calls over named pipes to your other instances. Register your MCP client once, then route calls by session ID, solution path, or solution name.
 
 IDE operations run locally. NetVsMcp does not send source code or debugger values to a hosted service; your MCP client's own data handling still applies. Optional usage analytics remain local and are disabled by default. Package searches, restores, and update checks can contact their respective services.
 
 ## Install and connect
 
-1. Install the VSIX from the [releases](https://github.com/Alexander-Swan/netvs-mcp/releases).
+1. Install NetVsMcp from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=AlexSwan.NetVS-mcp), or install a VSIX from the [releases](https://github.com/Alexander-Swan/netvs-mcp/releases).
 2. Open Visual Studio. One extension instance becomes the router; another takes over if that instance exits.
-3. Click **NetVsMcp** in the VS status bar, or choose **Tools > NetVsMcp**. Register your MCP client from **Clients**, or configure HTTP manually:
+3. The window opens on **Clients** on first installation. Reopen it through the **NetVsMcp (N)** status-bar menu or **Tools > NetVsMcp**. Register your MCP client from **Clients**, or configure HTTP manually:
 
 ```json
 {
@@ -18,12 +18,18 @@ IDE operations run locally. NetVsMcp does not send source code or debugger value
     "netvs": {
       "type": "http",
       "url": "http://127.0.0.1:5050/mcp"
+    },
+    "netvs-web-automation": {
+      "type": "http",
+      "url": "http://127.0.0.1:5050/mcp-wu"
     }
   }
 }
 ```
 
-The separate `/mcp-wu` endpoint provides optional debuggee UI and browser automation. Add it as another MCP server if needed. The endpoint is available while at least one VS instance has the extension loaded. Older releases use a standalone broker; see the [architecture migration](docs/extension-hosted-router.md) for compatibility details.
+The `netvs-web-automation` entry is optional: `/mcp-wu` provides debuggee UI and browser automation. Omit that entry if you do not need those tools. Both endpoints are available while at least one VS instance has the extension loaded. Upgrades stop the matching-channel legacy broker and remove its per-user startup entry; existing settings and endpoint URLs are retained. See the [architecture migration](docs/extension-hosted-router.md).
+
+The status-bar menu offers **Settings** and **Make this instance master**. Settings apply without restarting VS; port and directory changes briefly reconnect the router. Statistics are visible in Debug builds only.
 
 See [setup](docs/SETUP.md) for installation, client registration, and troubleshooting, and the [security model](docs/SECURITY.md) for the local trust boundary.
 
@@ -36,7 +42,7 @@ See [setup](docs/SETUP.md) for installation, client registration, and troublesho
 - **Multiple sessions:** discover open instances, route explicitly, follow session events, and pause new automation mutations. Launch requests return an ownership token for later graceful close.
 - **Local records:** inspect tool-call audit metadata and optional aggregate usage analytics without recording full source or debugger values in those stores.
 
-Use `get_help` for current tool descriptions. Add `?profile=debug` (or `manage`, `read`, `edit`, `build`, `test`) to the MCP URL to reduce discovery. Profiles also restrict invocation; session routing, guides, and modal-dialog recovery remain available. `get_help(compact: true, profile: "debug")` provides a smaller help response. `netvs_doctor` checks broker health and, with routing, the selected session.
+Use `get_help` for current tool descriptions. Add `?profile=debug` (or `manage`, `read`, `edit`, `build`, `test`) to the MCP URL to reduce discovery. Profiles also restrict invocation; session routing, guides, and modal-dialog recovery remain available. `get_help(compact: true, profile: "debug")` provides a smaller help response. `netvs_doctor` checks router health and, with routing, the selected session.
 
 ## Tool coverage
 
@@ -72,7 +78,7 @@ Document/editor tools use `path`; navigation, diagnostics, and breakpoint tools 
 
 ## Best-practices guides
 
-The broker exposes focused guides through `netvs_get_best_practices` and resources such as `guide://netvsmcp/manage-visual-studio.md`. List the guides, read the relevant entrypoint, then read only the references needed for the task. User and project instructions can refine these defaults. For learning or skill creation, read references deliberately and keep generated skills as small routers with focused references.
+The endpoint exposes focused guides through `netvs_get_best_practices` and resources such as `guide://netvsmcp/manage-visual-studio.md`. List the guides, read the relevant entrypoint, then read only the references needed for the task. User and project instructions can refine these defaults. For learning or skill creation, read references deliberately and keep generated skills as small routers with focused references.
 
 - [Session routing, projects, and tests](BestPractices/manage-visual-studio.md)
 - [Code navigation and diagnostics](BestPractices/navigate-visual-studio.md)
@@ -94,7 +100,7 @@ MCP client
 
 The elected extension hosts MCP and shared settings/statistics; each VSIX executes IDE operations in its own Visual Studio instance. Dialog inspection runs off the IDE UI thread. A per-user, per-channel mutex selects one router and persistence writer. Surviving instances reconnect and register after takeover; in-flight commands are never automatically replayed.
 
-See the [extension-hosted router](docs/extension-hosted-router.md) for implementation order and lifecycle details. The standalone-host documentation remains for older releases during the transition.
+See the [extension-hosted router](docs/extension-hosted-router.md) for implementation order and lifecycle details. Legacy broker and installer source remains only for compatibility fixtures; it is not part of the current deployment path.
 
 ## Build
 
@@ -108,10 +114,4 @@ dotnet test .\tests\NetVsMcp.Hosting.Tests\NetVsMcp.Hosting.Tests.csproj --no-bu
 dotnet test .\tests\NetVsMcp.Vsix.Tests\NetVsMcp.Vsix.Tests.csproj --no-build
 ```
 
-Debug builds use separate broker defaults so they can run alongside an installed Release broker. See [contributor setup](docs/SETUP.md#run-the-broker).
-
-Build the standalone broker MSI with:
-
-```powershell
-dotnet build .\src\NetVsMcp.Installer\NetVsMcp.Installer.wixproj -c Release
-```
+Port **5051 is for contributors only**, used by Debug builds. Normal users use the Release default, **5050**. The configurations have separate pipes, ownership, and analytics. See [contributor setup](docs/SETUP.md#build-from-source). Build and load the VSIX to run the current architecture; no separate broker launch is required.

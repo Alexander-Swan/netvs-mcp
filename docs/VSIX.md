@@ -2,25 +2,25 @@
 
 ## Role and packaging
 
-`NetVsMcp.Vsix` runs inside each Visual Studio instance and executes IDE operations using the Visual Studio SDK, Roslyn, and debugger APIs. It does not host MCP. The broker hosts the loopback HTTP MCP endpoints and routes requests over a per-user named pipe.
+`NetVsMcp.Vsix` runs inside each Visual Studio instance and executes IDE operations using the Visual Studio SDK, Roslyn, and debugger APIs. One elected extension also hosts the loopback HTTP MCP endpoints and shared persistence. Other instances connect through a per-user, per-channel named pipe.
 
 The extension targets `net472` and packages for amd64 Visual Studio installations in the manifest range `[17.0,19.0)` (Visual Studio 2022 and 2026). Individual features can require newer IDE APIs; optional Test Explorer integration requires the supported VS 18 API shape. A matching installation range does not guarantee every engine or backend supports every feature.
 
-Building the VSIX requires Visual Studio extension development tooling. The build publishes the broker into the VSIX payload. The `.netvsmcp-vsix-bundled-broker` marker identifies this copy, which is updated with the extension. The standalone MSI broker is packaged separately and remains user-managed.
+Building the VSIX requires Visual Studio extension development tooling. The VSIX packages the managed router runtime and its dependencies, not a separate broker executable. Legacy broker and MSI projects remain compatibility fixtures. During upgrade, matching-channel, same-user legacy broker processes and their startup entry are cleaned up before election.
 
 See [the manifest](../src/NetVsMcp.Vsix/source.extension.vsixmanifest), [the project](../src/NetVsMcp.Vsix/NetVsMcp.Vsix.csproj), and [setup](SETUP.md).
 
 ## Registration and reconnect
 
-On initialization, the extension captures its process and solution state, connects to the broker, registers the Visual Studio session, and starts heartbeat and state publication. If no compatible broker is running, it starts the bundled broker. Disconnects trigger reconnect attempts; disposal unregisters the session when possible.
+On initialization, the extension captures its process and solution state, participates in router election, registers with the elected router, and starts heartbeat and state publication. A dedicated thread holds the ownership mutex until listener and persistence cleanup completes. Followers reconnect and compete for ownership if the master exits. The header and status menu support explicit handoff. Disposal unregisters the session when possible.
 
-The pipe is scoped to the Windows user. Registration includes the Visual Studio process, solution, active document, and debugger state. The broker can route to several registered instances; callers should select an exact session or solution path when more than one instance is plausible.
+The pipe is scoped to the Windows user. Registration includes the Visual Studio process, solution, active document, and debugger state. The router can route to several registered instances; callers should select an exact session or solution path when more than one instance is plausible.
 
 Solution, active-window, debugger, build, and document-save observations are published through the existing connection. Publication is bounded and does not rely on MCP client notification support. Reconnects and event gaps require fresh authoritative state; commands are not replayed automatically. See the [event and operation contract](event-operation-contract.md).
 
 ## RPC surface
 
-The connection carries registration calls from the extension to the broker and IDE capability calls from the broker to the extension. Public MCP tool names use snake_case; internal StreamJsonRpc methods use names such as `DocumentReadAsync`, `BuildSolutionAsync`, and `DebugStatusAsync`.
+The connection carries registration calls from participating extensions to the router and IDE capability calls from the router to the target extension. Public MCP tool names use snake_case; internal StreamJsonRpc methods use names such as `DocumentReadAsync`, `BuildSolutionAsync`, and `DebugStatusAsync`.
 
 The current wire contracts and methods are defined in:
 
@@ -41,6 +41,6 @@ Contracts target both `net10.0` and `netstandard2.0`. The extension also uses lo
 - **Exception settings:** the extension reads and updates settings through `EnvDTE90.Debugger3` when available. Unsupported debugger APIs return explicit evidence.
 - **Tests:** CLI is the default backend. Explicit Test Explorer requests use the optional IDE adapter and never silently fall back to CLI. Native test IDs are selection evidence for the current discovery context; CLI results retain their own run identity.
 - **Coverage:** structured line coverage is attached to a specific CLI test run and requires a compatible Coverlet setup. Results are paged and disclose missing or truncated evidence.
-- **Modal dialogs:** the broker inspects dialogs through Windows UI Automation so it can recover while the extension's UI thread is blocked. A modal response does not establish command completion.
+- **Modal dialogs:** the router inspects dialogs through Windows UI Automation so it can recover while the extension's UI thread is blocked. A modal response does not establish command completion.
 
 Engine/backend prerequisites and older-extension compatibility are reported explicitly. Missing correctness-critical guards must not fall back to unguarded execution. Consult the focused [product guides](../README.md#best-practices-guides) before choosing a workflow.
