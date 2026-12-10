@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Broker.Services;
+using System.ComponentModel.Design;
 
 namespace NetVsMcp.Vsix;
 
@@ -12,14 +14,17 @@ namespace NetVsMcp.Vsix;
 [Guid(PackageGuidString)]
 [ProvideAutoLoad(VSConstants.UICONTEXT.NoSolution_string, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExists_string, PackageAutoLoadFlags.BackgroundLoad)]
+[ProvideToolWindow(typeof(RouterToolWindow))]
+[ProvideMenuResource("NetVsMcpCommands.CTMENU", 2)]
 public sealed class NetVsMcpPackage : AsyncPackage
 {
     public const string PackageGuidString = "8e51bd56-6a22-4461-a578-b23c67fbc087";
 
     private BrokerRegistrationLifecycle? lifecycle;
-    private BrokerStatusInfoBarService? brokerNotificationService;
     private DebuggerCapabilityService? debuggerService;
     private BuildCapabilityService? buildService;
+    private ExtensionRouterHost? routerHost;
+    private RouterStatusBar? statusBar;
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
@@ -42,24 +47,27 @@ public sealed class NetVsMcpPackage : AsyncPackage
             new AutomationCapabilityService(this),
             new SolutionCapabilityService(this, debuggerService.Events));
         var capabilityRpcTarget = new VisualStudioCapabilityRpcTarget(capabilities, snapshotProvider);
-        brokerNotificationService = new BrokerStatusInfoBarService(this);
-        var brokerLauncher = new BundledBrokerProcessLauncher();
-
+        var notification = new RouterConnectionNotification();
+        routerHost = new ExtensionRouterHost();
+        routerHost.Start();
         lifecycle = new BrokerRegistrationLifecycle(
             snapshotProvider,
             capabilities,
             stateMonitor,
-            new NamedPipeBrokerConnectionFactory(
+            new ExtensionRouterConnectionFactory(
                 BrokerPipeName.CurrentUserDefault(),
-                capabilityRpcTarget,
-                new BrokerInstallationDetector(brokerLauncher),
-                brokerLauncher),
-            brokerNotificationService,
+                capabilityRpcTarget),
+            notification,
             debuggerService.Events);
 
         stateMonitor.StateChanged += (_, args) => debuggerService?.Events.Publish(args.Kind.ToString());
 
         await lifecycle.StartAsync(cancellationToken);
+        var commands = await GetServiceAsync(typeof(IMenuCommandService)) as OleMenuCommandService;
+        commands?.AddCommand(new MenuCommand((_, _) => OpenManagement(),
+            new CommandID(new Guid("f10e0b76-1e27-41eb-8b77-a62b08c93fab"), 0x0100)));
+        try { statusBar = new RouterStatusBar(routerHost, notification, OpenManagement); }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("NetVsMcp status item unavailable: {0}", ex); }
     }
 
     protected override void Dispose(bool disposing)
@@ -68,17 +76,26 @@ public sealed class NetVsMcpPackage : AsyncPackage
         {
             lifecycle?.Dispose();
             lifecycle = null;
+            routerHost?.Dispose();
+            routerHost = null;
             JoinableTaskFactory.Run(async () =>
             {
                 await JoinableTaskFactory.SwitchToMainThreadAsync();
+                statusBar?.Dispose();
+                statusBar = null;
                 debuggerService?.Dispose();
                 buildService?.Dispose();
                 buildService = null;
                 debuggerService = null;
             });
-            brokerNotificationService = null;
         }
 
         base.Dispose(disposing);
+    }
+
+    private void OpenManagement()
+    {
+        JoinableTaskFactory.RunAsync(async () =>
+            await ShowToolWindowAsync(typeof(RouterToolWindow), 0, true, DisposalToken));
     }
 }

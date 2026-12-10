@@ -33,7 +33,7 @@ internal sealed class VsSessionDispatcher : IVsSessionDispatcher
         CancellationToken cancellationToken,
         TimeSpan? timeout = null)
     {
-        ArgumentNullException.ThrowIfNull(operation);
+        if (operation is null) throw new ArgumentNullException(nameof(operation));
         cancellationToken.ThrowIfCancellationRequested();
 
         var route = _sessions.Resolve(target);
@@ -108,6 +108,10 @@ internal sealed class VsSessionDispatcher : IVsSessionDispatcher
             throw;
         }
         catch (SessionMutationConflictException ex)
+        {
+            return VsSessionDispatchResult<T>.Failed(VsSessionDispatchFailureReason.MutationConflict, ex.Message, route.Session);
+        }
+        catch (RemoteRpcException ex) when ((int?)ex.ErrorCode == VsRpcErrorCodes.MutationConflict)
         {
             return VsSessionDispatchResult<T>.Failed(VsSessionDispatchFailureReason.MutationConflict, ex.Message, route.Session);
         }

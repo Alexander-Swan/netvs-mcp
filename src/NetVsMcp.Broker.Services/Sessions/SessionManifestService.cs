@@ -39,7 +39,7 @@ internal sealed class SessionManifestService : ISessionManifestService
 
     public void Sync(IReadOnlyCollection<VsSessionInfo> sessions)
     {
-        ArgumentNullException.ThrowIfNull(sessions);
+        if (sessions is null) throw new ArgumentNullException(nameof(sessions));
 
         Directory.CreateDirectory(SessionsDirectory);
         var liveFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

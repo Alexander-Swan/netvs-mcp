@@ -78,7 +78,14 @@ internal sealed class BrokerSettingsStore : IBrokerSettingsStore
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(updated, SerializerOptions));
+            var temporary = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temporary, JsonSerializer.Serialize(updated, SerializerOptions));
+                if (File.Exists(FilePath)) File.Replace(temporary, FilePath, null);
+                else File.Move(temporary, FilePath);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
     }
 

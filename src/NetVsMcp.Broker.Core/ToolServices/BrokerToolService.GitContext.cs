@@ -50,7 +50,7 @@ internal sealed partial class BrokerToolService
                 StartInfo = new ProcessStartInfo
                 {
                     FileName = "git",
-                    ArgumentList = { "-C", rootPath, "status", "--short" },
+                    Arguments = "-C " + ProcessArguments.Quote(rootPath) + " status --short",
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -76,7 +76,11 @@ internal sealed partial class BrokerToolService
             {
                 try
                 {
+#if NET472
+                    process.Kill();
+#else
                     process.Kill(entireProcessTree: true);
+#endif
                 }
                 catch (InvalidOperationException)
                 {

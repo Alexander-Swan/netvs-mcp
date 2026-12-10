@@ -44,8 +44,10 @@ internal static class UsageSummaryAggregator
 
     private static string CreateIsoWeekBucket(DateTime date)
     {
-        var week = ISOWeek.GetWeekOfYear(date);
-        var year = ISOWeek.GetYear(date);
+        // The Thursday identifies the ISO week year, including dates near New Year.
+        var thursday = date.AddDays(3 - ((int)date.DayOfWeek + 6) % 7);
+        var year = thursday.Year;
+        var week = (thursday.DayOfYear - 1) / 7 + 1;
         return FormattableString.Invariant($"{year}-W{week:00}");
     }
 

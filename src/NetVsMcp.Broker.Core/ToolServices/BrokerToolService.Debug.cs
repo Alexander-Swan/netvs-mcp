@@ -153,7 +153,7 @@ internal sealed partial class BrokerToolService
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        if (!Enum.IsDefined(stepKind))
+        if (!Enum.IsDefined(typeof(DebugStepKind), stepKind))
         {
             return Task.FromResult(ToolResponse<DebuggerStateInfo>.Fail("Debug step kind is invalid."));
         }
@@ -1533,7 +1533,7 @@ internal sealed partial class BrokerToolService
     {
         var response = await operation;
         if (!response.Success || response.Value?.Supported != true) return response;
-        var metadata = response.Metadata is null ? new Dictionary<string, string>() : new Dictionary<string, string>(response.Metadata);
+        var metadata = response.Metadata is null ? new Dictionary<string, string>() : response.Metadata.ToDictionary(pair => pair.Key, pair => pair.Value);
         metadata["nextActions"] = "Read debug_wait_for_break with callStack. VSTest can first pause in Microsoft.VisualStudio.TestPlatform.Execution.DebuggerBreakpoint.WaitForDebugger/Break; continue once only when that entry shim is confirmed, then wait for the intended test-method breakpoint. Inspect unexpected exceptions or other stops instead of continuing blindly.";
         return response with { Metadata = metadata };
     }

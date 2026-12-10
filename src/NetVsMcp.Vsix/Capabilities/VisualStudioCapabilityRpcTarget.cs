@@ -17,6 +17,13 @@ internal static class VsCapabilityRpcErrorCodes
 
 internal sealed class VisualStudioCapabilityRpcTarget
 {
+    private readonly NetVsMcp.Broker.Services.SessionMutationCoordinator mutations = new();
+    public Task<NetVsMcp.Contracts.SessionAutomationControl> SessionAutomationControlAsync(bool? paused, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var state = mutations.Inspect("local", paused);
+        return Task.FromResult(new NetVsMcp.Contracts.SessionAutomationControl(SessionIdentity.CurrentProcessSessionId(), state.Paused, state.Active));
+    }
     public Task<NetVsMcp.Contracts.BreakpointGroupOperationResult> BreakpointGroupMutateAsync(NetVsMcp.Contracts.BreakpointGroupMutationRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.BreakpointGroupMutateAsync(request, cancellationToken), nameof(BreakpointGroupMutateAsync));
     private SolutionCapabilityService ExplorerSolution => capabilities.Solution as SolutionCapabilityService
@@ -244,7 +251,7 @@ internal sealed class VisualStudioCapabilityRpcTarget
         InvokeAsync(() => navigation.CodeRenameSymbolPreviewAsync(request, cancellationToken), nameof(CodeRenameSymbolPreviewAsync));
 
     public Task<RenameSymbolApplyResult> CodeRenameSymbolApplyAsync(RenameSymbolRequest request, CancellationToken cancellationToken) =>
-        navigation.CodeRenameSymbolApplyAsync(request, cancellationToken);
+        InvokeAsync(() => navigation.CodeRenameSymbolApplyAsync(request, cancellationToken), nameof(CodeRenameSymbolApplyAsync));
 
     public Task<CallHierarchyResult> CallHierarchyGetAsync(CallHierarchyRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => navigation.CallHierarchyGetAsync(request, cancellationToken), nameof(CallHierarchyGetAsync));
@@ -261,7 +268,8 @@ internal sealed class VisualStudioCapabilityRpcTarget
     public Task<CodeActionsApplyResult> CodeActionsPreviewAsync(CodeActionsApplyRequest request, CancellationToken cancellationToken)
     {
         request.PreviewOnly = true;
-        return CodeActionsApplyVerifiedAsync(request, cancellationToken);
+        if (string.IsNullOrWhiteSpace(request.ActionId)) throw new ArgumentException("actionId is required for guarded application.");
+        return InvokeAsync(() => codeActions.CodeActionsApplyAsync(request, cancellationToken), nameof(CodeActionsPreviewAsync));
     }
 
     public Task<CodeActionsApplyResult> CodeActionsRevertAsync(NetVsMcp.Contracts.CodeActionRecoveryRequest request, CancellationToken cancellationToken) =>
@@ -620,7 +628,7 @@ internal sealed class VisualStudioCapabilityRpcTarget
         InvokeAsync(() => solution.TestRunAsync(request, cancellationToken), nameof(TestRunAsync));
 
     public Task<TestDebugResult> TestDebugAsync(TestDebugRequest request, CancellationToken cancellationToken) =>
-        solution.TestDebugAsync(request, cancellationToken);
+        InvokeAsync(() => solution.TestDebugAsync(request, cancellationToken), nameof(TestDebugAsync));
 
     public Task<TestDebugResult> TestDebugOwnedAsync(TestDebugRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => solution.TestDebugAsync(request, cancellationToken), nameof(TestDebugOwnedAsync));
@@ -656,12 +664,16 @@ internal sealed class VisualStudioCapabilityRpcTarget
     // shape the 3 legacy methods above return, and unlogged on the VSIX side. Routing every
     // delegate through this single helper means a new tool method gets the same protection for
     // free, without every capability author needing to remember to catch locally.
-    private static async Task<T> InvokeAsync<T>(Func<Task<T>> operation, string rpcMethodName)
+    private async Task<T> InvokeAsync<T>(Func<Task<T>> operation, string rpcMethodName)
     {
         try
         {
+            using var mutation = NetVsMcp.Broker.Services.CoordinatedSessionRpc.IsReadOnly(rpcMethodName)
+                ? null : mutations.Enter("local", rpcMethodName);
             return await operation().ConfigureAwait(false);
         }
+        catch (NetVsMcp.Broker.Services.SessionMutationConflictException ex)
+        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.VsRpcErrorCodes.MutationConflict }; }
         catch (OperationCanceledException)
         {
             throw;

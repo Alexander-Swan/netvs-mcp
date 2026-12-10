@@ -97,14 +97,14 @@ internal sealed class DialogAwareSessionDispatcher(
     public async Task<DebuggerStateInfo> ReadDebugStateAsync(VsSessionInfo session, IVisualStudioSessionRpc connection,
         CancellationToken cancellationToken, DebuggerStateInfo? fallbackState = null)
     {
-        var timestamp = Environment.TickCount64;
+        var timestamp = (System.Diagnostics.Stopwatch.GetTimestamp() / (System.Diagnostics.Stopwatch.Frequency / 1000));
         IReadOnlyList<DialogInfo> found;
         if (recentProbes.TryGetValue(session.SessionId, out var cached) && cached.Dialogs.Count == 0 && timestamp - cached.Timestamp < 500)
             found = cached.Dialogs;
         else
         {
             found = await ProbeAsync(session.ProcessId, cancellationToken);
-            recentProbes[session.SessionId] = (Environment.TickCount64, found);
+            recentProbes[session.SessionId] = ((System.Diagnostics.Stopwatch.GetTimestamp() / (System.Diagnostics.Stopwatch.Frequency / 1000)), found);
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (found.Count > 0) return ModalState(session, found);
@@ -203,7 +203,7 @@ internal sealed class DialogAwareSessionDispatcher(
         }
         var found = await ProbeAsync(session.ProcessId, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        recentProbes[session.SessionId] = (Environment.TickCount64, found);
+        recentProbes[session.SessionId] = ((System.Diagnostics.Stopwatch.GetTimestamp() / (System.Diagnostics.Stopwatch.Frequency / 1000)), found);
         DebugOperationInfo? operation = null;
         if (entry is not null)
         {

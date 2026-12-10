@@ -72,13 +72,12 @@ internal sealed class VisualStudioLauncher
 
         if (!string.IsNullOrWhiteSpace(solutionPath))
         {
-            startInfo.ArgumentList.Add(solutionPath);
+            startInfo.Arguments = ProcessArguments.Quote(solutionPath!);
         }
 
         if (experimental)
         {
-            startInfo.ArgumentList.Add("/rootsuffix");
-            startInfo.ArgumentList.Add("Exp");
+            startInfo.Arguments += " /rootsuffix Exp";
         }
 
         Process process;
@@ -181,7 +180,8 @@ internal sealed class VisualStudioLauncher
                 vswhereProcess.WaitForExit(10000);
 
                 var candidates = output
-                    .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(path => path.Trim())
                     .Where(path => File.Exists(path) && string.Equals(Path.GetFileName(path), "devenv.exe", StringComparison.OrdinalIgnoreCase))
                     .ToArray();
 

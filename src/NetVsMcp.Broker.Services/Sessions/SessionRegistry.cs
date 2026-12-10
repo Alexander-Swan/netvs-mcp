@@ -53,7 +53,7 @@ public sealed class SessionRegistry
 
     public ToolResponse Register(VsSessionRegistration registration)
     {
-        ArgumentNullException.ThrowIfNull(registration);
+        if (registration is null) throw new ArgumentNullException(nameof(registration));
 
         var session = new VsSessionInfo(
             registration.SessionId,
@@ -87,7 +87,7 @@ public sealed class SessionRegistry
 
     public ToolResponse Update(VsSessionUpdate update)
     {
-        ArgumentNullException.ThrowIfNull(update);
+        if (update is null) throw new ArgumentNullException(nameof(update));
 
         lock (_gate)
         {
@@ -300,7 +300,7 @@ public sealed class SessionRegistry
 
     public IDisposable BeginDispatch(string sessionId)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        if (string.IsNullOrWhiteSpace(sessionId)) throw new ArgumentException("Value cannot be blank.", nameof(sessionId));
 
         lock (_gate)
         {

@@ -63,6 +63,7 @@ public class CoordinatedSessionRpc : DispatchProxy
         "BuildCancelAsync", "DebugBreakAsync", "TestExplorerCancelAsync"
     };
     private IVisualStudioSessionRpc target = null!;
+    internal static bool IsReadOnly(string method) => Reads.Contains(method);
     private SessionMutationCoordinator coordinator = null!;
     private string sessionId = null!;
 
@@ -79,7 +80,7 @@ public class CoordinatedSessionRpc : DispatchProxy
 
     protected override object? Invoke(MethodInfo? method, object?[]? args)
     {
-        ArgumentNullException.ThrowIfNull(method);
+        if (method is null) throw new ArgumentNullException(nameof(method));
         if (Reads.Contains(method.Name)) return InvokeTarget(method, args);
         var lease = coordinator.Enter(sessionId, method.Name);
         try

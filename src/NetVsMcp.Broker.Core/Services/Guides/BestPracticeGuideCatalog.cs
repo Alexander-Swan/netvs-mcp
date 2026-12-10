@@ -138,7 +138,7 @@ internal sealed class BestPracticeGuideCatalog
 
             foreach (var path in Directory.EnumerateFiles(guideDirectory, "*.md", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
             {
-                var relativePath = Path.GetRelativePath(guideDirectory, path).Replace('\\', '/');
+                var relativePath = PortablePath.GetRelativePath(guideDirectory, path).Replace('\\', '/');
                 var guidePath = $"{guideName}/{relativePath}";
                 if (!files.Any(file => string.Equals(file.Path, guidePath, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -260,6 +260,8 @@ internal sealed class BestPracticeGuideCatalog
 
     private static IEnumerable<string> CandidateRoots()
     {
+        var assemblyDirectory = Path.GetDirectoryName(typeof(BestPracticeGuideCatalog).Assembly.Location);
+        if (!string.IsNullOrWhiteSpace(assemblyDirectory)) yield return assemblyDirectory!;
         yield return AppContext.BaseDirectory;
         yield return Directory.GetCurrentDirectory();
 

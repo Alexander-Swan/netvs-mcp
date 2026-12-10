@@ -328,7 +328,7 @@ internal sealed partial class BrokerToolService
         var document = XDocument.Load(projectPath);
         var targetFrameworks = document.Descendants()
             .Where(element => element.Name.LocalName is "TargetFramework" or "TargetFrameworks")
-            .SelectMany(element => (element.Value ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .SelectMany(element => (element.Value ?? string.Empty).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(value => value.Trim()).Where(value => value.Length > 0))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 

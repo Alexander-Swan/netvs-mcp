@@ -82,7 +82,8 @@ public sealed class BrokerRuntime
         Tools = new BrokerToolService(this, inspectionResponseFormatter ?? new InspectionResponseFormatter());
         _httpHost = new LocalMcpHttpHost(options, Tools, BestPracticeGuides,
             responseFormatter ?? new CompactMcpResponseFormatter());
-        _registrationPipeListener = new VsixRegistrationPipeListener(options, sessions, Connections, _shutdownPolicy);
+        _registrationPipeListener = new VsixRegistrationPipeListener(options, sessions, Connections, _shutdownPolicy,
+            new RouterManagementService(this, settingsStore));
         Sessions.SessionsChanged += OnSessionsChanged;
         Sessions.SessionConnected += OnSessionConnected;
     }
@@ -202,6 +203,7 @@ public sealed class BrokerRuntime
     }
 
     public event EventHandler? PendingSettingsChanged;
+    internal event EventHandler? Stopped;
 
     private void UpdatePendingSetting(Func<BrokerSettings, BrokerSettings> mutate, string description)
     {
@@ -290,22 +292,31 @@ public sealed class BrokerRuntime
 
     public async Task StopAsync()
     {
-        _staleSessionSweepTimer?.Dispose();
+        var timers = new[] { _staleSessionSweepTimer, _vsixIdleShutdownTimer, _auditLogPruneTimer, _usageAnalyticsPruneTimer };
         _staleSessionSweepTimer = null;
-
-        _vsixIdleShutdownTimer?.Dispose();
         _vsixIdleShutdownTimer = null;
-
-        _auditLogPruneTimer?.Dispose();
         _auditLogPruneTimer = null;
-
-        _usageAnalyticsPruneTimer?.Dispose();
         _usageAnalyticsPruneTimer = null;
+        await Task.WhenAll(timers.Select(DrainTimerAsync));
 
-        await _registrationPipeListener.StopAsync();
-        await _httpHost.StopAsync();
-        Sessions.SessionsChanged -= OnSessionsChanged;
-        Sessions.SessionConnected -= OnSessionConnected;
+        try { await _registrationPipeListener.StopAsync(); }
+        finally
+        {
+            try { await _httpHost.StopAsync(); }
+            finally
+            {
+                Sessions.SessionsChanged -= OnSessionsChanged;
+                Sessions.SessionConnected -= OnSessionConnected;
+                Stopped?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    private static async Task DrainTimerAsync(System.Threading.Timer? timer)
+    {
+        if (timer is null) return;
+        using var finished = new ManualResetEvent(false);
+        if (timer.Dispose(finished)) await Task.Run(() => finished.WaitOne()).ConfigureAwait(false);
     }
 
     private void SweepStaleSessions()

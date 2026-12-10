@@ -10,6 +10,7 @@ internal sealed class BrokerRegistrationRpcService : IBrokerRegistrationRpc
     private readonly IVisualStudioSessionRpc? _sessionConnection;
     private readonly Func<bool> _shutdownAllowed;
     private readonly Action _requestShutdown;
+    private readonly bool _requireRetainedState;
     private readonly HashSet<string> _registeredSessionIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _gate = new();
 
@@ -18,13 +19,15 @@ internal sealed class BrokerRegistrationRpcService : IBrokerRegistrationRpc
         IVsSessionConnectionMap? connections = null,
         IVisualStudioSessionRpc? sessionConnection = null,
         Func<bool>? shutdownAllowed = null,
-        Action? requestShutdown = null)
+        Action? requestShutdown = null,
+        bool requireRetainedState = false)
     {
         _sessions = sessions;
         _connections = connections;
         _sessionConnection = sessionConnection;
         _shutdownAllowed = shutdownAllowed ?? (() => false);
         _requestShutdown = requestShutdown ?? (() => { });
+        _requireRetainedState = requireRetainedState;
     }
 
     public IReadOnlyCollection<string> RegisteredSessionIds
@@ -38,21 +41,33 @@ internal sealed class BrokerRegistrationRpcService : IBrokerRegistrationRpc
         }
     }
 
-    public Task<ToolResponse> RegisterAsync(
+    public async Task<ToolResponse> RegisterAsync(
         VsSessionRegistration registration,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!IsCompatibleProtocol(registration.ProtocolVersion))
         {
-            return Task.FromResult(ProtocolMismatch(registration.ProtocolVersion));
+            return ProtocolMismatch(registration.ProtocolVersion);
+        }
+
+        // Older extensions cannot retain mutation ownership across router replacement.
+        // Negotiate the required callback before making such a session routable.
+        if (_requireRetainedState)
+        {
+            if (_sessionConnection is not IRouterSessionRpc retained) return RetainedStateRequired();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(TimeSpan.FromSeconds(5));
+            try { await retained.SessionAutomationControlAsync(null, deadline.Token).WaitAsync(deadline.Token).ConfigureAwait(false); }
+            catch (StreamJsonRpc.RemoteMethodNotFoundException) { return RetainedStateRequired(); }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return RetainedStateRequired(); }
         }
 
         lock (_sessions.RegistrationGate)
         {
             lock (_gate)
                 if (_registeredSessionIds.Contains(registration.SessionId) && !OwnsConnection(registration.SessionId))
-                    return Task.FromResult(ToolResponse.Fail("This connection was superseded; registration was not changed."));
+                    return ToolResponse.Fail("This connection was superseded; registration was not changed.");
             var response = _sessions.Register(registration);
 
             if (response.Success)
@@ -70,9 +85,13 @@ internal sealed class BrokerRegistrationRpcService : IBrokerRegistrationRpc
                 }
             }
 
-            return Task.FromResult(response);
+            return response;
         }
     }
+
+    private static ToolResponse RetainedStateRequired() => new(false,
+        "This extension does not support retained session state required for router takeover. Update NetVsMcp in all Visual Studio instances.",
+        new Dictionary<string, string> { ["error_code"] = ToolErrorCodes.ProtocolMismatch });
 
     public Task<ToolResponse> UpdateAsync(
         VsSessionUpdate update,

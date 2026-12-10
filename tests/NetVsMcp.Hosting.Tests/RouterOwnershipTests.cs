@@ -1,0 +1,139 @@
+using System.Net;
+using System.Net.Sockets;
+using System.IO.Pipes;
+using NetVsMcp.Broker.Services;
+using StreamJsonRpc;
+
+namespace NetVsMcp.Hosting.Tests;
+
+public sealed class RouterOwnershipTests
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExtensionRouterRequiresRetainedStateBeforeRegistering(bool supportsState)
+    {
+        var options = CreateOptions() with { RequireRetainedSessionState = true };
+        var runtime = new BrokerRuntime(options, new SessionRegistry());
+        await runtime.StartAsync(default);
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", options.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(5000);
+            using var rpc = new JsonRpc(pipe);
+            if (supportsState) rpc.AddLocalRpcTarget(new RetainedTarget());
+            rpc.StartListening();
+            var registration = new NetVsMcp.Contracts.VsSessionRegistration("test-session", 1234, "18.0", "Community",
+                null, null, null, NetVsMcp.Contracts.DebuggerMode.Design, false, []);
+            var result = await rpc.InvokeAsync<NetVsMcp.Contracts.ToolResponse>("RegisterAsync", registration);
+            Assert.Equal(supportsState, result.Success);
+            Assert.Equal(supportsState ? 1 : 0, runtime.Sessions.ListSessions().Count);
+        }
+        finally { await runtime.StopAsync(); }
+    }
+
+    private sealed class RetainedTarget
+    {
+        public Task<NetVsMcp.Contracts.SessionAutomationControl> SessionAutomationControlAsync(bool? paused, CancellationToken token) =>
+            Task.FromResult(new NetVsMcp.Contracts.SessionAutomationControl("test-session", paused ?? false, null));
+    }
+
+    [Fact]
+    public async Task ManagementSettingsRoundTripThroughOwnerPipe()
+    {
+        var options = CreateOptions();
+        var runtime = new BrokerRuntime(options, new SessionRegistry());
+        await runtime.StartAsync(default);
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", options.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(5000);
+            using var rpc = new JsonRpc(pipe);
+            var owner = rpc.Attach<IRouterManagementRpc>();
+            rpc.StartListening();
+            var original = await owner.GetRouterManagementAsync(default);
+            var updated = await owner.UpdateRouterSettingsAsync(original.Generation, original.Revision,
+                original.Settings with { UsageAnalyticsEnabled = true }, default);
+            Assert.True(updated.Settings.UsageAnalyticsEnabled);
+            Assert.Equal(original.Revision + 1, updated.Revision);
+            var status = await owner.GetRouterStatusAsync(default);
+            Assert.Equal(options.McpEndpoint, status.McpEndpoint);
+            await Assert.ThrowsAnyAsync<RemoteRpcException>(() => owner.UpdateRouterSettingsAsync(original.Generation,
+                original.Revision, original.Settings, default));
+        }
+        finally { await runtime.StopAsync(); }
+    }
+
+    [Fact]
+    public async Task OnlyOneHostWritesSharedStateAndFollowerTakesOverOnSameEndpoint()
+    {
+        var options = CreateOptions();
+        var mutex = "Local\\netvs-test-" + Guid.NewGuid().ToString("N");
+        var creations = 0;
+        BrokerRuntime Create() { Interlocked.Increment(ref creations); return new(options, new SessionRegistry()); }
+        using var first = new ExtensionRouterHost(mutex, Create);
+        using var second = new ExtensionRouterHost(mutex, Create);
+        first.Start();
+        await UntilAsync(() => first.IsRouter);
+        var attemptsBeforeFollower = Volatile.Read(ref creations);
+        second.Start();
+        await Task.Delay(100);
+        Assert.False(second.IsRouter);
+        Assert.Equal(attemptsBeforeFollower, Volatile.Read(ref creations));
+        first.Dispose();
+        await UntilAsync(() => second.IsRouter);
+        Assert.False(first.IsRouter);
+        Assert.True(Volatile.Read(ref creations) > attemptsBeforeFollower);
+        second.Dispose();
+        await UntilAsync(() => !second.IsRouter);
+    }
+
+    [Fact]
+    public async Task AbandonedMutexDoesNotPreventRouterRecovery()
+    {
+        var options = CreateOptions();
+        var name = "Local\\netvs-test-" + Guid.NewGuid().ToString("N");
+        using var lease = new Mutex(false, name);
+        var crashed = new Thread(() => lease.WaitOne());
+        crashed.Start();
+        crashed.Join();
+        using var host = new ExtensionRouterHost(name, () => new(options, new SessionRegistry()));
+        host.Start();
+        await UntilAsync(() => host.IsRouter);
+        host.Dispose();
+        await UntilAsync(() => !host.IsRouter);
+    }
+
+    [Fact]
+    public async Task SettingsRejectUpdatesFromEarlierRouterGeneration()
+    {
+        var options = CreateOptions();
+        var store = new BrokerSettingsStore(options.EffectiveSettingsFilePath);
+        var runtime = new BrokerRuntime(options, new SessionRegistry());
+        var first = new RouterManagementService(runtime, store);
+        var original = await first.GetRouterManagementAsync(default);
+        await first.UpdateRouterSettingsAsync(original.Generation, original.Revision, original.Settings with { UsageAnalyticsEnabled = true }, default);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => first.UpdateRouterSettingsAsync(original.Generation, original.Revision, original.Settings, default));
+        var successor = new RouterManagementService(runtime, store);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => successor.UpdateRouterSettingsAsync(original.Generation, original.Revision, original.Settings, default));
+        Assert.True(store.Load().UsageAnalyticsEnabled);
+    }
+
+    private static BrokerOptions CreateOptions()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        var root = Path.Combine(Path.GetTempPath(), "NetVsMcp.Hosting.Tests", Guid.NewGuid().ToString("N"));
+        return new($"http://127.0.0.1:{port}/mcp", "netvs-test-" + Guid.NewGuid().ToString("N"),
+            LogsDirectory: root, SessionsDirectory: Path.Combine(root, "Sessions"), SettingsFilePath: Path.Combine(root, "settings.json"));
+    }
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (!condition())
+        { Assert.True(DateTime.UtcNow < deadline, "Router did not reach the expected state."); await Task.Delay(25); }
+    }
+}

@@ -18,9 +18,11 @@ try {
 
     if (-not $SkipTests) {
         Write-Host "Testing NetVsMcp ($Configuration)..."
-        & $dotnet test .\tests\NetVsMcp.Broker.Tests\NetVsMcp.Broker.Tests.csproj --configuration $Configuration --no-build /nodeReuse:false
-        if ($LASTEXITCODE -ne 0) {
-            throw "dotnet test failed with exit code $LASTEXITCODE."
+        foreach ($project in @('NetVsMcp.Broker.Tests', 'NetVsMcp.Hosting.Tests', 'NetVsMcp.Vsix.Tests')) {
+            & $dotnet test ".\tests\$project\$project.csproj" --configuration $Configuration --no-build /nodeReuse:false
+            if ($LASTEXITCODE -ne 0) {
+                throw "$project failed with exit code $LASTEXITCODE."
+            }
         }
     }
 

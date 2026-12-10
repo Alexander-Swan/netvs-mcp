@@ -1,18 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFrameworks>net10.0-windows;net472</TargetFrameworks>
+    <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="NetVsMcp.Broker.Tests" />
+    <InternalsVisibleTo Include="NetVsMcp.Hosting.Tests" />
+    <InternalsVisibleTo Include="NetVsMcp.Hosting.TestHost" />
   </ItemGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" Condition="'$(TargetFramework)' != 'net472'" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="'$(TargetFramework)' != 'net472'" />
+    <Reference Include="UIAutomationClient" Condition="'$(TargetFramework)' == 'net472'" />
+    <Reference Include="UIAutomationTypes" Condition="'$(TargetFramework)' == 'net472'" />
     <ProjectReference Include="..\NetVsMcp.Broker.Analytics\NetVsMcp.Broker.Analytics.csproj" />
     <ProjectReference Include="..\NetVsMcp.Contracts\NetVsMcp.Contracts.csproj" />
     <ProjectReference Include="..\NetVsMcp.Broker.Services\NetVsMcp.Broker.Services.csproj" />
@@ -23,7 +28,16 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.1" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.1" Condition="'$(TargetFramework)' != 'net472'" />
+    <PackageReference Include="ModelContextProtocol" Version="1.4.1" />
+    <PackageReference Include="EmbedIO" Version="3.5.2" Condition="'$(TargetFramework)' == 'net472'" />
+    <PackageReference Include="SQLite" Version="3.53.4" ExcludeAssets="build;buildTransitive" Condition="'$(TargetFramework)' == 'net472'" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.7" />
+    <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <Compile Remove="Services\Hosting\LocalMcpHttpHost.cs" />
   </ItemGroup>
 
 </Project>

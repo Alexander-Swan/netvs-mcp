@@ -12,6 +12,7 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
     private readonly SessionRegistry _sessions;
     private readonly IVsSessionConnectionMap _connections;
     private readonly BrokerShutdownPolicy _shutdownPolicy;
+    private readonly object? _management;
     private readonly List<Task> _clientTasks = [];
     private readonly object _gate = new();
     private CancellationTokenSource? _listenerCancellation;
@@ -21,12 +22,14 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
         BrokerOptions options,
         SessionRegistry sessions,
         IVsSessionConnectionMap connections,
-        BrokerShutdownPolicy? shutdownPolicy = null)
+        BrokerShutdownPolicy? shutdownPolicy = null,
+        object? management = null)
     {
         _options = options;
         _sessions = sessions;
         _connections = connections;
         _shutdownPolicy = shutdownPolicy ?? new BrokerShutdownPolicy();
+        _management = management;
     }
 
     public bool IsRunning => _listenerTask is { IsCompleted: false };
@@ -38,8 +41,10 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
             return Task.CompletedTask;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        var firstPipe = CreatePipe(ToServerPipeName(_options.PipeName));
         _listenerCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _listenerTask = Task.Run(() => ListenAsync(_listenerCancellation.Token), CancellationToken.None);
+        _listenerTask = Task.Run(() => ListenAsync(firstPipe, _listenerCancellation.Token), CancellationToken.None);
         return Task.CompletedTask;
     }
 
@@ -75,31 +80,45 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
         await StopAsync();
     }
 
-    private async Task ListenAsync(CancellationToken cancellationToken)
+    private async Task ListenAsync(NamedPipeServerStream firstPipe, CancellationToken cancellationToken)
     {
         var pipeName = ToServerPipeName(_options.PipeName);
+        NamedPipeServerStream? pending = firstPipe;
 
-        while (!cancellationToken.IsCancellationRequested)
+        try
         {
-            var pipe = new NamedPipeServerStream(
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                await pending.WaitForConnectionAsync(cancellationToken);
+                var pipe = pending;
+                pending = null;
+                TrackClientTask(ServeClientAsync(pipe, cancellationToken));
+                if (!cancellationToken.IsCancellationRequested) pending = CreatePipe(pipeName);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        finally { pending?.Dispose(); }
+    }
+
+    private static NamedPipeServerStream CreatePipe(string pipeName)
+    {
+#if NET472
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        var security = new PipeSecurity();
+        security.SetAccessRuleProtection(true, false);
+        security.AddAccessRule(new PipeAccessRule(identity.User!, PipeAccessRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.NetworkSid, null),
+            PipeAccessRights.FullControl, System.Security.AccessControl.AccessControlType.Deny));
+        return new NamedPipeServerStream(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+#else
+        return new NamedPipeServerStream(
                 pipeName,
                 PipeDirection.InOut,
                 NamedPipeServerStream.MaxAllowedServerInstances,
                 PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous);
-
-            try
-            {
-                await pipe.WaitForConnectionAsync(cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-
-            var clientTask = ServeClientAsync(pipe, cancellationToken);
-            TrackClientTask(clientTask);
-        }
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+#endif
     }
 
     private async Task ServeClientAsync(Stream pipe, CancellationToken cancellationToken)
@@ -108,18 +127,20 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
 
         try
         {
-            await using (pipe)
+            using (pipe)
             using (var jsonRpc = new JsonRpc(pipe))
             {
-                var sessionConnection = jsonRpc.Attach<IVisualStudioSessionRpc>();
+                var sessionConnection = jsonRpc.Attach<IRouterSessionRpc>();
                 registrationService = new BrokerRegistrationRpcService(
                     _sessions,
                     _connections,
                     sessionConnection,
                     _shutdownPolicy.IsShutdownAllowed,
-                    _shutdownPolicy.RequestShutdown);
+                    _shutdownPolicy.RequestShutdown,
+                    requireRetainedState: _options.RequireRetainedSessionState);
 
                 jsonRpc.AddLocalRpcTarget(registrationService);
+                if (_management is not null) jsonRpc.AddLocalRpcTarget(_management);
                 jsonRpc.StartListening();
                 await jsonRpc.Completion.WaitAsync(cancellationToken);
             }

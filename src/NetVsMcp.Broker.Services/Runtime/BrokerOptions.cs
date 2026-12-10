@@ -11,7 +11,8 @@ public sealed record BrokerOptions(
     string? TokenFilePath = null,
     string? SessionsDirectory = null,
     string? SettingsFilePath = null,
-    string? AnalyticsDatabasePath = null)
+    string? AnalyticsDatabasePath = null,
+    bool RequireRetainedSessionState = false)
 {
     public static BrokerOptions LocalDefault { get; } = new(
         $"http://127.0.0.1:{DefaultPort}/mcp",
@@ -117,7 +118,14 @@ public sealed record BrokerOptions(
     public string EffectiveSettingsFilePath =>
         string.IsNullOrWhiteSpace(SettingsFilePath) ? DefaultSettingsFilePath : SettingsFilePath;
 
-#if DEBUG
+#if DEBUG && NET472
+    public static string DefaultAnalyticsDatabasePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "NetVsMcp",
+        "Debug",
+        "Analytics",
+        "analytics.db");
+#elif DEBUG
     public static string DefaultAnalyticsDatabasePath => Path.Combine(
         AppContext.BaseDirectory,
         "Analytics",

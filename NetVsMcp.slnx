@@ -9,6 +9,8 @@
     <Project Path="src/NetVsMcp.Vsix/NetVsMcp.Vsix.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/NetVsMcp.Hosting.Tests/NetVsMcp.Hosting.Tests.csproj" />
+    <Project Path="tests/NetVsMcp.Hosting.TestHost/NetVsMcp.Hosting.TestHost.csproj" />
     <Project Path="tests/NetVsMcp.Broker.Tests/NetVsMcp.Broker.Tests.csproj" />
     <Project Path="tests/NetVsMcp.Vsix.Tests/NetVsMcp.Vsix.Tests.csproj" />
   </Folder>

@@ -183,8 +183,8 @@ public sealed class LocalMcpHttpHostTests
             var catalogTools = catalog.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray()
                 .ToDictionary(tool => tool.GetProperty("name").GetString()!);
             Assert.Equal(BrokerToolService.DiscoveryDescriptors
-                .Where(tool => tool.McpEndpointPath == McpEndpointRouting.DefaultEndpointPath).Select(tool => tool.Name).Order(),
-                catalogTools.Keys.Order());
+                .Where(tool => tool.McpEndpointPath == McpEndpointRouting.DefaultEndpointPath).Select(tool => tool.Name).OrderBy(value => value),
+                catalogTools.Keys.OrderBy(value => value));
             Assert.All(catalogTools.Values, tool => Assert.False(string.IsNullOrWhiteSpace(tool.GetProperty("description").GetString())));
             foreach (var name in new[] { "debug_snapshot", "debug_wait_for_break" })
             {
@@ -873,7 +873,7 @@ public sealed class LocalMcpHttpHostTests
 
         await runtime.StartAsync(CancellationToken.None);
 
-        await using var clientPipe = new NamedPipeClientStream(
+        using var clientPipe = new NamedPipeClientStream(
             ".",
             pipeName,
             PipeDirection.InOut,
@@ -968,7 +968,7 @@ public sealed class LocalMcpHttpHostTests
         var runtime = CreateRuntime($"http://127.0.0.1:{port}", pipeName);
         await runtime.StartAsync(CancellationToken.None);
 
-        await using var clientPipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        using var clientPipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         await clientPipe.ConnectAsync(5000);
         using var jsonRpc = new JsonRpc(clientPipe);
         // This target deliberately has only legacy RPC methods: no frame inspection or selection.
@@ -1042,7 +1042,7 @@ public sealed class LocalMcpHttpHostTests
             Directory.CreateDirectory(runtime.Options.EffectiveLogsDirectory);
             var auditLogName = $"audit-{DateTimeOffset.UtcNow:yyyyMMdd}.jsonl";
             var auditLogPath = Path.Combine(runtime.Options.EffectiveLogsDirectory, auditLogName);
-            await File.WriteAllTextAsync(
+            File.WriteAllText(
                 auditLogPath,
                 """{"timestampUtc":"2026-08-28T00:00:00Z","toolName":"breakpoint_set","success":false,"level":"Error","message":"Failed."}""");
             File.SetLastWriteTimeUtc(auditLogPath, DateTime.UtcNow.AddMinutes(1));
@@ -1204,9 +1204,10 @@ public sealed class LocalMcpHttpHostTests
 
     private static int GetAvailablePort()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        try { return ((IPEndPoint)listener.LocalEndpoint).Port; }
+        finally { listener.Stop(); }
     }
 
     private sealed class FakeVisualStudioSessionRpc

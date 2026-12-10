@@ -1,16 +1,16 @@
 ﻿# NetVsMcp
 
-NetVsMcp connects MCP clients to live Visual Studio sessions on your Windows machine. It provides editor buffers, Roslyn navigation, build diagnostics, test execution, and debugger control through a local broker.
+NetVsMcp connects MCP clients to live Visual Studio sessions on your Windows machine. It provides editor buffers, Roslyn navigation, build diagnostics, test execution, and debugger control through an extension-hosted loopback endpoint.
 
-Install the Visual Studio extension once. It includes the broker, starts it when needed, and connects your open Visual Studio instances to one loopback HTTP endpoint. Register your MCP client once, then route calls by session ID, solution path, or solution name.
+Install the Visual Studio extension once. One VS instance hosts the endpoint and routes calls over named pipes to your other instances. Register your MCP client once, then route calls by session ID, solution path, or solution name.
 
 IDE operations run locally. NetVsMcp does not send source code or debugger values to a hosted service; your MCP client's own data handling still applies. Optional usage analytics remain local and are disabled by default. Package searches, restores, and update checks can contact their respective services.
 
 ## Install and connect
 
 1. Install the VSIX from the [releases](https://github.com/Alexander-Swan/netvs-mcp/releases).
-2. Open Visual Studio. The extension connects to an existing compatible broker or starts its bundled tray broker.
-3. Open the broker's **Agents** tab and register your MCP client, or configure HTTP manually:
+2. Open Visual Studio. One extension instance becomes the router; another takes over if that instance exits.
+3. Click **NetVsMcp** in the VS status bar, or choose **Tools > NetVsMcp**. Register your MCP client from **Clients**, or configure HTTP manually:
 
 ```json
 {
@@ -23,7 +23,7 @@ IDE operations run locally. NetVsMcp does not send source code or debugger value
 }
 ```
 
-The separate `/mcp-wu` endpoint provides optional debuggee UI and browser automation. Add it as another MCP server if needed. A standalone broker MSI is available for deployments where the bundled broker cannot be used.
+The separate `/mcp-wu` endpoint provides optional debuggee UI and browser automation. Add it as another MCP server if needed. The endpoint is available while at least one VS instance has the extension loaded. Older releases use a standalone broker; see the [architecture migration](docs/extension-hosted-router.md) for compatibility details.
 
 See [setup](docs/SETUP.md) for installation, client registration, and troubleshooting, and the [security model](docs/SECURITY.md) for the local trust boundary.
 
@@ -87,14 +87,14 @@ Debugger command timeouts do not cancel execution. If a modal dialog interrupts 
 
 ```text
 MCP client
-  -> loopback HTTP -> NetVsMcp.Broker
-    -> per-user named pipe -> Visual Studio instance A
-    -> per-user named pipe -> Visual Studio instance B
+  -> loopback HTTP -> elected router in Visual Studio instance A
+    -> named pipe -> Visual Studio instance A
+    -> named pipe -> Visual Studio instance B
 ```
 
-The broker hosts MCP; each VSIX executes IDE operations in its own Visual Studio instance. Broker-side dialog inspection can operate while the IDE UI thread is blocked. The bundled broker exits after the last registered Visual Studio session is gone; standalone MSI runs remain user-managed.
+The elected extension hosts MCP and shared settings/statistics; each VSIX executes IDE operations in its own Visual Studio instance. Dialog inspection runs off the IDE UI thread. A per-user, per-channel mutex selects one router and persistence writer. Surviving instances reconnect and register after takeover; in-flight commands are never automatically replayed.
 
-See [broker behavior](docs/BROKER_UX.md) and [VSIX integration](docs/VSIX.md) for details.
+See the [extension-hosted router](docs/extension-hosted-router.md) for implementation order and lifecycle details. The standalone-host documentation remains for older releases during the transition.
 
 ## Build
 
@@ -104,6 +104,7 @@ Contributor builds require Visual Studio extension development tooling and a .NE
 dotnet restore .\NetVsMcp.slnx
 dotnet build .\NetVsMcp.slnx
 dotnet test .\tests\NetVsMcp.Broker.Tests\NetVsMcp.Broker.Tests.csproj --no-build
+dotnet test .\tests\NetVsMcp.Hosting.Tests\NetVsMcp.Hosting.Tests.csproj --no-build
 dotnet test .\tests\NetVsMcp.Vsix.Tests\NetVsMcp.Vsix.Tests.csproj --no-build
 ```
 

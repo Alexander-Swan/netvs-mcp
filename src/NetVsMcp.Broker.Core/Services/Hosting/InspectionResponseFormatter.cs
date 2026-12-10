@@ -72,7 +72,7 @@ internal sealed partial class InspectionResponseFormatter : IInspectionResponseF
         {
             var directory = Path.GetDirectoryName(Path.GetFullPath(solutionPath));
             if (directory is null) return file;
-            var relative = Path.GetRelativePath(directory, Path.GetFullPath(file));
+            var relative = PortablePath.GetRelativePath(directory, Path.GetFullPath(file));
             return Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 ? file : relative.Replace('\\', '/');
         }

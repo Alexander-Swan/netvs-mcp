@@ -9,8 +9,8 @@ internal sealed class VsSessionConnectionMap : IVsSessionConnectionMap
 
     public void AddOrUpdate(string sessionId, IVisualStudioSessionRpc connection)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        ArgumentNullException.ThrowIfNull(connection);
+        if (string.IsNullOrWhiteSpace(sessionId)) throw new ArgumentException("Value cannot be blank.", nameof(sessionId));
+        if (connection is null) throw new ArgumentNullException(nameof(connection));
 
         lock (_gate)
         {

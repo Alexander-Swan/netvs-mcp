@@ -133,6 +133,9 @@ internal sealed class SqliteToolUsageAnalyticsService : IToolUsageAnalyticsServi
 
     private SqliteConnection OpenInitializedConnection()
     {
+#if NET472
+        FrameworkSqliteNative.EnsureLoaded();
+#endif
         var directory = Path.GetDirectoryName(DatabasePath);
         if (!string.IsNullOrEmpty(directory))
         {
