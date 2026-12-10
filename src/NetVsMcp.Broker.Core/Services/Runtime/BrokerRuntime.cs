@@ -104,6 +104,11 @@ public sealed class BrokerRuntime
         inspectionResponseFormatter: provider.GetRequiredService<IInspectionResponseFormatter>());
 
     public BrokerOptions Options { get; }
+    internal Action<BrokerSettings>? RestartRequested { get; set; }
+    internal Func<int, bool>? HandoffRequested { get; set; }
+    internal bool ApplyingSettings { get; set; }
+    internal string? ConfigurationError { get; set; }
+    internal void ApplyImmediateSettings() => PruneUsageAnalytics();
     internal SessionMutationCoordinator Mutations { get; }
 
     /// <summary>The port the broker is actually listening on for this run.</summary>

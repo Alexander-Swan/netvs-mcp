@@ -45,6 +45,38 @@ public sealed class RouterProcessTests
         finally { Stop(first); Stop(second); }
     }
 
+    [Fact]
+    public async Task ExplicitHandoffSelectsRequestedProcessAmongFiveWithoutExitingAnyProcess()
+    {
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start(); var port = ((IPEndPoint)probe.LocalEndpoint).Port; probe.Stop();
+        var identity = "netvs-handoff-test-" + Guid.NewGuid().ToString("N");
+        var root = Path.Combine(Path.GetTempPath(), "NetVsMcp.Hosting.Tests", identity);
+        var processes = Enumerable.Range(0, 5).Select(_ => Start(identity, port, root)).ToArray();
+        try
+        {
+            foreach (var process in processes) Assert.Equal("started", await ReadAsync(process));
+            Process? leader = null;
+            for (var attempt = 0; attempt < 100 && leader is null; attempt++)
+            {
+                foreach (var process in processes) if (await StatusAsync(process) == "router") leader = process;
+                if (leader is null) await Task.Delay(50);
+            }
+            Assert.NotNull(leader);
+            var target = processes.First(process => process != leader);
+            leader!.StandardInput.WriteLine("handoff " + target.Id);
+            Assert.Equal("accepted", await ReadAsync(leader));
+            for (var attempt = 0; attempt < 100 && await StatusAsync(target) != "router"; attempt++) await Task.Delay(50);
+            Assert.Equal("router", await StatusAsync(target));
+            foreach (var process in processes)
+            {
+                Assert.False(process.HasExited);
+                Assert.Equal(process == target ? "router" : "follower", await StatusAsync(process));
+            }
+        }
+        finally { foreach (var process in processes) Stop(process); }
+    }
+
     private static Process Start(string identity, int port, string root) => Process.Start(new ProcessStartInfo
     {
         FileName = Path.Combine(AppContext.BaseDirectory, "RouterTestHost", "NetVsMcp.Hosting.TestHost.exe"),

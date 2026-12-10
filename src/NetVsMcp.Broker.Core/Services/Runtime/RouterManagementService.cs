@@ -11,6 +11,19 @@ internal sealed class RouterManagementService(BrokerRuntime runtime, IBrokerSett
     private string? onboardingOwner;
     private DateTimeOffset onboardingClaimedUtc;
 
+    public Task<bool> RequestRouterHandoffAsync(string sessionId, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            var route = runtime.Sessions.Resolve(new RoutingTarget(SessionId: sessionId));
+            if (!route.Success || route.Session is null) throw new InvalidOperationException("The selected VS session is no longer registered.");
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            if (route.Session.ProcessId == process.Id) return Task.FromResult(true);
+            return Task.FromResult(runtime.HandoffRequested?.Invoke(route.Session.ProcessId) ?? false);
+        }
+    }
+
     public Task<RouterOnboardingClaim> TryBeginRouterOnboardingAsync(string instanceId, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -57,8 +70,17 @@ internal sealed class RouterManagementService(BrokerRuntime runtime, IBrokerSett
                 throw new InvalidOperationException("Router or settings changed. Refresh before saving.");
             if (settings.Port is < 1 or > 65535 || settings.UsageAnalyticsRetentionDays is <= 0)
                 throw new ArgumentException("Port must be 1–65535 and retention must be positive or blank.");
+            var previous = store.Load();
+            var reconnect = previous.Port != settings.Port || previous.LogsDirectory != settings.LogsDirectory || previous.SessionsDirectory != settings.SessionsDirectory;
+            if (reconnect && runtime.RestartRequested is not null) ValidateLiveSettings(previous, settings);
             store.Update(current => settings with { HasOnboarded = current.HasOnboarded });
             this.revision++;
+            runtime.ApplyImmediateSettings();
+            if (reconnect && runtime.RestartRequested is not null)
+            {
+                runtime.ApplyingSettings = true;
+                runtime.RestartRequested(previous);
+            }
             return Task.FromResult(Snapshot());
         }
     }
@@ -82,5 +104,26 @@ internal sealed class RouterManagementService(BrokerRuntime runtime, IBrokerSett
 
     private RouterManagementSnapshot Snapshot() => new(generation, revision, runtime.GetStatus(), store.Load(),
         McpClientRegistrationService.KnownClients.Select(c => new RouterClientStatus(c, clients.IsDetected(c), clients.IsRegistered(c, runtime.Options))).ToArray(),
-        runtime.CurrentLogsDirectory, runtime.CurrentSessionsDirectory);
+        runtime.CurrentLogsDirectory, runtime.CurrentSessionsDirectory,
+        System.Diagnostics.Process.GetCurrentProcess().Id, runtime.ApplyingSettings, runtime.ConfigurationError);
+
+    private void ValidateLiveSettings(BrokerSettings previous, BrokerSettings settings)
+    {
+        var port = settings.Port ?? BrokerOptions.DefaultPort;
+        if (previous.Port != settings.Port && port != runtime.CurrentPort)
+        {
+            var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
+            try { probe.Start(); }
+            finally { probe.Stop(); }
+        }
+        void CheckDirectory(string path)
+        {
+            System.IO.Directory.CreateDirectory(path);
+            var probe = System.IO.Path.Combine(path, ".netvsmcp-write-" + Guid.NewGuid().ToString("N"));
+            using (new System.IO.FileStream(probe, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write,
+                System.IO.FileShare.None, 1, System.IO.FileOptions.DeleteOnClose)) { }
+        }
+        if (previous.LogsDirectory != settings.LogsDirectory) CheckDirectory(settings.LogsDirectory ?? BrokerOptions.DefaultLogsDirectory);
+        if (previous.SessionsDirectory != settings.SessionsDirectory) CheckDirectory(settings.SessionsDirectory ?? BrokerOptions.DefaultSessionsDirectory);
+    }
 }

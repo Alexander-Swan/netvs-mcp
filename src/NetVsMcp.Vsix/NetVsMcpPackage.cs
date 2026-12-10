@@ -48,6 +48,8 @@ public sealed class NetVsMcpPackage : AsyncPackage
             new SolutionCapabilityService(this, debuggerService.Events));
         var capabilityRpcTarget = new VisualStudioCapabilityRpcTarget(capabilities, snapshotProvider);
         var notification = new RouterConnectionNotification();
+        await LegacyBrokerMigration.RunAsync(cancellationToken);
+        await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         routerHost = new ExtensionRouterHost();
         routerHost.Start();
         lifecycle = new BrokerRegistrationLifecycle(
@@ -66,7 +68,7 @@ public sealed class NetVsMcpPackage : AsyncPackage
         var commands = await GetServiceAsync(typeof(IMenuCommandService)) as OleMenuCommandService;
         commands?.AddCommand(new MenuCommand((_, _) => OpenManagement(),
             new CommandID(new Guid("f10e0b76-1e27-41eb-8b77-a62b08c93fab"), 0x0100)));
-        try { statusBar = new RouterStatusBar(routerHost, notification, OpenManagement); }
+        try { statusBar = new RouterStatusBar(routerHost, notification, OpenManagement, OpenSettings); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("NetVsMcp status item unavailable: {0}", ex); }
         _ = JoinableTaskFactory.RunAsync(ShowFirstInstallRegistrationAsync);
     }
@@ -98,6 +100,15 @@ public sealed class NetVsMcpPackage : AsyncPackage
     {
         JoinableTaskFactory.RunAsync(async () =>
             await ShowToolWindowAsync(typeof(RouterToolWindow), 0, true, DisposalToken));
+    }
+
+    private void OpenSettings()
+    {
+        JoinableTaskFactory.RunAsync(async () =>
+        {
+            var window = await ShowToolWindowAsync(typeof(RouterToolWindow), 0, true, DisposalToken) as RouterToolWindow;
+            window?.ShowSettings();
+        });
     }
 
     private async Task ShowFirstInstallRegistrationAsync()

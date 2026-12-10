@@ -6,10 +6,12 @@ public sealed record RouterClientStatus(McpClientDefinition Client, bool Detecte
 public enum RouterOnboardingClaim { Completed, Busy, Claimed }
 public sealed record RouterManagementSnapshot(string Generation, long Revision, BrokerStatus Status,
     BrokerSettings Settings, IReadOnlyList<RouterClientStatus> Clients,
-    string? CurrentLogsDirectory = null, string? CurrentSessionsDirectory = null);
+    string? CurrentLogsDirectory = null, string? CurrentSessionsDirectory = null,
+    int RouterProcessId = 0, bool ApplyingSettings = false, string? ConfigurationError = null);
 
 public interface IRouterManagementRpc
 {
+    Task<bool> RequestRouterHandoffAsync(string sessionId, CancellationToken cancellationToken);
     Task<RouterOnboardingClaim> TryBeginRouterOnboardingAsync(string instanceId, CancellationToken cancellationToken);
     Task CompleteRouterOnboardingAsync(string instanceId, bool shown, CancellationToken cancellationToken);
     Task<BrokerStatus> GetRouterStatusAsync(CancellationToken cancellationToken);

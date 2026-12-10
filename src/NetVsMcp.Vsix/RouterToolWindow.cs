@@ -19,6 +19,7 @@ public sealed class RouterToolWindow : ToolWindowPane
 {
     public RouterToolWindow() : base(null) { Caption = "NetVsMcp"; Content = new RouterManagementControl(); }
     internal void ShowClients() => ((RouterManagementControl)Content).ShowClients();
+    internal void ShowSettings() => ((RouterManagementControl)Content).ShowSettings();
 }
 
 internal sealed class RouterManagementControl : UserControl
@@ -38,11 +39,13 @@ internal sealed class RouterManagementControl : UserControl
     private readonly ComboBox logLevel = new() { ItemsSource = Enum.GetValues(typeof(NetVsMcp.Contracts.BrokerLogLevel)) };
     private readonly CheckBox analytics = new() { Content = "Collect usage statistics" };
     private readonly CheckBox backups = new() { Content = "Back up client configuration before registration" };
+    private readonly Button makeMaster;
     private RouterManagementSnapshot? snapshot;
     private RouterManagementSnapshot? settingsSnapshot;
     private readonly RouterPanelRefresh refresh;
     private readonly DispatcherTimer refreshTimer;
     private Action? showClients;
+    private Action? showSettings;
 
     public RouterManagementControl()
     {
@@ -82,6 +85,7 @@ internal sealed class RouterManagementControl : UserControl
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 20) };
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         AddButton(actions, "Refresh", RefreshAsync);
+        makeMaster = AddButton(actions, "Make this instance master", MakeMasterAsync);
         DockPanel.SetDock(actions, Dock.Right); header.Children.Add(actions);
         var identity = new StackPanel();
         identity.Children.Add(new TextBlock { Text = "NetVsMcp", FontSize = 20, FontWeight = FontWeights.SemiBold });
@@ -90,7 +94,7 @@ internal sealed class RouterManagementControl : UserControl
         DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
         var sessionActions = new WrapPanel();
         AddButton(sessionActions, "Copy endpoint", () => { if (snapshot is not null) Clipboard.SetText(snapshot.Status.McpEndpoint); return Task.CompletedTask; });
-        var settingsPage = Page("Settings", "Configure this channel. Port and directory changes take effect after all its VS instances restart.", Scroller(settings));
+        var settingsPage = Page("Settings", "Changes apply immediately. Port and directory changes briefly reconnect the router; Visual Studio stays open.", Scroller(settings));
         var saveActions = new WrapPanel { Margin = new Thickness(0, 16, 0, 0) };
         AddButton(saveActions, "Save settings", SaveAsync);
         DockPanel.SetDock(saveActions, Dock.Bottom); settingsPage.Children.Insert(settingsPage.Children.Count - 1, saveActions);
@@ -127,6 +131,11 @@ internal sealed class RouterManagementControl : UserControl
                 foreach (var item in navigationButtons) item.IsChecked = item == button;
                 content.Content = page.Content;
             };
+            if (page.Name == "Settings") showSettings = () =>
+            {
+                foreach (var item in navigationButtons) item.IsChecked = item == button;
+                content.Content = page.Content;
+            };
         }
         navigationButtons[0].IsChecked = true; content.Content = pages[0].Content;
         DockPanel.SetDock(navigation, Dock.Top); root.Children.Add(navigation);
@@ -158,6 +167,7 @@ internal sealed class RouterManagementControl : UserControl
     }
 
     internal void ShowClients() => showClients?.Invoke();
+    internal void ShowSettings() => showSettings?.Invoke();
 
     private static TextBlock Hint(string text = "") => new() { Text = text, TextWrapping = TextWrapping.Wrap, Opacity = 0.75, Margin = new Thickness(0, 6, 0, 16) };
 
@@ -236,12 +246,13 @@ internal sealed class RouterManagementControl : UserControl
         settings.Children.Add(box);
     }
 
-    private void AddButton(Panel panel, string label, Func<Task> action)
+    private Button AddButton(Panel panel, string label, Func<Task> action)
     {
         var button = new Button { Content = label, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 6, 12, 6), MinHeight = 28, HorizontalAlignment = HorizontalAlignment.Left };
         button.SetResourceReference(StyleProperty, VsResourceKeys.ThemedDialogButtonStyleKey);
         button.Click += async (_, _) => { button.IsEnabled = false; try { await RunAsync(action); } finally { button.IsEnabled = true; } };
         panel.Children.Add(button);
+        return button;
     }
 
     private async Task RunAsync(Func<Task> action)
@@ -263,8 +274,15 @@ internal sealed class RouterManagementControl : UserControl
 
     private void Apply(RouterManagementSnapshot value, bool refreshSettings = true)
     {
+        if (!refreshSettings && settingsSnapshot?.Settings == value.Settings) settingsSnapshot = value;
         snapshot = value;
         status.Text = $"{value.Status.McpEndpoint} · {value.Status.Sessions.Count} session(s) · {value.Status.Version}";
+        if (value.ApplyingSettings) status.Text += " · Applying settings…";
+        if (value.ConfigurationError is not null) status.Text += " · " + value.ConfigurationError;
+        using var process = Process.GetCurrentProcess();
+        var isMaster = value.RouterProcessId == process.Id;
+        makeMaster.Content = isMaster ? "This instance is master" : "Make this instance master";
+        makeMaster.IsEnabled = !isMaster && !value.ApplyingSettings && value.Status.Sessions.Any(s => s.Session.ProcessId == process.Id);
         sessions.ItemsSource = value.Status.Sessions.Select(s => new
         {
             Solution = s.Session.SolutionName ?? "No solution",
@@ -275,16 +293,15 @@ internal sealed class RouterManagementControl : UserControl
             settings.IsEnabled = true;
             settingsSnapshot = value;
             port.Text = (value.Settings.Port ?? BrokerOptions.DefaultPort).ToString();
-            portHint.Text = $"Currently listening on port {new Uri(value.Status.McpEndpoint).Port}. " +
-                $"Clear this field to use the default ({BrokerOptions.DefaultPort}). Changes apply after all VS instances using this channel restart.";
             logs.Text = value.Settings.LogsDirectory ?? BrokerOptions.DefaultLogsDirectory;
             sessionDirectory.Text = value.Settings.SessionsDirectory ?? BrokerOptions.DefaultSessionsDirectory;
-            logsHint.Text = $"Default: {BrokerOptions.DefaultLogsDirectory}\nActive: {value.CurrentLogsDirectory ?? BrokerOptions.DefaultLogsDirectory}\nClear the field to restore the default.";
-            sessionsHint.Text = $"Default: {BrokerOptions.DefaultSessionsDirectory}\nActive: {value.CurrentSessionsDirectory ?? BrokerOptions.DefaultSessionsDirectory}\nClear the field to restore the default.";
             logLevel.SelectedItem = value.Settings.MinimumLogLevel;
             analytics.IsChecked = value.Settings.UsageAnalyticsEnabled;
             retention.Text = value.Settings.UsageAnalyticsRetentionDays?.ToString() ?? "";
         }
+        portHint.Text = $"Currently listening on port {new Uri(value.Status.McpEndpoint).Port}. Clear to use the default ({BrokerOptions.DefaultPort}). Update your client URLs when changing ports.";
+        logsHint.Text = $"Default: {BrokerOptions.DefaultLogsDirectory}\nActive: {value.CurrentLogsDirectory ?? BrokerOptions.DefaultLogsDirectory}\nClear the field to restore the default.";
+        sessionsHint.Text = $"Default: {BrokerOptions.DefaultSessionsDirectory}\nActive: {value.CurrentSessionsDirectory ?? BrokerOptions.DefaultSessionsDirectory}\nClear the field to restore the default.";
         if (backups.IsEnabled) backups.IsChecked = value.Settings.BackupConfigBeforeRegistering;
         clients.Children.Clear();
         foreach (var client in value.Clients.Where(client => client.Detected || client.Registered))
@@ -376,5 +393,13 @@ internal sealed class RouterManagementControl : UserControl
         if (settingsSnapshot?.Generation == current.Generation && settingsSnapshot.Revision == current.Revision)
             settingsSnapshot = snapshot;
         status.Text = $"{snapshot.Status.McpEndpoint} · Client preference saved";
+    }
+
+    private async Task MakeMasterAsync()
+    {
+        var sessionId = SessionIdentity.CurrentProcessSessionId();
+        var accepted = await RouterManagementClient.CallAsync((rpc, ct) => rpc.RequestRouterHandoffAsync(sessionId, ct));
+        if (!accepted) throw new InvalidOperationException("The current router could not transfer ownership. Update all participating extensions.");
+        status.Text = "Transferring router ownership to this VS instance…";
     }
 }

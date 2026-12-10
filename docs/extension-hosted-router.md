@@ -29,6 +29,10 @@ Every loaded VS instance participates, including an instance with no solution. T
 
 When the router exits, a waiting extension acquires the abandoned/released mutex, starts the same endpoint, and accepts fresh registrations. The registration connection's existing ownership checks prevent stale disconnect cleanup from deleting a replacement connection.
 
+The status-bar shortcut shows the connected session count, for example `NetVsMcp (5)`. The window header can make its own VS instance the master. An explicit handoff records a short-lived preference for that registered process before the current owner drains and releases its mutex. Other contenders defer to the preferred process; a missing process or an expired preference allows normal election again. With no explicit preference, mutex acquisition decides the next owner; there is no fixed ordering among waiting instances.
+
+Extension settings apply without restarting Visual Studio. Analytics and other runtime preferences update immediately. Changing the HTTP port, log directory, or session directory recreates the router runtime while retaining its ownership mutex; participating extensions reconnect automatically. A changed port requires updating the agent's endpoint URL. Port and directory checks reject invalid changes before saving. If runtime startup fails after saving, the previous port and directories are restored and the panel reports the failure. The standalone compatibility host retains its existing configuration lifecycle.
+
 An extension-hosted router negotiates the retained-state callback before accepting a session. Older extensions without this callback must be updated rather than routed with weaker failover guarantees. The standalone compatibility host retains its existing registration behavior.
 
 When the final VS instance closes, the endpoint goes away. Launch-instance tools and other tool removals are deferred; this migration preserves the exposed tool catalog.
@@ -37,7 +41,11 @@ The management panel retries every three seconds while loaded and stops its time
 
 On the first VS startup after installation, one instance opens the Clients page for registration. The router coordinates a short-lived onboarding claim across instances and persists completion only after the page opens. A failed open releases the claim for retry; an unfinished claim expires after 30 seconds. The existing onboarding flag is honored, so ordinary restarts and upgrades do not repeatedly show the welcome.
 
-The standalone application and its tests remain as compatibility fixtures during migration. It is no longer part of the default VSIX payload or extension startup path. Release installation/update and full removal of obsolete standalone packaging require a separate release transition.
+Before starting router election, the extension removes the legacy broker's per-user Windows Run entry and stops verified same-user broker processes from its own build channel. It reads the broker's assembly configuration without loading its assemblies into VS, preserving Debug/Release isolation. Shutdown first requests a normal window close, then terminates an unresponsive or hidden legacy process after a bounded wait. Concurrent upgrades serialize cleanup; cleanup failures are logged and retried on a subsequent VS startup. Missing historical Release startup targets are also removed. Unrelated startup commands and unidentified existing executables are preserved.
+
+The status-bar shortcut opens a themed menu with direct Settings navigation and Make this instance master. The latter is disabled while disconnected or when this instance already owns the router.
+
+The standalone application and its tests remain as compatibility fixtures during migration. It is no longer part of the default VSIX payload or extension startup path. Full removal of obsolete standalone packaging requires a separate release transition.
 
 ## Visual Studio runtime validation
 

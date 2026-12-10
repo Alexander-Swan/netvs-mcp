@@ -159,6 +159,57 @@ public sealed class RouterOwnershipTests
         Assert.Equal(RouterOnboardingClaim.Claimed, await successor.TryBeginRouterOnboardingAsync("survivor", default));
     }
 
+    [Fact]
+    public async Task LiveSettingsReconnectWithoutLosingOwnershipAndRejectOrRollbackInvalidChanges()
+    {
+        var options = CreateOptions();
+        var store = new BrokerSettingsStore(options.EffectiveSettingsFilePath);
+        BrokerRuntime? current = null;
+        var failPort = 0;
+        using var host = new ExtensionRouterHost("Local\\live-settings-" + Guid.NewGuid().ToString("N"), () =>
+        {
+            var configured = options.ApplyPersistedSettings(store.Load());
+            if (configured.Port == failPort) throw new InvalidOperationException("Simulated listener startup failure.");
+            return current = new BrokerRuntime(configured, new SessionRegistry());
+        });
+        host.Start();
+        await UntilAsync(() => host.IsRouter);
+        try
+        {
+            var service = new RouterManagementService(current!, store);
+            var original = await service.GetRouterManagementAsync(default);
+            var port = CreateOptions().Port;
+            var settings = original.Settings with
+            {
+                Port = port, LogsDirectory = Path.Combine(options.EffectiveLogsDirectory, "live-logs"),
+                SessionsDirectory = Path.Combine(options.EffectiveLogsDirectory, "live-sessions")
+            };
+            var reply = await service.UpdateRouterSettingsAsync(original.Generation, original.Revision, settings, default);
+            Assert.True(reply.ApplyingSettings);
+            await UntilAsync(() => host.IsRouter && current!.CurrentPort == port && !current.ApplyingSettings);
+            Assert.Equal(settings.LogsDirectory, current!.CurrentLogsDirectory);
+            Assert.Equal(settings.SessionsDirectory, current.CurrentSessionsDirectory);
+            service = new RouterManagementService(current, store);
+            var running = await service.GetRouterManagementAsync(default);
+            var busy = new TcpListener(IPAddress.Loopback, 0); busy.Start();
+            try
+            {
+                await Assert.ThrowsAsync<SocketException>(() => service.UpdateRouterSettingsAsync(running.Generation, running.Revision,
+                    running.Settings with { Port = ((IPEndPoint)busy.LocalEndpoint).Port }, default));
+            }
+            finally { busy.Stop(); }
+            Assert.Equal(port, store.Load().Port);
+            failPort = CreateOptions().Port;
+            await service.UpdateRouterSettingsAsync(running.Generation, running.Revision, running.Settings with { Port = failPort }, default);
+            try { await UntilAsync(() => host.IsRouter && current!.ConfigurationError is not null); }
+            catch (Exception ex) { throw new InvalidOperationException($"Rollback failed: {host.LastError}; stored={store.Load().Port}; current={current!.CurrentPort}", ex); }
+            Assert.Equal(port, current!.CurrentPort);
+            Assert.Equal(port, store.Load().Port);
+            Assert.Contains("restored", current.ConfigurationError);
+        }
+        finally { host.Dispose(); await host.Completion; }
+    }
+
     private static BrokerOptions CreateOptions()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

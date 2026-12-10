@@ -8,6 +8,10 @@ namespace NetVsMcp.Broker.Services;
 public sealed class ExtensionRouterHost : IDisposable
 {
     private readonly ManualResetEvent stop = new(false);
+    private readonly AutoResetEvent reconfigure = new(false);
+    private readonly AutoResetEvent handoff = new(false);
+    private readonly object changeGate = new();
+    private BrokerSettings? rollbackSettings;
     private readonly string mutexName;
     private readonly Func<BrokerRuntime> createRuntime;
     private readonly Thread worker;
@@ -55,6 +59,9 @@ public sealed class ExtensionRouterHost : IDisposable
     private void Run()
     {
         using var mutex = new Mutex(false, mutexName);
+        using var process = Process.GetCurrentProcess();
+        var preference = new RouterOwnershipPreference(mutexName);
+        string? configurationError = null;
         while (!stop.WaitOne(0))
         {
             var owns = false;
@@ -64,12 +71,48 @@ public sealed class ExtensionRouterHost : IDisposable
                 try { owns = WaitHandle.WaitAny([stop, mutex]) == 1; }
                 catch (AbandonedMutexException) { owns = true; }
                 if (!owns || stop.WaitOne(0)) break;
-                candidate = createRuntime();
-                candidate.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
-                runtime = candidate;
-                LastError = null;
-                Notify();
-                stop.WaitOne();
+                if (!preference.Allows(process.Id))
+                {
+                    mutex.ReleaseMutex(); owns = false;
+                    stop.WaitOne(100);
+                    continue;
+                }
+                preference.Complete();
+                BrokerSettings? rollback = null;
+                string? settingsPath = null;
+                while (!stop.WaitOne(0))
+                {
+                    try { candidate = StartRuntime(preference); }
+                    catch (Exception ex) when (rollback is not null && settingsPath is not null)
+                    {
+                        configurationError = "Settings could not be applied; the previous port and directories were restored. " + ex.Message;
+                        new BrokerSettingsStore(settingsPath).Update(current => current with
+                        {
+                            Port = rollback.Port, LogsDirectory = rollback.LogsDirectory, SessionsDirectory = rollback.SessionsDirectory
+                        });
+                        // Listener teardown can briefly race a same-port rollback.
+                        var retryUntil = DateTime.UtcNow.AddSeconds(5);
+                        while (true)
+                        {
+                            try { candidate = StartRuntime(preference); break; }
+                            catch when (DateTime.UtcNow < retryUntil && !stop.WaitOne(100)) { }
+                        }
+                    }
+                    rollback = null;
+                    candidate.ConfigurationError = configurationError;
+                    runtime = candidate;
+                    LastError = configurationError;
+                    Notify();
+                    var reason = WaitHandle.WaitAny([stop, reconfigure, handoff]);
+                    settingsPath = candidate.Options.EffectiveSettingsFilePath;
+                    lock (changeGate) { rollback = rollbackSettings; rollbackSettings = null; }
+                    candidate.StopAsync().GetAwaiter().GetResult();
+                    candidate = null;
+                    runtime = null;
+                    if (reason != 1) break;
+                    configurationError = null;
+                    // Keep the ownership mutex throughout a settings reconnect.
+                }
             }
             catch (Exception ex)
             {
@@ -91,6 +134,35 @@ public sealed class ExtensionRouterHost : IDisposable
             }
             if (stop.WaitOne(TimeSpan.FromSeconds(2))) break;
         }
+    }
+
+    private BrokerRuntime StartRuntime(RouterOwnershipPreference preference)
+    {
+        var next = createRuntime();
+        next.RestartRequested = previous =>
+        {
+            lock (changeGate) rollbackSettings ??= previous;
+            SignalAfterReply(reconfigure);
+        };
+        next.HandoffRequested = target =>
+        {
+            if (stop.WaitOne(0)) return false;
+            lock (changeGate) preference.Request(target);
+            SignalAfterReply(handoff);
+            return true;
+        };
+        try { next.StartAsync(CancellationToken.None).GetAwaiter().GetResult(); return next; }
+        catch
+        {
+            try { next.StopAsync().GetAwaiter().GetResult(); } catch (Exception ex) { Trace.TraceWarning("Router startup cleanup: {0}", ex); }
+            throw;
+        }
+    }
+
+    private void SignalAfterReply(EventWaitHandle signal)
+    {
+        // Let the management reply leave the pipe before closing that runtime.
+        _ = Task.Run(async () => { await Task.Delay(250).ConfigureAwait(false); if (!stop.WaitOne(0)) signal.Set(); });
     }
 
     private void Notify()
