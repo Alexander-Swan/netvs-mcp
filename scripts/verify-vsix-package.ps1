@@ -24,6 +24,7 @@ try {
         'EmbedIO.dll',
         'ModelContextProtocol.dll',
         'ModelContextProtocol.Core.dll',
+        'System.Net.ServerSentEvents.dll',
         'Microsoft.Data.Sqlite.dll',
         'e_sqlite3.dll',
         'BestPractices/manage-visual-studio.md'

@@ -4,12 +4,33 @@ using System.Diagnostics;
 using System.Security.Principal;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.Win32;
 
 namespace NetVsMcp.Vsix.Tests;
 
 public sealed class LegacyBrokerMigrationTests : IDisposable
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), "NetVsMcp-Migration-" + Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public void RemovesOnlyTheLegacyStartupValueAndCanRunRepeatedly()
+    {
+        var keyPath = @"Software\NetVsMcp\MigrationTests\" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(keyPath);
+            key.SetValue("Unrelated", "keep");
+            var missing = "\"" + Path.Combine(directory, "NetVsMcp.Broker.exe") + "\"";
+            key.SetValue(LegacyBrokerMigration.RunValueName, missing);
+            LegacyBrokerMigration.RemoveStartupEntry(key, "Debug");
+            Assert.Equal(missing, key.GetValue(LegacyBrokerMigration.RunValueName));
+            LegacyBrokerMigration.RemoveStartupEntry(key, "Release");
+            LegacyBrokerMigration.RemoveStartupEntry(key, "Release");
+            Assert.Null(key.GetValue(LegacyBrokerMigration.RunValueName));
+            Assert.Equal("keep", key.GetValue("Unrelated"));
+        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false); }
+    }
 
     [Theory]
     [InlineData("Debug", "Debug", true)]
@@ -72,6 +93,12 @@ public sealed class LegacyBrokerMigrationTests : IDisposable
             Assert.False(process.HasExited);
             Assert.True(LegacyBrokerMigration.StopLegacyBroker(process, sid, "Debug"));
             Assert.True(process.HasExited);
+            Assert.False(LegacyBrokerMigration.RetireLegacyExecutable(executable, "Release"));
+            Assert.True(File.Exists(executable));
+            Assert.True(LegacyBrokerMigration.RetireLegacyExecutable(executable, "Debug"));
+            Assert.False(File.Exists(executable));
+            Assert.Single(Directory.GetFiles(directory, "NetVsMcp.Broker.exe.retired-*"));
+            Assert.False(LegacyBrokerMigration.RetireLegacyExecutable(executable, "Debug"));
         }
         finally { if (!process.HasExited) { process.Kill(); process.WaitForExit(); } }
     }

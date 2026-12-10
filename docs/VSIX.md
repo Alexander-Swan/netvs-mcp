@@ -6,7 +6,7 @@
 
 The extension targets `net472` and packages for amd64 Visual Studio installations in the manifest range `[17.0,19.0)` (Visual Studio 2022 and 2026). Individual features can require newer IDE APIs; optional Test Explorer integration requires the supported VS 18 API shape. A matching installation range does not guarantee every engine or backend supports every feature.
 
-Building the VSIX requires Visual Studio extension development tooling. The VSIX packages the managed router runtime and its dependencies, not a separate broker executable. Legacy broker and MSI projects remain compatibility fixtures. During upgrade, matching-channel, same-user legacy broker processes and their startup entry are cleaned up before election.
+Building the VSIX requires Visual Studio extension development tooling. The VSIX packages the managed router runtime and its dependencies, not a separate broker executable. Legacy broker and MSI source remains historical reference outside the current build and deployment path. During upgrade, matching-channel, same-user legacy broker processes and their startup entry are cleaned up before election.
 
 See [the manifest](../src/NetVsMcp.Vsix/source.extension.vsixmanifest), [the project](../src/NetVsMcp.Vsix/NetVsMcp.Vsix.csproj), and [setup](SETUP.md).
 

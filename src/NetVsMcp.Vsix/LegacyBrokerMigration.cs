@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Management;
+using System.Collections.Generic;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Principal;
@@ -34,22 +35,46 @@ internal static class LegacyBrokerMigration
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
-                if (ShouldRemoveStartup(key?.GetValue(RunValueName) as string, Channel))
-                    key!.DeleteValue(RunValueName, throwOnMissingValue: false);
+                RemoveStartupEntry(key, Channel);
             }
             catch (Exception ex) { Trace.TraceWarning("NetVsMcp legacy startup cleanup failed: {0}", ex); }
 
             var sid = WindowsIdentity.GetCurrent().User?.Value;
+            var retiredPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var process in Process.GetProcessesByName("NetVsMcp.Broker"))
             using (process)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                try { StopLegacyBroker(process, sid, Channel); }
+                try
+                {
+                    var path = process.MainModule?.FileName;
+                    if (StopLegacyBroker(process, sid, Channel) && path is not null) retiredPaths.Add(path);
+                }
                 catch (Exception ex) { Trace.TraceWarning("NetVsMcp legacy broker cleanup failed: {0}", ex); }
+            }
+            foreach (var path in retiredPaths)
+            {
+                try { RetireLegacyExecutable(path, Channel); }
+                catch (Exception ex) { Trace.TraceWarning("NetVsMcp legacy executable retirement failed: {0}", ex); }
             }
         }
         finally { if (owns) gate.ReleaseMutex(); }
     }, cancellationToken);
+
+    internal static void RemoveStartupEntry(RegistryKey? key, string channel)
+    {
+        if (ShouldRemoveStartup(key?.GetValue(RunValueName) as string, channel))
+            key!.DeleteValue(RunValueName, throwOnMissingValue: false);
+    }
+
+    internal static bool RetireLegacyExecutable(string path, string channel)
+    {
+        if (!File.Exists(path) || !IsBrokerPath(path) ||
+            !string.Equals(ReadChannel(path), channel, StringComparison.OrdinalIgnoreCase)) return false;
+        // Preserve a reversible backup while preventing already-loaded old extensions from relaunching it.
+        File.Move(path, path + ".retired-" + Guid.NewGuid().ToString("N"));
+        return true;
+    }
 
     internal static bool StopLegacyBroker(Process process, string? sid, string channel)
     {

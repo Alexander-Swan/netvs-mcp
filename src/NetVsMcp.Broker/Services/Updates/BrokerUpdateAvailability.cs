@@ -18,5 +18,5 @@ public sealed class BrokerUpdateAvailability
 
     public bool IsVsixBundled { get; }
 
-    public bool SupportsBrokerUpdates => !IsVsixBundled;
+    public bool SupportsBrokerUpdates => false;
 }

@@ -16,10 +16,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\NetVsMcp.Broker\NetVsMcp.Broker.csproj" />
     <ProjectReference Include="..\..\src\NetVsMcp.Broker.Analytics\NetVsMcp.Broker.Analytics.csproj" />
     <ProjectReference Include="..\..\src\NetVsMcp.Broker.Core\NetVsMcp.Broker.Core.csproj" />
     <ProjectReference Include="..\..\src\NetVsMcp.Broker.Services\NetVsMcp.Broker.Services.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Exercise the retired marker contract without building or referencing the old application. -->
+    <Compile Include="..\..\src\NetVsMcp.Broker\Services\Updates\BrokerUpdateAvailability.cs" Link="LegacyFixtures\BrokerUpdateAvailability.cs" />
   </ItemGroup>
 
   <ItemGroup>

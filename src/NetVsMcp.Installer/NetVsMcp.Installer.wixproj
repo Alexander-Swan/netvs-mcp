@@ -21,11 +21,8 @@
     <PackageReference Include="WixToolset.Util.wixext" Version="6.0.1" />
   </ItemGroup>
 
-  <Target Name="PublishBrokerForInstaller" BeforeTargets="CoreCompile;Compile;Build">
-    <MSBuild
-      Projects="..\NetVsMcp.Broker\NetVsMcp.Broker.csproj"
-      Targets="Publish"
-      Properties="Configuration=$(Configuration);PublishDir=$(BrokerPublishDir);SelfContained=false" />
+  <Target Name="RetiredBrokerInstaller" BeforeTargets="PrepareForBuild">
+    <Error Text="The standalone broker MSI was retired in NetVsMcp 2.5. Build and install the Visual Studio extension instead." />
   </Target>
 
 </Project>

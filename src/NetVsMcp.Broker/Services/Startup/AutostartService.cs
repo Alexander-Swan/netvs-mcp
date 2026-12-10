@@ -28,6 +28,8 @@ public sealed class AutostartService : IAutostartService
 
     public void SetEnabled(bool enabled)
     {
+        if (enabled)
+            throw new InvalidOperationException("The standalone broker is retired. Install the Visual Studio extension instead.");
         if (!IsSupported)
         {
             throw new NotSupportedException("Autostart is only supported on Windows.");
@@ -36,14 +38,7 @@ public sealed class AutostartService : IAutostartService
         using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true)
             ?? Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);
 
-        if (enabled)
-        {
-            key.SetValue(ValueName, BuildCommandLine());
-        }
-        else
-        {
-            key.DeleteValue(ValueName, throwOnMissingValue: false);
-        }
+        key.DeleteValue(ValueName, throwOnMissingValue: false);
     }
 
     private static string BuildCommandLine()

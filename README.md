@@ -100,7 +100,7 @@ MCP client
 
 The elected extension hosts MCP and shared settings/statistics; each VSIX executes IDE operations in its own Visual Studio instance. Dialog inspection runs off the IDE UI thread. A per-user, per-channel mutex selects one router and persistence writer. Surviving instances reconnect and register after takeover; in-flight commands are never automatically replayed.
 
-See the [extension-hosted router](docs/extension-hosted-router.md) for implementation order and lifecycle details. Legacy broker and installer source remains only for compatibility fixtures; it is not part of the current deployment path.
+See the [extension-hosted router](docs/extension-hosted-router.md) for implementation order and lifecycle details. Legacy broker and installer source remains as historical reference; it is excluded from the current build and deployment path.
 
 ## Build
 

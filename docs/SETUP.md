@@ -40,7 +40,7 @@ Install the resulting VSIX into an experimental VS profile or launch the VSIX pr
 
 Debug uses port **5051**, the `netvs-mcp-debug-*` pipe, and MCP client names `netvs-debug` / `netvs-debug-web-automation`. Release uses port **5050**, the `netvs-mcp-*` pipe, and `netvs` / `netvs-web-automation`. Persisted port overrides take precedence. Debug analytics live under `%LOCALAPPDATA%\NetVsMcp\Debug\Analytics`.
 
-Legacy source is retained for compatibility tests. The old application entry point exits without hosting, and standalone publish/MSI targets reject builds. Use the VSIX for deployment; its shared runtime libraries still retain their existing `NetVsMcp.Broker.*` names.
+Historical broker and installer source is retained outside the current build and deployment path. The old application entry point exits without hosting, and standalone publish/MSI targets reject builds. Use the VSIX for deployment; its shared runtime libraries still retain their existing `NetVsMcp.Broker.*` names.
 
 ## Endpoints and MCP client configuration
 

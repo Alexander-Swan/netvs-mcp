@@ -30,4 +30,7 @@
     <PackageReference Include="Tomlyn" Version="2.10.1" />
   </ItemGroup>
 
+  <Target Name="RetiredBrokerPublishing" BeforeTargets="PrepareForPublish">
+    <Error Text="The standalone broker was retired in NetVsMcp 2.5. Publish the Visual Studio extension instead." />
+  </Target>
 </Project>

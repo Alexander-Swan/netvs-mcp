@@ -5,7 +5,7 @@ namespace NetVsMcp.Broker.Tests;
 public sealed class BrokerUpdateAvailabilityTests
 {
     [Fact]
-    public void SupportsBrokerUpdates_WhenMarkerFileIsMissing()
+    public void StandaloneBrokerUpdatesAreRetired_WhenMarkerFileIsMissing()
     {
         var directory = CreateTempDirectory();
         try
@@ -13,7 +13,7 @@ public sealed class BrokerUpdateAvailabilityTests
             var availability = new BrokerUpdateAvailability(directory);
 
             Assert.False(availability.IsVsixBundled);
-            Assert.True(availability.SupportsBrokerUpdates);
+            Assert.False(availability.SupportsBrokerUpdates);
         }
         finally
         {

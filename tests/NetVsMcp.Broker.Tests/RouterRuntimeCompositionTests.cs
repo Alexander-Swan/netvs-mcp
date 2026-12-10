@@ -4,13 +4,14 @@ using NetVsMcp.Broker.Services;
 
 namespace NetVsMcp.Broker.Tests;
 
-public sealed class BrokerAppServiceCollectionExtensionsTests
+public sealed class RouterRuntimeCompositionTests
 {
     [Fact]
-    public void AddNetVsMcpBrokerApp_ResolvesAnalyticsWithDefaultDatabasePath()
+    public void RouterCompositionResolvesAnalyticsWithDefaultDatabasePath()
     {
         var services = new ServiceCollection();
-        services.AddNetVsMcpBrokerApp([]);
+        services.AddNetVsMcpBrokerCore(BrokerOptions.LocalDefault);
+        services.AddNetVsMcpBrokerAnalytics(provider => provider.GetRequiredService<BrokerOptions>().AnalyticsDatabaseFilePath);
 
         using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<BrokerOptions>();
