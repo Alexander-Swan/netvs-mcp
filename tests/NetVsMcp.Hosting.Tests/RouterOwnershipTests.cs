@@ -52,9 +52,13 @@ public sealed class RouterOwnershipTests
             var owner = rpc.Attach<IRouterManagementRpc>();
             rpc.StartListening();
             var original = await owner.GetRouterManagementAsync(default);
+            Assert.Equal(options.EffectiveLogsDirectory, original.CurrentLogsDirectory);
+            Assert.Equal(options.EffectiveSessionsDirectory, original.CurrentSessionsDirectory);
             var updated = await owner.UpdateRouterSettingsAsync(original.Generation, original.Revision,
-                original.Settings with { UsageAnalyticsEnabled = true }, default);
+                original.Settings with { UsageAnalyticsEnabled = true, LogsDirectory = Path.Combine(options.EffectiveLogsDirectory, "pending") }, default);
             Assert.True(updated.Settings.UsageAnalyticsEnabled);
+            Assert.Equal(original.CurrentLogsDirectory, updated.CurrentLogsDirectory);
+            Assert.NotEqual(updated.Settings.LogsDirectory, updated.CurrentLogsDirectory);
             Assert.Equal(original.Revision + 1, updated.Revision);
             var status = await owner.GetRouterStatusAsync(default);
             Assert.Equal(options.McpEndpoint, status.McpEndpoint);
@@ -117,6 +121,42 @@ public sealed class RouterOwnershipTests
         var successor = new RouterManagementService(runtime, store);
         await Assert.ThrowsAsync<InvalidOperationException>(() => successor.UpdateRouterSettingsAsync(original.Generation, original.Revision, original.Settings, default));
         Assert.True(store.Load().UsageAnalyticsEnabled);
+    }
+
+    [Fact]
+    public async Task FirstInstallClaimHasOneWinnerAndPersistsOnlyAfterWindowWasShown()
+    {
+        var options = CreateOptions();
+        var store = new BrokerSettingsStore(options.EffectiveSettingsFilePath);
+        var runtime = new BrokerRuntime(options, new SessionRegistry());
+        var service = new RouterManagementService(runtime, store);
+        var before = await service.GetRouterManagementAsync(default);
+        var claims = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => Task.Run(async () =>
+            (Id: i.ToString(), Claim: await service.TryBeginRouterOnboardingAsync(i.ToString(), default)))));
+        var winner = Assert.Single(claims, claim => claim.Claim == RouterOnboardingClaim.Claimed);
+        Assert.Equal(4, claims.Count(claim => claim.Claim == RouterOnboardingClaim.Busy));
+        Assert.False(store.Load().HasOnboarded);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CompleteRouterOnboardingAsync("other", true, default));
+        await service.CompleteRouterOnboardingAsync(winner.Id, false, default);
+        Assert.Equal(RouterOnboardingClaim.Claimed, await service.TryBeginRouterOnboardingAsync("retry", default));
+        await service.CompleteRouterOnboardingAsync("retry", true, default);
+        Assert.True(store.Load().HasOnboarded);
+        var successor = new RouterManagementService(runtime, store);
+        Assert.Equal(RouterOnboardingClaim.Completed, await successor.TryBeginRouterOnboardingAsync("restart", default));
+        await service.UpdateRouterSettingsAsync(before.Generation, before.Revision, before.Settings, default);
+        Assert.True(store.Load().HasOnboarded); // An older form cannot reset the internal flag.
+    }
+
+    [Fact]
+    public async Task RouterTakeoverReleasesUnfinishedOnboardingClaim()
+    {
+        var options = CreateOptions();
+        var store = new BrokerSettingsStore(options.EffectiveSettingsFilePath);
+        var runtime = new BrokerRuntime(options, new SessionRegistry());
+        var first = new RouterManagementService(runtime, store);
+        Assert.Equal(RouterOnboardingClaim.Claimed, await first.TryBeginRouterOnboardingAsync("departing", default));
+        var successor = new RouterManagementService(runtime, store);
+        Assert.Equal(RouterOnboardingClaim.Claimed, await successor.TryBeginRouterOnboardingAsync("survivor", default));
     }
 
     private static BrokerOptions CreateOptions()

@@ -33,6 +33,10 @@ An extension-hosted router negotiates the retained-state callback before accepti
 
 When the final VS instance closes, the endpoint goes away. Launch-instance tools and other tool removals are deferred; this migration preserves the exposed tool catalog.
 
+The management panel retries every three seconds while loaded and stops its timer when unloaded. Startup or takeover failures clear automatically after reconnection. Background refreshes update session and client information without replacing unsaved settings; the form retains its original generation/revision so stale saves are still rejected.
+
+On the first VS startup after installation, one instance opens the Clients page for registration. The router coordinates a short-lived onboarding claim across instances and persists completion only after the page opens. A failed open releases the claim for retry; an unfinished claim expires after 30 seconds. The existing onboarding flag is honored, so ordinary restarts and upgrades do not repeatedly show the welcome.
+
 The standalone application and its tests remain as compatibility fixtures during migration. It is no longer part of the default VSIX payload or extension startup path. Release installation/update and full removal of obsolete standalone packaging require a separate release transition.
 
 ## Visual Studio runtime validation

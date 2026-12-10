@@ -68,6 +68,7 @@ public sealed class NetVsMcpPackage : AsyncPackage
             new CommandID(new Guid("f10e0b76-1e27-41eb-8b77-a62b08c93fab"), 0x0100)));
         try { statusBar = new RouterStatusBar(routerHost, notification, OpenManagement); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("NetVsMcp status item unavailable: {0}", ex); }
+        _ = JoinableTaskFactory.RunAsync(ShowFirstInstallRegistrationAsync);
     }
 
     protected override void Dispose(bool disposing)
@@ -97,5 +98,43 @@ public sealed class NetVsMcpPackage : AsyncPackage
     {
         JoinableTaskFactory.RunAsync(async () =>
             await ShowToolWindowAsync(typeof(RouterToolWindow), 0, true, DisposalToken));
+    }
+
+    private async Task ShowFirstInstallRegistrationAsync()
+    {
+        var instanceId = Guid.NewGuid().ToString("N");
+        while (!DisposalToken.IsCancellationRequested)
+        {
+            try
+            {
+                var claim = await RouterManagementClient.CallAsync((rpc, ct) => rpc.TryBeginRouterOnboardingAsync(instanceId, ct));
+                if (claim == RouterOnboardingClaim.Completed) return;
+                if (claim == RouterOnboardingClaim.Claimed)
+                {
+                    var shown = false;
+                    try
+                    {
+                        await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
+                        var window = await ShowToolWindowAsync(typeof(RouterToolWindow), 0, true, DisposalToken) as RouterToolWindow;
+                        if (window is null) throw new InvalidOperationException("The registration window could not be opened.");
+                        window.ShowClients();
+                        shown = true;
+                    }
+                    finally
+                    {
+                        await RouterManagementClient.CallAsync(async (rpc, ct) =>
+                        {
+                            await rpc.CompleteRouterOnboardingAsync(instanceId, shown, ct);
+                            return true;
+                        });
+                    }
+                    return;
+                }
+            }
+            catch (OperationCanceledException) when (DisposalToken.IsCancellationRequested) { return; }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceInformation("NetVsMcp registration welcome will retry: {0}", ex.Message); }
+            try { await Task.Delay(TimeSpan.FromSeconds(3), DisposalToken); }
+            catch (OperationCanceledException) { return; }
+        }
     }
 }
