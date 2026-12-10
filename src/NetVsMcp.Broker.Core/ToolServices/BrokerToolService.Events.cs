@@ -6,7 +6,7 @@ namespace NetVsMcp.Broker.Services;
 
 internal sealed partial class BrokerToolService
 {
-    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false)]
+    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "vs_events", Title = "Read or Wait for Session Events", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Reads or waits for buffered Visual Studio session events, including stops that occurred before the call. On requiresReconciliation, use debug_snapshot with include: [] to refresh state and its event cursor without replaying the mutation. Older VSIX versions without events fail explicitly. Compact output.")]
     public async Task<ToolResponse<VsEventBatch>> VsEvents(

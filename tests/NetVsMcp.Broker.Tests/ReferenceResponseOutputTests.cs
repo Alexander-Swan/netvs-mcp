@@ -22,7 +22,7 @@ public sealed class ReferenceResponseOutputTests
         var payload = new FindReferencesResult(symbol,
             [new(Path.Combine(root, "Program.cs"), 15, 24, false, symbol with { File = Path.Combine(root, "Program.cs"), Line = 15, Column = 24 }),
              new(external, 9, 1, true, symbol with { Name = "Other", ContainingType = "Shop.OtherService" })]);
-        var response = BrokerToolService.ShapeInspectionOutput(ToolResponse<FindReferencesResult>.Ok(payload), false,
+        var response = new InspectionResponseFormatter().Format(ToolResponse<FindReferencesResult>.Ok(payload), false,
             solutionPath: Path.Combine(root, "Shop.slnx"));
         var result = Result(response);
         ReferenceResponseOutput.Apply(result);

@@ -16,7 +16,7 @@ public sealed partial class BrokerToolServiceTests
 
         Assert.True(response.Success);
         Assert.Equal("unsaved\r\n", response.Value!.Text);
-        Assert.True(response.Value.UsedLiveBuffer);
+        Assert.Equal("live", response.Value.Source);
         Assert.Equal(2, response.Value.StartLine);
         Assert.Equal(1, response.Value.LineCount);
         Assert.Equal(3, response.Value.TotalLines);

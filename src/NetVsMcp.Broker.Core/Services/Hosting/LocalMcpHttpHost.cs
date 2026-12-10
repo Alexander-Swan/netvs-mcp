@@ -26,13 +26,16 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
     private readonly BrokerOptions _options;
     private readonly BrokerToolService _tools;
     private readonly BestPracticeGuideCatalog _bestPracticeGuides;
+    private readonly IMcpResponseFormatter _responseFormatter;
     private WebApplication? _application;
 
-    public LocalMcpHttpHost(BrokerOptions options, BrokerToolService tools, BestPracticeGuideCatalog bestPracticeGuides)
+    public LocalMcpHttpHost(BrokerOptions options, BrokerToolService tools, BestPracticeGuideCatalog bestPracticeGuides,
+        IMcpResponseFormatter responseFormatter)
     {
         _options = options;
         _tools = tools;
         _bestPracticeGuides = bestPracticeGuides;
+        _responseFormatter = responseFormatter;
     }
 
     public bool IsRunning => _application is not null;
@@ -78,8 +81,8 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
                 filters.AddCallToolFilter(next => async (request, cancellationToken) =>
                 {
                     var result = await next(request, cancellationToken);
-                    if (request.Params is { } parameters && DebuggingToolOutput.Handles(parameters.Name))
-                        DebuggingToolOutput.Apply(result, parameters.Name,
+                    if (request.Params is { } parameters && _responseFormatter.Handles(parameters.Name))
+                        _responseFormatter.Apply(result, parameters.Name,
                             _tools.GetResponseSolutionPath(parameters.Arguments), parameters.Arguments);
                     request.Services
                         ?.GetService<BestPracticeGuideSurfacer>()
@@ -143,7 +146,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
         app.MapMcp("/mcp-wu");
     }
 
-    private static Task ConfigureSessionOptionsForEndpoint(
+    private Task ConfigureSessionOptionsForEndpoint(
         HttpContext httpContext,
         McpServerOptions options,
         CancellationToken cancellationToken)
@@ -172,7 +175,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             }
         }
 
-        if (toolCollection.Any(tool => DebuggingToolOutput.Handles(tool.ProtocolTool.Name)))
+        if (toolCollection.Any(tool => _responseFormatter.Handles(tool.ProtocolTool.Name)))
         {
             options.ServerInstructions =
                 "Tools marked Compact output return reduced JSON without success/value wrappers. " +

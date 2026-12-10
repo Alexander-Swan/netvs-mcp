@@ -28,7 +28,7 @@ internal sealed partial class BrokerToolService
 
     private const string StackFrameUnsupportedMessage = "This Visual Studio extension does not support frame-specific operations yet. Omit stackFrame to use the current frame, or update the extension.";
 
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_status", Title = "Debug Status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns the current debugger state with a coherent eventCursor when supported, and breakReason when paused (breakpoint, stepCompleted, exception, manualPause, unknown, or other), including broker-defined dbgModalBlock with dialogs when VS is waiting on a modal window. Modal detection runs outside the VS UI thread, including when a dialog appears after debug_continue returned. underlyingMode preserves the last known native mode and underlyingModeIsStale indicates a cached reading. Respond to an appropriate enabled button with dialog_respond, then call debug_status again. If an earlier command returned an operationId, pass it to retrieve that original command's running/completed/failed outcome in operation without repeating the command. Without operationId, includes the latest retained operation for the selected session. Completed outcomes are retained for 10 minutes. Canceling a status check does not cancel a retained command. Compact output. Returns debugger state directly, preserving mode, breakReason, outcome, pause identity and event cursor. Modal/pending outcomes remain explicit.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugStatus(
@@ -52,7 +52,7 @@ internal sealed partial class BrokerToolService
             requestPayload: new { target, operationId }, responsePayload: response, duration: watch.Elapsed);
         return response;
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_hot_reload_apply", Title = "Debug Hot Reload Apply", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Requests pending code changes via Hot Reload (Debug.ApplyCodeChanges) in a routed Visual Studio session. Requires an active debug session. Success means the command returned without throwing and no compile errors were reported; it does not verify runtime behavior. If paused, step or continue to a fresh stop before checking updated values. Compact output. Returns true on success; failures are MCP errors retaining compilation/initialization evidence.")]
     public Task<ToolResponse<HotReloadApplyResult>> DebugHotReloadApply(
@@ -68,7 +68,7 @@ internal sealed partial class BrokerToolService
             static (connection, ct) => connection.DebugHotReloadApplyAsync(ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_get_mode", Title = "Debug Get Mode", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns the debugger mode, retaining dbgModalBlock details and dialogs when VS has a modal window. Respond with dialog_respond and check debug_status afterward. Use debug_status(operationId: ...) to retrieve the outcome of a specific modal-blocked command. Compact output. Returns the mode string directly; modal blocks retain an object with dialogs and underlying mode.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugGetMode(
@@ -79,7 +79,7 @@ internal sealed partial class BrokerToolService
     {
         return ReadDebuggerStatus(sessionId, solutionName, solutionPath, null, cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_start", Title = "Debug Start", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Launches the configured startup project under the Visual Studio debugger (F5) and waits up to ten seconds for a new debugger notification. Updated VSIX versions return outcome, generation, stopId, and executionSequence. running means launch was observed, not that a breakpoint was reached; use debug_wait_for_break. timedOut does not cancel the launch. Older VSIX versions omit the new fields. Compact output. Returns debugger state directly, preserving mode, breakReason, outcome, pause identity and event cursor. Modal/pending outcomes remain explicit.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugStart(
@@ -95,7 +95,7 @@ internal sealed partial class BrokerToolService
             static (connection, ct) => connection.DebugStartAsync(ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_stop", Title = "Debug Stop", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Stops an active debug session in a routed Visual Studio session. Call debug_status first; this tool is expected to fail when the debugger is already in design mode. After stopping, call debug_status again because Visual Studio can report the pre-stop mode in the immediate debug_stop response. Compact output. Returns debugger state directly, preserving mode, breakReason, outcome, pause identity and event cursor. Modal/pending outcomes remain explicit.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugStop(
@@ -111,7 +111,7 @@ internal sealed partial class BrokerToolService
             static (connection, ct) => connection.DebugStopAsync(ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_continue", Title = "Debug Continue", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Continues debugging in a routed Visual Studio session. An updated VSIX invalidates the old stopId before resuming and waits up to ten seconds for a new notification. Inspect outcome: running, stopped, exited, or timedOut. Use debug_wait_for_break for the next pause. A timed-out or canceled wait does not undo the command. Compact output. Returns debugger state directly, preserving mode, breakReason, outcome, pause identity and event cursor. Modal/pending outcomes remain explicit.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugContinue(
@@ -127,7 +127,7 @@ internal sealed partial class BrokerToolService
             static (connection, ct) => connection.DebugContinueAsync(ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_break", Title = "Debug Break", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Pauses a running application under the Visual Studio debugger (Break All) so its call stack, locals, and watches can be inspected. Compact output. Returns debugger state directly, preserving mode, breakReason, outcome, pause identity and event cursor. Modal/pending outcomes remain explicit.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugBreak(
@@ -143,7 +143,7 @@ internal sealed partial class BrokerToolService
             static (connection, ct) => connection.DebugBreakAsync(ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_step", Title = "Debug Step", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Steps the paused debugger in a routed Visual Studio session. An updated VSIX waits up to ten seconds for a new pause or session end, rather than returning the old break state. outcome=stopped carries a new stopId; exited means debugging ended; timedOut preserves the observed mode and does not cancel execution. Refresh debug_status or use debug_wait_for_break before inspection after a timeout. Compact output. Returns debugger state directly, preserving mode, breakReason, outcome, pause identity and event cursor. Modal/pending outcomes remain explicit.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugStep(
@@ -178,7 +178,7 @@ internal sealed partial class BrokerToolService
         "if requested, resumes execution automatically instead of breaking.";
     private static bool HasUnsupportedBreakpointActionMetadata(BreakpointSetRequest request) =>
         !string.IsNullOrWhiteSpace(request.DependsOnBreakpointName);
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "breakpoint_set", Title = "Breakpoint Set", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Sets a source breakpoint, conditional breakpoint, hit-count breakpoint, or tracepoint in Visual Studio. Use actionMessage with continueAfterAction=true to log without stopping. dependsOnBreakpointName is informational metadata only and does not enforce a breakpoint dependency. A created breakpoint can remain unbound; inspect breakpoint_diagnostics when binding matters. Compact output. Returns the exact breakpoint name string used by follow-up operations.")]
     public async Task<ToolResponse<BreakpointInfo>> BreakpointSet(
@@ -278,7 +278,7 @@ internal sealed partial class BrokerToolService
 
         return response;
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "breakpoint_list", Title = "Breakpoint List", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Lists breakpoints from a routed Visual Studio session. Compact output. Returns exact breakpoint names and configured settings including tracepoint messages/continuation. Default enabled/Break flags and repeated source coordinates are omitted.")]
     public Task<ToolResponse<BreakpointListResult>> BreakpointList(
@@ -294,7 +294,7 @@ internal sealed partial class BrokerToolService
             static (connection, ct) => connection.BreakpointListAsync(ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "breakpoint_group_list", Title = "Breakpoint Group List", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Lists breakpoint groups from a routed Visual Studio session. Compact output. Returns groups as object keys with breakpoint arrays; the empty-string key holds ungrouped entries. Set groupName to select one group.")]
     public Task<ToolResponse<BreakpointGroupListResult>> BreakpointGroupList(
@@ -324,7 +324,7 @@ internal sealed partial class BrokerToolService
             },
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "breakpoint_remove", Title = "Breakpoint Remove", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Removes breakpoints in a routed Visual Studio session. Compact output. Returns true if at least one breakpoint was removed; false if none matched.")]
     public Task<ToolResponse<BreakpointRemoveResult>> BreakpointRemove(
@@ -358,7 +358,7 @@ internal sealed partial class BrokerToolService
             (connection, ct) => connection.BreakpointRemoveAsync(request, ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "breakpoint_enable", Title = "Breakpoint Enable", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Enables or disables breakpoints in a routed Visual Studio session. Pass continueExecution when disabling to resume the debugger afterward; such calls retain observed execution state. Compact output. Returns true when updated or false when unmatched. Resume requests return updated and resumeOutcome; pending or modal results retain recovery evidence.")]
     public Task<ToolResponse<BreakpointEnableResult>> BreakpointEnable(
@@ -413,7 +413,7 @@ internal sealed partial class BrokerToolService
             },
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "breakpoint_group_enable", Title = "Breakpoint Group Enable", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Enables or disables all breakpoints in a group through a routed Visual Studio session. Pass continueExecution when disabling to resume the debugger afterward; such calls retain observed execution state. Compact output. Returns matched/updated counts, with execution state when applicable.")]
     public Task<ToolResponse<BreakpointGroupOperationResult>> BreakpointGroupEnable(
@@ -456,7 +456,7 @@ internal sealed partial class BrokerToolService
             },
             cancellationToken, unsupportedByVsixMessage: "Breakpoint group mutations require an updated VSIX to validate ownership inside the IDE. No location-based fallback was attempted.");
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "breakpoint_group_remove", Title = "Breakpoint Group Remove", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Removes all breakpoints in a group through a routed Visual Studio session. Compact output. Returns the number removed directly.")]
     public Task<ToolResponse<BreakpointGroupOperationResult>> BreakpointGroupRemove(
@@ -482,7 +482,7 @@ internal sealed partial class BrokerToolService
             },
             cancellationToken, unsupportedByVsixMessage: "Breakpoint group mutations require an updated VSIX to validate ownership inside the IDE. No location-based fallback was attempted.");
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_get_callstack", Title = "Debug Get Callstack", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Lists the paused debugger's call stack and caller frames. maxFrames defaults to 2; hasMore signals omitted frames. Updated VSIX versions return a 1-based index and isCurrent. Use a returned index with debug_get_locals or debug_evaluate to inspect a caller without changing selection, or debug_select_frame to change selection. Optional threadId targets that debugger thread. expectedStopId/expectedGeneration reject a changed pause atomically; guards require an updated VSIX and never fall back. Compact output. Returns ordered frames with function/location and explicit 1-based index when available. hasMore appears when true.")]
     public Task<ToolResponse<CallStackResult>> DebugGetCallstack(
@@ -514,7 +514,7 @@ internal sealed partial class BrokerToolService
                     ?? throw new InvalidOperationException("Frame inspection did not return a call stack."),
             cancellationToken, unsupportedByVsixMessage: expectedStopId is not null || expectedGeneration.HasValue ? StopGuardUnsupportedMessage : threadId.HasValue ? ThreadInspectionUnsupportedMessage : null);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_select_frame", Title = "Select Debugger Stack Frame", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Selects a 1-based frameIndex from the current thread's debug_get_callstack result. Requires a paused debugger. Changes the inspection context for subsequent debug_get_locals, debug_evaluate, and watch queries without resuming execution or moving the instruction pointer. Refresh the call stack after stepping, continuing, or switching threads because frame indices may change. Requires an updated VSIX. Compact output. Returns only the selected frame with index/function/location; no repeated state.")]
     public Task<ToolResponse<DebugSelectFrameResult>> DebugSelectFrame(
@@ -531,7 +531,7 @@ internal sealed partial class BrokerToolService
             unsupportedByVsixMessage: "Stack-frame selection is not available in this Visual Studio extension yet. Continue inspecting the current frame, or update the extension to select another frame.");
     }
 
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_get_locals", Title = "Debug Get Locals", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns locals from a routed Visual Studio session. Omit both threadId and stackFrame to use the currently selected frame. Optional stackFrame is a 1-based index from the current thread's call stack; inspection uses that frame without changing the original selection. Requires a paused debugger when stackFrame is specified. Optional threadId targets another debugger thread without changing thread or frame selection; requires a paused debugger and an updated VSIX. With threadId, stackFrame indexes that thread and defaults to 1. Compact output. Values are expression-keyed objects of debugger-formatted strings; objects use $preview and failed evaluations use $error. Duplicate or unnamed expressions retain arrays. Returns the locals map or array directly on successful inspection.")]
     public Task<ToolResponse<LocalsResult>> DebugGetLocals(
@@ -567,7 +567,7 @@ internal sealed partial class BrokerToolService
             cancellationToken,
             unsupportedByVsixMessage: expectedStopId is not null || expectedGeneration.HasValue ? StopGuardUnsupportedMessage : threadId.HasValue ? ThreadInspectionUnsupportedMessage : stackFrame.HasValue ? StackFrameUnsupportedMessage : null);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_evaluate", Title = "Debug Evaluate", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Evaluates an expression in a routed Visual Studio session. Omit both threadId and stackFrame for the current frame. Optional stackFrame is a 1-based index from the current thread's call stack; the original frame selection remains unchanged. Optional threadId targets another debugger thread without changing thread or frame selection; requires a paused debugger and an updated VSIX. With threadId, stackFrame indexes that thread and defaults to 1. Compact output. Values are expression-keyed objects of debugger-formatted strings; objects use $preview and failed evaluations use $error. Duplicate or unnamed expressions retain arrays. Inspection state/context and different observations remain explicit.")]
     public Task<ToolResponse<EvaluateExpressionResult>> DebugEvaluate(
@@ -677,7 +677,7 @@ internal sealed partial class BrokerToolService
         "parallelWatch",
         "modules"
     ];
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_snapshot", Title = "Debug Snapshot", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Reads debugger state and requested inspection sections, optionally after one execution action. Timeouts do not undo the action. Use state.eventCursor with vs_events when available. callStack.hasMore signals omitted frames. Modules report symbol status once paused. For dbgModalBlock, use dialog_respond, then check debug_status with any operationId. Never replay the action to recover its result. Compact output.")]
     public Task<ToolResponse<DebugSnapshotResult>> DebugSnapshot(
@@ -784,7 +784,7 @@ internal sealed partial class BrokerToolService
             cancellationToken,
             unsupportedByVsixMessage: expectedStopId is not null || expectedGeneration.HasValue ? StopGuardUnsupportedMessage : threadId.HasValue ? ThreadInspectionUnsupportedMessage : stackFrame.HasValue ? StackFrameUnsupportedMessage : includeContext ? "Inspection context requires an updated VSIX; no legacy fallback was attempted." : null, includeContext: includeContext);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_wait_for_break", Title = "Debug Wait For Break", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Uses session events to wait for a breakpoint, exception, step completion, or other debugger stop and requested frame readiness; does not start, continue, or step execution. Start/continue first unless already paused. Sections: callStack, locals, watch, breakpoints, threads, parallelStacks, parallelWatch, modules. Omitted include fetches callStack only, up to maxFrames (default 2); callStack.hasMore signals omitted frames. [] returns state only. Locals require explicit inclusion; use watch with watchExpressions for targeted values. Frame indexes are 1-based; an explicit thread defaults to its frame 1. Inspection preserves selection. A readiness timeout preserves paused state with inspectionStatus/inspectionMessage and unavailable sections; it does not resume or cancel execution. Caller pause guards are never refreshed. Output omits identical child states and uses solution-relative frame paths; includeContext=true adds identity. dbgModalBlock returns dialogs without inspection: use dialog_respond, then debug_status. Modules expose symbol status once paused and use process/session scope. Compact output. Returns state and requested sections. Named expressions are objects, modules are grouped by process and identical child states are inherited. Frame indexes remain explicit. No compact parameter.")]
     public Task<ToolResponse<DebugSnapshotResult>> DebugWaitForBreak(
@@ -1023,7 +1023,7 @@ internal sealed partial class BrokerToolService
 
         return (keys, unrecognized is { Count: > 0 } ? unrecognized : null);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_eval_many", Title = "Debug Eval Many", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Evaluates multiple debugger expressions in one pinned pause and frame; use this for a batch of targeted variable values instead of fetching all locals. Requires a paused debugger. stackFrame is a 1-based frameIndex; omit threadId/stackFrame for the selected frame, or supply threadId to default to its frame 1. Selection is preserved. Plain calls retain legacy compatibility; explicit selectors/guards require an updated VSIX and never fall back. Compact output. Values are expression-keyed objects of debugger-formatted strings; objects use $preview and failed evaluations use $error. Duplicate or unnamed expressions retain arrays. Returns results without debugger state on successful inspection.")]
     public Task<ToolResponse<DebugEvalManyResult>> DebugEvalMany(
@@ -1134,7 +1134,7 @@ internal sealed partial class BrokerToolService
             ? "Breakpoint line must be greater than zero."
             : null;
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_start_without_debugging", Title = "Debug Start Without Debugging", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Starts the current startup project without debugging. Compact output. Returns observed launched process ID(s) when available; otherwise reports launched/processIdUnavailable explicitly.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugStartWithoutDebugging(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
@@ -1144,7 +1144,7 @@ internal sealed partial class BrokerToolService
             solutionPath,
             static (connection, ct) => connection.DebugStartWithoutDebuggingAsync(ct),
             cancellationToken);
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_restart", Title = "Debug Restart", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Restarts the active debug session. Compact output. Returns debugger state directly, preserving mode, breakReason, outcome, pause identity and event cursor. Modal/pending outcomes remain explicit.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugRestart(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
@@ -1154,7 +1154,7 @@ internal sealed partial class BrokerToolService
             solutionPath,
             static (connection, ct) => connection.DebugRestartAsync(ct),
             cancellationToken);
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_attach", Title = "Debug Attach", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Attaches the Visual Studio debugger to a local process by id or name, or to a process on a remote debugger transport (SSH/WSL/Docker/etc.) when transport is set. Compact output. Returns attached process identity and observed debugger state; process IDs use id inside the process object.")]
     public Task<ToolResponse<DebugAttachResult>> DebugAttach(
@@ -1183,12 +1183,12 @@ internal sealed partial class BrokerToolService
         };
         return DispatchValueAsync(sessionId, solutionName, solutionPath, (connection, ct) => connection.DebugAttachAsync(request, ct), cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_get_threads", Title = "Debug Get Threads", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Lists debugger threads for the current debug program. Compact output. Returns thread entries with id/name and isCurrent only when true.")]
     public Task<ToolResponse<DebugThreadListResult>> DebugGetThreads(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchValueAsync(sessionId, solutionName, solutionPath, static (connection, ct) => connection.DebugGetThreadsAsync(ct), cancellationToken);
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_set_variable", Title = "Debug Set Variable", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Sets a debugger variable by evaluating an assignment expression. Optional stackFrame is a 1-based frame index; omit for the current frame. The requested frame's variable is changed while the original inspection frame remains unchanged. Assignment side effects persist. Optional threadId targets another debugger thread without changing thread or frame selection; requires a paused debugger and an updated VSIX. With threadId, stackFrame indexes that thread and defaults to 1. Compact output. Returns the verified value directly; $unavailable means assignment completed but verification was unavailable.")]
     public Task<ToolResponse<DebugSetVariableResult>> DebugSetVariable(string name, string value, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, int? stackFrame = null, int? threadId = null, CancellationToken cancellationToken = default)
@@ -1226,7 +1226,7 @@ internal sealed partial class BrokerToolService
                 evaluation.Expression.IsValidValue ? null : "Debugger rejected the assignment expression.", evaluation);
         }, cancellationToken, unsupportedByVsixMessage: threadId.HasValue ? ThreadInspectionUnsupportedMessage : stackFrame.HasValue ? StackFrameUnsupportedMessage : null);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "watch_add", Title = "Watch Add", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Saves and evaluates a debugger watch. Optional stackFrame evaluates it in a 1-based frame for this call without changing the original selection; omit for the current frame. The saved expression is not bound to a frame. Later watch_list calls evaluate in their own requested or current frame. Optional threadId targets another debugger thread without changing thread or frame selection; requires a paused debugger and an updated VSIX. With threadId, stackFrame indexes that thread and defaults to 1. expectedStopId/expectedGeneration atomically guard the pause; require an updated VSIX and never fall back. includeContext adds identity. Compact output. Returns the evaluated value directly, $preview for objects, or $unavailable when added but not currently evaluable. Failure to add is an MCP error.")]
     public Task<ToolResponse<WatchOperationResult>> WatchAdd(string expression, string? sessionId = null, string? solutionName = null, string? solutionPath = null, int? stackFrame = null, int? threadId = null, CancellationToken cancellationToken = default,
@@ -1256,7 +1256,7 @@ internal sealed partial class BrokerToolService
             return new WatchOperationResult(true, true, null, inspection.Results.Single().Expression, inspection.Context);
         }, cancellationToken, unsupportedByVsixMessage: expectedStopId is not null || expectedGeneration.HasValue ? StopGuardUnsupportedMessage : threadId.HasValue ? ThreadInspectionUnsupportedMessage : stackFrame.HasValue ? StackFrameUnsupportedMessage : includeContext ? "Inspection context requires an updated VSIX; no legacy fallback was attempted." : null, includeContext: includeContext);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "watch_remove", Title = "Watch Remove", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Removes a debugger watch by expression text when supported by the VSIX debugger service. Pass expression, not an id. Compact output. Returns true on success; failures use MCP isError with an error message.")]
     public Task<ToolResponse<WatchOperationResult>> WatchRemove(
@@ -1275,7 +1275,7 @@ internal sealed partial class BrokerToolService
         var request = new WatchRemoveRequest { Expression = expression };
         return DispatchValueAsync(sessionId, solutionName, solutionPath, (connection, ct) => connection.WatchRemoveAsync(request, ct), cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "watch_list", Title = "Watch List", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Evaluates saved debugger watches. Optional stackFrame is a 1-based frame index; omit for the current frame. The original inspection frame remains unchanged; saved watch expressions are unchanged. Optional threadId targets another debugger thread without changing thread or frame selection; requires a paused debugger and an updated VSIX. With threadId, stackFrame indexes that thread and defaults to 1. expectedStopId/expectedGeneration atomically guard the pause; require an updated VSIX and never fall back. includeContext adds identity. Compact output. Values are expression-keyed objects of debugger-formatted strings; objects use $preview and failed evaluations use $error. Duplicate or unnamed expressions retain arrays. Inspection state/context and different observations remain explicit.")]
     public Task<ToolResponse<WatchListResult>> WatchList(string? sessionId = null, string? solutionName = null, string? solutionPath = null, int? stackFrame = null, int? threadId = null, CancellationToken cancellationToken = default,
@@ -1294,7 +1294,7 @@ internal sealed partial class BrokerToolService
                 ?? throw new InvalidOperationException("Frame inspection did not return watches."),
             cancellationToken, unsupportedByVsixMessage: expectedStopId is not null || expectedGeneration.HasValue ? StopGuardUnsupportedMessage : threadId.HasValue ? ThreadInspectionUnsupportedMessage : stackFrame.HasValue ? StackFrameUnsupportedMessage : includeContext ? "Inspection context requires an updated VSIX; no legacy fallback was attempted." : null, includeContext: includeContext);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "thread_switch", Title = "Thread Switch", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Switches the active debugger thread. Compact output. Returns true on success; failures use MCP isError with an error message.")]
     public Task<ToolResponse<ThreadSwitchResult>> ThreadSwitch(int threadId, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
@@ -1307,7 +1307,7 @@ internal sealed partial class BrokerToolService
         var request = new ThreadSwitchRequest { ThreadId = threadId };
         return DispatchValueAsync(sessionId, solutionName, solutionPath, (connection, ct) => connection.ThreadSwitchAsync(request, ct), cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "thread_set_frozen", Title = "Thread Set Frozen", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Freezes or thaws a debugger thread when supported by the active debug engine. Compact output. Returns true on success; failures use MCP isError with an error message.")]
     public Task<ToolResponse<ThreadSetFrozenResult>> ThreadSetFrozen(int threadId, bool frozen, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
@@ -1320,7 +1320,7 @@ internal sealed partial class BrokerToolService
         var request = new ThreadSetFrozenRequest { ThreadId = threadId, Frozen = frozen };
         return DispatchValueAsync(sessionId, solutionName, solutionPath, (connection, ct) => connection.ThreadSetFrozenAsync(request, ct), cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "thread_get_callstack", Title = "Thread Get Callstack", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns the call stack for a debugger thread when supported by the active debug engine. Compact output. Returns ordered frames with function/location and explicit 1-based index when available. hasMore appears when true; inspection/thread identity remains where applicable.")]
     public Task<ToolResponse<ThreadCallStackResult>> ThreadGetCallstack(int threadId, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
@@ -1333,27 +1333,29 @@ internal sealed partial class BrokerToolService
         var request = new ThreadCallStackRequest { ThreadId = threadId };
         return DispatchValueAsync(sessionId, solutionName, solutionPath, (connection, ct) => connection.ThreadGetCallstackAsync(request, ct), cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "process_list_debugged", Title = "Process List Debugged", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Lists processes currently being debugged by Visual Studio. Compact output. Returns the process array directly with id/name, optional transport/user information and isBeingDebugged only when true.")]
-    public Task<ToolResponse<DebuggedProcessListResult>> ProcessListDebugged(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
+    public Task<ToolResponse<IReadOnlyList<ProcessListEntry>>> ProcessListDebugged(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchValueAsync(
             sessionId,
             solutionName,
             solutionPath,
-            static (connection, ct) => connection.ProcessListDebuggedAsync(ct),
+            async (connection, ct) => _inspectionResponseFormatter.FormatDebuggedProcesses(
+                await connection.ProcessListDebuggedAsync(ct)),
             cancellationToken);
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "process_list_local", Title = "Process List Local", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Lists local processes visible to Visual Studio for debugger attach. Compact output. Returns an array with id/name, optional user information, and isBeingDebugged when true.")]
-    public Task<ToolResponse<LocalProcessListResult>> ProcessListLocal(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
+    public Task<ToolResponse<IReadOnlyList<ProcessListEntry>>> ProcessListLocal(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchValueAsync(
             sessionId,
             solutionName,
             solutionPath,
-            static (connection, ct) => connection.ProcessListLocalAsync(ct),
+            async (connection, ct) => _inspectionResponseFormatter.FormatLocalProcesses(
+                await connection.ProcessListLocalAsync(ct)),
             cancellationToken);
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "process_detach", Title = "Process Detach", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Detaches the Visual Studio debugger from a debugged process by id or name. Compact output. Returns true on success; failures use MCP isError with an error message.")]
     public Task<ToolResponse<ProcessDetachResult>> ProcessDetach(int? processId = null, string? processName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
@@ -1370,7 +1372,7 @@ internal sealed partial class BrokerToolService
         };
         return DispatchValueAsync(sessionId, solutionName, solutionPath, (connection, ct) => connection.ProcessDetachAsync(request, ct), cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "process_terminate", Title = "Process Terminate", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Terminates a debugged process by id or name when supported by the active debug engine. Compact output. Returns true on success; failures use MCP isError with an error message.")]
     public Task<ToolResponse<ProcessTerminateResult>> ProcessTerminate(int? processId = null, string? processName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
@@ -1387,7 +1389,7 @@ internal sealed partial class BrokerToolService
         };
         return DispatchValueAsync(sessionId, solutionName, solutionPath, (connection, ct) => connection.ProcessTerminateAsync(request, ct), cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "immediate_execute", Title = "Immediate Execute", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Executes text in the immediate window when supported by the VSIX debugger service. Pass statement, not expression. Optional stackFrame is a 1-based frame index; omit for the current frame. The original inspection frame remains unchanged; any statement side effects persist. Optional threadId targets another debugger thread without changing thread or frame selection; requires a paused debugger and an updated VSIX. With threadId, stackFrame indexes that thread and defaults to 1. Compact output. Returns Immediate window output directly as a string.")]
     public Task<ToolResponse<ImmediateExecuteResult>> ImmediateExecute(
@@ -1425,7 +1427,7 @@ internal sealed partial class BrokerToolService
             return new ImmediateExecuteResult(true, expression.IsValidValue, null, output);
         }, cancellationToken, unsupportedByVsixMessage: threadId.HasValue ? ThreadInspectionUnsupportedMessage : stackFrame.HasValue ? StackFrameUnsupportedMessage : null);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "exception_settings_get", Title = "Exception Settings Get", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns debugger exception settings when supported by the VSIX debugger service. Compact output. Returns settings keyed by exception name; duplicate names retain their full list and group identity.")]
     public Task<ToolResponse<ExceptionSettingsResult>> ExceptionSettingsGet(string? exceptionName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
@@ -1433,7 +1435,7 @@ internal sealed partial class BrokerToolService
         var request = new ExceptionSettingsRequest { ExceptionName = exceptionName };
         return DispatchValueAsync(sessionId, solutionName, solutionPath, (connection, ct) => connection.ExceptionSettingsGetAsync(request, ct), cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "exception_settings_set", Title = "Exception Settings Set", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Sets debugger exception settings when supported by the VSIX debugger service. Pass breakOnThrown for thrown-exception behavior. Compact output. Returns true on success; failures use MCP isError with an error message.")]
     public Task<ToolResponse<ExceptionSettingsResult>> ExceptionSettingsSet(
@@ -1453,17 +1455,17 @@ internal sealed partial class BrokerToolService
         var request = new ExceptionSettingsRequest { ExceptionName = exceptionName, BreakOnThrown = breakOnThrown };
         return DispatchValueAsync(sessionId, solutionName, solutionPath, (connection, ct) => connection.ExceptionSettingsSetAsync(request, ct), cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "parallel_stacks", Title = "Parallel Stacks", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns parallel stack information when the active Visual Studio debug engine exposes it. Compact output. Returns threads grouped by ID/name, each containing frames; shared thread metadata appears once.")]
     public Task<ToolResponse<ParallelStacksResult>> ParallelStacks(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchValueAsync(sessionId, solutionName, solutionPath, static (connection, ct) => connection.ParallelStacksAsync(ct), cancellationToken);
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "parallel_watch", Title = "Parallel Watch", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns parallel watch expressions when the active Visual Studio debug engine exposes them. Compact output. Values are expression-keyed objects of debugger-formatted strings; objects use $preview and failed evaluations use $error. Duplicate or unnamed expressions retain arrays. Inspection state/context and different observations remain explicit.")]
     public Task<ToolResponse<ParallelWatchResult>> ParallelWatch(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchValueAsync(sessionId, solutionName, solutionPath, static (connection, ct) => connection.ParallelWatchAsync(ct), cancellationToken);
-    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "test_debug", Title = "Test Debug", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Debugs selected tests with an idle debugger. Attaches only to a verified owned runner testhost; failed setup cleans owned processes. VSTest may pause in DebuggerBreakpoint.WaitForDebugger/Break: confirm that stack before continuing once to the intended test breakpoint. Test Explorer returns an accepted runId. Check debugger state to confirm attachment. No implicit fallback or replay after timeout. Compact output. Returns runId/outcome/backend and processes grouped as testHost/testRunner. Attachment failures retain launch diagnostics.")]
     public Task<ToolResponse<TestDebugResult>> TestDebug(

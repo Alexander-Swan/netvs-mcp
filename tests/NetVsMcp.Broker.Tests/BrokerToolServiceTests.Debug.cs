@@ -729,7 +729,7 @@ public sealed partial class BrokerToolServiceTests
         var response = await runtime.Tools.ProcessListLocal(sessionId: "vs-1");
 
         Assert.True(response.Success);
-        Assert.Equal("NetVsMcp.Broker.exe", Assert.Single(response.Value!.Processes).Name);
+        Assert.Equal("NetVsMcp.Broker.exe", Assert.Single(response.Value!).Name);
     }
 
     [Fact]

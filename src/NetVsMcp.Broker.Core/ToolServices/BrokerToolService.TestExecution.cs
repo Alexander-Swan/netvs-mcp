@@ -6,7 +6,7 @@ namespace NetVsMcp.Broker.Services;
 
 internal sealed partial class BrokerToolService
 {
-    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "test_discover", Title = "Discover Tests", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Discovers tests using CLI by default. backend=test-explorer requires projectName and a built test project, queries native IDE cases, and returns testId/fullyQualifiedName for selecting a case with test_run or test_debug. Discovery has no filter argument. No implicit CLI fallback. Compact output. Returns discovered entries directly with IDs and fully qualified names used by filters.")]
     public Task<ToolResponse<TestOperationResult>> TestDiscover(
@@ -30,7 +30,7 @@ internal sealed partial class BrokerToolService
             (connection, ct) => connection.TestDiscoverAsync(request, ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "test_run", Title = "Test Run", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Runs a single test case. Use test_run_and_get_results for multiple tests. Returns the test result directly, with failure evidence when available. Compact output.")]
     public Task<ToolResponse<TestOperationResult>> TestRun(
@@ -80,7 +80,7 @@ internal sealed partial class BrokerToolService
             (connection, ct) => connection.TestResultsAsync(request, ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "test_run_and_get_results", Title = "Test Run And Get Results", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Runs a test batch and returns the run ID, outcome, exit code, counts, and a small failure sample. Use test_results_page with the returned run ID and offset 0 for individual results. Compact output.")]
     public Task<ToolResponse<TestRunAndGetResultsResult>> TestRunAndGetResults(

@@ -27,7 +27,7 @@ public sealed partial class BrokerToolServiceTests
         var summary = await runtime.Tools.TestCoverageResults("exact-run", sessionId: session.SessionId);
         var text = new TextContentBlock { Text = JsonSerializer.Serialize(summary, new JsonSerializerOptions(JsonSerializerDefaults.Web)) };
         var output = new CallToolResult { Content = [text] };
-        DebuggingToolOutput.Apply(output, "test_coverage_results", @"C:\Fixture\Fixture.slnx");
+        new CompactMcpResponseFormatter().Apply(output, "test_coverage_results", @"C:\Fixture\Fixture.slnx");
         var returnedPath = JsonNode.Parse(text.Text)!["coverage"]!["files"]![0]!["path"]!.GetValue<string>();
         Assert.Equal(path, returnedPath);
         var lines = await runtime.Tools.TestCoverageFile("exact-run", forwardSlashes ? returnedPath.Replace('\\', '/') : returnedPath,

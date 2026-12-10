@@ -6,7 +6,7 @@ namespace NetVsMcp.Broker.Services;
 
 internal sealed partial class BrokerToolService
 {
-    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false)]
+    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "vs_list_sessions", Title = "List Visual Studio Sessions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Lists Visual Studio instances registered with the local NetVsMcp broker. Compact output. Returns session context without duplicate solution names or routine capability/version lists. processId identifies Visual Studio, not a debuggee.")]
     public ToolResponse<IReadOnlyCollection<VsSessionInfo>> VsListSessions()
@@ -38,7 +38,7 @@ internal sealed partial class BrokerToolService
             return AuditBrokerException<BrokerStatus>(nameof(VsGetStatus), ex);
         }
     }
-    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false)]
+    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "netvs_doctor", Title = "Run NetVsMcp Doctor", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Diagnoses local broker endpoint, registration pipe, registered sessions, and tool endpoint health. Compact output. Returns healthy and failed/warning checks; successful checks and repeated broker status are omitted.")]
     public ToolResponse<BrokerDoctorResult> NetVsDoctor(string? sessionId = null)
@@ -265,7 +265,7 @@ internal sealed partial class BrokerToolService
             return response;
         }
     }
-    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false)]
+    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "vs_get_session", Title = "Resolve Visual Studio Session", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Resolves a Visual Studio session using sessionId, solutionName, or solutionPath and returns its current broker status. Compact output. Returns session context without duplicate solution names or routine capability/version lists. processId identifies Visual Studio, not a debuggee.")]
     public ToolResponse<VsSessionStatus> VsGetSession(
@@ -301,7 +301,7 @@ internal sealed partial class BrokerToolService
             return AuditBrokerException<VsSessionStatus>(nameof(VsGetSession), ex, requestPayload: request);
         }
     }
-    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false)]
+    [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "vs_select_session", Title = "Select Visual Studio Session", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Resolves and returns a Visual Studio session using broker routing rules without storing global selection state. Compact output. Returns true on success; failures use MCP isError with an error message.")]
     public ToolResponse<VsSessionInfo> VsSelectSession(
@@ -375,7 +375,7 @@ internal sealed partial class BrokerToolService
             return AuditBrokerException<BrokerPing>(nameof(VsPing), ex, requestPayload: request);
         }
     }
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: false)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "vs_launch_instance", Title = "Launch Visual Studio", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Launches a new Visual Studio (devenv.exe) process, optionally opening a solution and/or running experimental (/rootsuffix Exp), and waits for it to register with the broker. Returns the registered session ID as a string. Compact output.")]
     public async Task<ToolResponse<VsLaunchInstanceResult>> VsLaunchInstance(
@@ -411,7 +411,7 @@ internal sealed partial class BrokerToolService
             return AuditBrokerException<VsLaunchInstanceResult>(nameof(VsLaunchInstance), ex, requestPayload: request);
         }
     }
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "vs_context_snapshot", Title = "Get Visual Studio Context Snapshot", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns the routed session, solution path, active document, selection, and debugger state. Compact output.")]
     public Task<ToolResponse<VsContextSnapshotResult>> VsContextSnapshot(
@@ -468,7 +468,7 @@ internal sealed partial class BrokerToolService
             (connection, ct) => connection.ExecuteCommandAsync(request, ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "get_status", Title = "Get Visual Studio Session Status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns Visual Studio session status through a routed session. Compact output. Returns session context without duplicate solution names or routine capability/version lists. processId identifies Visual Studio, not a debuggee.")]
     public async Task<ToolResponse<VsSessionInfo>> GetStatus(

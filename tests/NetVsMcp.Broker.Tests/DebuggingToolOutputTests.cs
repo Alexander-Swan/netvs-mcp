@@ -250,11 +250,105 @@ public sealed class DebuggingToolOutputTests
         foreach (var method in typeof(BrokerToolService).GetMethods())
         {
             var tool = method.GetCustomAttribute<McpServerToolAttribute>();
-            if (tool is null || !DebuggingToolOutput.Handles(tool.Name)) continue;
+            if (tool is null || !new CompactMcpResponseFormatter().Handles(tool.Name)) continue;
             var description = method.GetCustomAttribute<DescriptionAttribute>()!.Description;
             Assert.Contains("Compact output.", description);
             Assert.DoesNotContain(method.GetParameters(), p => p.Name == "compact");
         }
+    }
+
+    [Fact]
+    public void BreakpointDiagnosticsOmitsInternalNotificationFieldsBeforeSerialization()
+    {
+        var diagnostics = new BreakpointDiagnosticsResult(
+            new("dbgDesignMode"), 0, 1, 1,
+            [new("bp", "Editor.cs", 1, true, "pending", null, null, [], false)],
+            true, [new(7, DateTimeOffset.UnixEpoch, 2, 42, "engine", "warning", "Pending binding", true, 4)],
+            true, "Binding evidence");
+
+        var compact = new InspectionResponseFormatter().FormatBreakpointDiagnostics(diagnostics);
+        var serialized = JsonSerializer.SerializeToNode(compact, Json)!;
+        var notification = Assert.IsType<JsonObject>(serialized["errorNotifications"]![0]);
+        Assert.False(notification.ContainsKey("observedUtc"));
+        Assert.False(notification.ContainsKey("engineId"));
+
+        var (output, result) = Output("breakpoint_diagnostics", compact);
+        Assert.NotEqual(true, result.IsError);
+        Assert.Equal(1, output!["nextOffset"]!.GetValue<int>());
+        Assert.True(output["errorNotificationsTruncated"]!.GetValue<bool>());
+        Assert.True(JsonNode.DeepEquals(notification, output["errorNotifications"]![0]));
+        Assert.Equal("bp", output["breakpoints"]![0]!["name"]!.GetValue<string>());
+        Assert.Null(output["breakpoints"]![0]!["location"]);
+        Assert.Null(output["breakpoints"]![0]!["enabled"]);
+    }
+
+    [Fact]
+    public void CompactDocumentReadPreservesPathAndContinuation()
+    {
+        var rpc = new DocumentReadResult(new("A.cs", "A.cs", "C#", true, false),
+            "text", "live-buffer", true, TextVersion: "internal", NextLine: 2, NextColumn: 3);
+
+        var compact = new InspectionResponseFormatter().FormatDocumentRead(rpc);
+        var (output, _) = Output("document_read", compact);
+
+        Assert.Equal("A.cs", output!["path"]!.GetValue<string>());
+        Assert.Equal(2, output["nextLine"]!.GetValue<int>());
+        Assert.Equal(3, output["nextColumn"]!.GetValue<int>());
+        Assert.False(Assert.IsType<JsonObject>(output).ContainsKey("document"));
+        Assert.False(Assert.IsType<JsonObject>(output).ContainsKey("usedLiveBuffer"));
+        Assert.False(Assert.IsType<JsonObject>(output).ContainsKey("textVersion"));
+    }
+
+    [Fact]
+    public void CompactProcessListsPreserveTransportOnlyForDebuggedProcesses()
+    {
+        var formatter = new InspectionResponseFormatter();
+        var debugged = formatter.FormatDebuggedProcesses(new([new(42, "app", "SSH", "user")]));
+        var local = formatter.FormatLocalProcesses(new([new(43, "local", null, false)]));
+
+        var (debuggedOutput, _) = Output("process_list_debugged", debugged);
+        var (localOutput, _) = Output("process_list_local", local);
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""[{"id":42,"name":"app","transport":"SSH","userName":"user"}]"""), debuggedOutput));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""[{"id":43,"name":"local"}]"""), localOutput));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompactWindowListHonorsObjectKindAndVisibility(bool includeObjectKind)
+    {
+        var rpc = new WindowListResult([new("Editor", "document", "editor-kind", true, true),
+            new("Output", "tool", "output-kind", false, false)]);
+
+        var compact = new InspectionResponseFormatter().FormatWindows(rpc, includeObjectKind);
+        var (output, _) = Output("window_list", compact);
+        var windows = Assert.IsType<JsonArray>(output);
+
+        Assert.True(windows[0]!["isActive"]!.GetValue<bool>());
+        Assert.False(Assert.IsType<JsonObject>(windows[0]).ContainsKey("isVisible"));
+        Assert.False(Assert.IsType<JsonObject>(windows[1]).ContainsKey("isActive"));
+        Assert.False(windows[1]!["isVisible"]!.GetValue<bool>());
+        Assert.Equal(includeObjectKind ? "editor-kind" : null, windows[0]!["objectKind"]?.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("completed")]
+    [InlineData("running")]
+    [InlineData("cancelRequested")]
+    public void CompactTestPagePreservesContinuationOrActiveOutcome(string outcome)
+    {
+        var rpc = new TestResultPage("run", "test-explorer", outcome, null, 0, 2, 2, 1, true,
+            DateTimeOffset.UnixEpoch, [new("Test", "Failed", null, "failure",
+                TestId: "stable", ExecutionId: "execution", CaseId: "case")]);
+
+        var compact = new InspectionResponseFormatter().FormatTestResultPage(rpc);
+        var (output, _) = Output("test_results_page", compact);
+
+        var expected = outcome == "completed"
+            ? """{"results":[{"name":"Test","outcome":"Failed","message":"failure","testId":"stable"}],"nextOffset":1,"resultsTruncated":true}"""
+            : JsonSerializer.Serialize(new { outcome });
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), output));
     }
 
     private static (JsonNode? Node, CallToolResult Result) Output<T>(string tool, T payload, string? solution = null)
@@ -262,7 +356,7 @@ public sealed class DebuggingToolOutputTests
         var envelope = ToolResponse<T>.Ok(payload);
         var text = new TextContentBlock { Text = JsonSerializer.Serialize(envelope, Json) };
         var result = new CallToolResult { Content = [text], StructuredContent = JsonSerializer.SerializeToElement(envelope, Json) };
-        DebuggingToolOutput.Apply(result, tool, solution);
+        new CompactMcpResponseFormatter().Apply(result, tool, solution);
         var node = JsonNode.Parse(text.Text);
         if (node is JsonObject)
             Assert.True(JsonNode.DeepEquals(node, JsonSerializer.SerializeToNode(result.StructuredContent)));

@@ -12,7 +12,7 @@ internal sealed partial class BrokerToolService
     private const string DialogSolutionNameDescription = "Optional open solution name used to select a VS session when sessionId is omitted. If names are ambiguous, use sessionId or the full solutionPath.";
     private const string DialogSolutionPathDescription = "Optional absolute path to the open .sln or .slnx used to select the VS session when sessionId is omitted. Prefer forward slashes, for example D:/Work/App/App.slnx.";
 
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "dialog_list", Title = "List Visual Studio Dialogs", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Inspects visible modal dialogs in the selected Visual Studio process while VS is busy or waiting for input. Returns title, accessible message, dialogId, buttons with buttonId/name/isEnabled, and truncated. An empty list means no supported modal dialog was found. Debug state tools expose dbgModalBlock with dialogs, and other pending IDE tools return dialog_blocked metadata with dialogs and an operationId; use those IDs directly with dialog_respond. Call this tool to inspect independently or refresh rejected IDs. Each listing or automatic probe replaces previous IDs for this process. Debuggee/application dialogs require the ui_* tools on /mcp-wu. Compact output. Returns the dialog array directly; disabled buttons retain isEnabled=false. An empty array means no supported dialog.")]
     public Task<ToolResponse<IReadOnlyList<DialogInfo>>> DialogList(
@@ -22,7 +22,7 @@ internal sealed partial class BrokerToolService
         CancellationToken cancellationToken = default) =>
         DispatchDialog((pid, ct) => _dialogs.ListAsync(pid, ct), sessionId, solutionName, solutionPath, cancellationToken);
 
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "dialog_respond", Title = "Respond to Visual Studio Dialog", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
     [Description("Invokes a Visual Studio modal button within existing authorization. A successful invocation only confirms the click was sent. Check debug_status with the same sessionId and any operationId to recover the original result without replay. Refresh IDs with dialog_list after a timeout or rejection. Compact output.")]
     public Task<ToolResponse<bool>> DialogRespond(

@@ -508,7 +508,7 @@ public sealed partial class BrokerToolServiceTests
         var response = await runtime.Tools.WindowList(sessionId: "vs-1");
 
         Assert.True(response.Success);
-        var window = Assert.Single(response.Value!.Windows);
+        var window = Assert.Single(response.Value!);
         Assert.Equal("Editor.cs", window.Caption);
         Assert.True(window.IsActive);
     }

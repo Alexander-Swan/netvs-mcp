@@ -329,6 +329,27 @@ public sealed partial class BrokerToolServiceTests
         Assert.Equal("Run", Assert.Single(response.Value!.Symbols).Name);
     }
 
+    [Theory]
+    [InlineData(" ", 1, 1, "NewName", "Document path is required.")]
+    [InlineData("Program.cs", 1, 1, " ", "New name is required.")]
+    public async Task RenameSymbolTools_RejectInvalidInputWithoutDispatch(
+        string documentPath, int line, int column, string newName, string expectedMessage)
+    {
+        var runtime = CreateRuntime();
+        var session = new FakeVisualStudioSessionRpc("Editor.cs");
+        runtime.Sessions.Register(CreateRegistration("vs-1", "NetVsMcp"));
+        runtime.Connections.AddOrUpdate("vs-1", session);
+
+        var preview = await runtime.Tools.RenameSymbolPreview(documentPath, line, column, newName, sessionId: "vs-1");
+        var apply = await runtime.Tools.RenameSymbolApply(documentPath, line, column, newName, sessionId: "vs-1");
+
+        Assert.False(preview.Success);
+        Assert.False(apply.Success);
+        Assert.Equal(expectedMessage, preview.Message);
+        Assert.Equal(expectedMessage, apply.Message);
+        Assert.Null(session.LastRenameSymbolRequest);
+    }
+
     [Fact]
     public async Task RenameSymbolPreview_RoutesToConnectedSession()
     {
@@ -337,7 +358,7 @@ public sealed partial class BrokerToolServiceTests
         runtime.Sessions.Register(CreateRegistration("vs-1", "NetVsMcp"));
         runtime.Connections.AddOrUpdate("vs-1", session);
 
-        var response = await runtime.Tools.RenameSymbolPreview("Program.cs", 1, 1, "NewName", sessionId: "vs-1");
+        var response = await runtime.Tools.RenameSymbolPreview(" Program.cs ", 1, 1, " NewName ", sessionId: "vs-1");
 
         Assert.True(response.Success);
         Assert.True(response.Value!.Supported);
@@ -354,7 +375,7 @@ public sealed partial class BrokerToolServiceTests
         runtime.Sessions.Register(CreateRegistration("vs-1", "NetVsMcp"));
         runtime.Connections.AddOrUpdate("vs-1", session);
 
-        var response = await runtime.Tools.RenameSymbolApply("Program.cs", 1, 1, "NewName", sessionId: "vs-1");
+        var response = await runtime.Tools.RenameSymbolApply(" Program.cs ", 1, 1, " NewName ", sessionId: "vs-1");
 
         Assert.True(response.Success);
         Assert.True(response.Value!.Success);

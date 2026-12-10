@@ -6,7 +6,7 @@ namespace NetVsMcp.Broker.Services;
 
 internal sealed partial class BrokerToolService
 {
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: false)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "session_automation_control", Title = "Pause Session Mutations", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Inspects or pauses new automation mutations for an explicitly selected session. Omit paused to inspect; paused=true blocks new commands while preserving reads and build-cancel/debug-break recovery controls. Already-running commands continue and are reported as activeMethod. Pausing does not suspend the developer or debuggee. Resume with paused=false; state lasts for this broker lifetime. Compact output. Setting paused returns true; querying returns paused. Controls automation, not debuggee execution.")]
     public ToolResponse<SessionAutomationControl> SessionAutomationControl(string sessionId, bool? paused = null)

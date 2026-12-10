@@ -44,16 +44,18 @@ internal sealed partial class BrokerToolService
 
     private readonly BrokerRuntime _runtime;
     private readonly DialogAutomationCoordinator _dialogs;
+    private readonly IInspectionResponseFormatter _inspectionResponseFormatter;
 
-    public BrokerToolService(BrokerRuntime runtime)
+    public BrokerToolService(BrokerRuntime runtime, IInspectionResponseFormatter inspectionResponseFormatter)
     {
         _runtime = runtime;
         _dialogs = runtime.Dialogs;
+        _inspectionResponseFormatter = inspectionResponseFormatter;
     }
 
     internal BrokerToolService(BrokerRuntime runtime, IDialogAutomationService dialogs)
+        : this(runtime, new InspectionResponseFormatter())
     {
-        _runtime = runtime;
         _dialogs = new DialogAutomationCoordinator(dialogs);
     }
 
@@ -302,7 +304,7 @@ internal sealed partial class BrokerToolService
             cancellationToken);
 
         var response = ToValueToolResponse(dispatch);
-        response = ShapeInspectionOutput(response, includeContext, dispatch.Session?.SolutionPath);
+        response = _inspectionResponseFormatter.Format(response, includeContext, dispatch.Session?.SolutionPath);
         if (unsupportedByVsixMessage is not null && dispatch.FailureReason == VsSessionDispatchFailureReason.UnsupportedByVsix)
         {
             var metadata = response.Metadata?.ToDictionary(pair => pair.Key, pair => pair.Value) ?? new Dictionary<string, string>();

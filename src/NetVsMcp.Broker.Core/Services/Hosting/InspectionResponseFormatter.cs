@@ -2,10 +2,33 @@ using NetVsMcp.Contracts;
 
 namespace NetVsMcp.Broker.Services;
 
-internal sealed partial class BrokerToolService
+internal sealed partial class InspectionResponseFormatter : IInspectionResponseFormatter
 {
+    public BreakpointDiagnosticsOutput FormatBreakpointDiagnostics(BreakpointDiagnosticsResult result)
+    {
+        var notifications = result.ErrorNotifications.Select(notification => new BreakpointErrorNotificationOutput(
+            notification.Sequence,
+            notification.Generation,
+            notification.ProcessId,
+            notification.ErrorType,
+            notification.Message,
+            notification.MessageTruncated,
+            notification.RawFlags)).ToArray();
+
+        return new BreakpointDiagnosticsOutput(
+            result.State,
+            result.Offset,
+            result.TotalBreakpoints,
+            result.NextOffset,
+            result.Breakpoints,
+            result.ErrorObservationAvailable,
+            notifications,
+            result.ErrorNotificationsTruncated,
+            result.Message);
+    }
+
     // Keep identity once per public response, and only when explicitly requested.
-    internal static ToolResponse<T> ShapeInspectionOutput<T>(ToolResponse<T> response, bool includeContext, string? solutionPath = null)
+    public ToolResponse<T> Format<T>(ToolResponse<T> response, bool includeContext, string? solutionPath = null)
     {
         if (response.Value is null) return response;
         object value = response.Value switch

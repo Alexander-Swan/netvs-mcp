@@ -6,7 +6,7 @@ namespace NetVsMcp.Broker.Services;
 
 internal sealed partial class BrokerToolService
 {
-    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "test_coverage_run", Title = "Collect Test Coverage", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Runs one explicit VSTest project with its installed XPlat Code Coverage collector. Requires updated VSIX and coverlet.collector; installs nothing. Returns run-bound line coverage, runner outcome, and the first file page. Missing reports are unavailable, not zero coverage. Read retained files using test_coverage_results with exact runId. Coverage does not imply tests passed. Compact output. Coverage paths are solution-relative where possible and round-trip as file selectors. Pass the returned path to test_coverage_file. Coverage uses covered/total counts and line-to-hit-count objects. Run IDs and pagination remain explicit.")]
     public async Task<ToolResponse<CoverageResultPage>> TestCoverageRun(string projectName, string? filter = null,
@@ -24,7 +24,7 @@ internal sealed partial class BrokerToolService
         return CoveragePage(response, 0, 10, CoverageSolutionPath(sessionId, solutionName, solutionPath));
     }
 
-    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "test_coverage_results", Title = "Read Retained Coverage", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Reads run-bound line coverage without rerunning tests. Pass exact runId, zero-based file offset, and maxFiles (1\u201350). Reports are bounded to 1000 files/50000 lines; truncation is explicit. Retention follows test history (eight runs/15 minutes, VSIX lifetime). Compact output. Coverage paths are solution-relative where possible and round-trip as file selectors. Pass the returned path to test_coverage_file. Coverage uses covered/total counts and line-to-hit-count objects. Run IDs and pagination remain explicit.")]
     public async Task<ToolResponse<CoverageResultPage>> TestCoverageResults(string runId, int offset = 0, int maxFiles = 10,
@@ -41,9 +41,9 @@ internal sealed partial class BrokerToolService
 
     private static string CoveragePath(CoverageReport report, CoverageFile file, string? solutionPath)
     {
-        var relative = CompactSourcePath(file.Path, solutionPath) ?? file.Path;
+        var relative = InspectionResponseFormatter.CompactSourcePath(file.Path, solutionPath) ?? file.Path;
         return report.Files.Any(other => !ReferenceEquals(file, other) &&
-            SameCoveragePath(relative, CompactSourcePath(other.Path, solutionPath) ?? other.Path))
+            SameCoveragePath(relative, InspectionResponseFormatter.CompactSourcePath(other.Path, solutionPath) ?? other.Path))
             ? file.Path : relative;
     }
 
@@ -63,7 +63,7 @@ internal sealed partial class BrokerToolService
             offset, report.Files.Count, offset + page.Length < report.Files.Count ? offset + page.Length : null));
     }
 
-    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "test_coverage_file", Title = "Read Coverage Lines", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Reads bounded line-hit evidence from exact retained runId/path returned by test_coverage_results. offset is zero-based; maxLines is 1\u2013500. Does not read source files or rerun tests. Paths may be relative when source roots are ambiguous. Compact output. Coverage paths are solution-relative where possible and round-trip as file selectors. Pass the returned path to test_coverage_file. Coverage uses covered/total counts and line-to-hit-count objects. Run IDs and pagination remain explicit.")]
     public async Task<ToolResponse<CoverageLinePage>> TestCoverageFile(string runId, string path, int offset = 0, int maxLines = 100,

@@ -16,4 +16,6 @@ internal sealed class BrokerToolMetadataAttribute : Attribute
     public BrokerToolCategory Category { get; }
 
     public bool RequiresVisualStudioSession { get; }
+
+    public bool CompactOutput { get; set; }
 }

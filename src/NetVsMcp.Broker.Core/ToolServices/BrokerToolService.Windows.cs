@@ -6,10 +6,10 @@ namespace NetVsMcp.Broker.Services;
 
 internal sealed partial class BrokerToolService
 {
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "window_list", Title = "List Visual Studio Windows", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns an array of Visual Studio windows with captions and categories. isActive appears when true; isVisible appears when false. Request includeObjectKind for Visual Studio window type IDs. Compact output.")]
-    public Task<ToolResponse<WindowListResult>> WindowList(
+    public Task<ToolResponse<IReadOnlyList<WindowListEntry>>> WindowList(
         string? sessionId = null,
         string? solutionName = null,
         string? solutionPath = null,
@@ -20,7 +20,8 @@ internal sealed partial class BrokerToolService
             sessionId,
             solutionName,
             solutionPath,
-            static (connection, ct) => connection.WindowListAsync(ct),
+            async (connection, ct) => _inspectionResponseFormatter.FormatWindows(
+                await connection.WindowListAsync(ct), includeObjectKind),
             cancellationToken);
     }
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]

@@ -11,7 +11,7 @@ namespace NetVsMcp.Broker.Services;
 
 internal sealed partial class BrokerToolService
 {
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "package_restore", Title = "Package Restore", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Runs package restore for the routed solution or project and waits for completion. Returns true on success; errors include restore diagnostics and exit code. Compact output.")]
     public Task<ToolResponse<PackageRestoreResult>> PackageRestore(
@@ -29,7 +29,7 @@ internal sealed partial class BrokerToolService
             (connection, ct) => connection.PackageRestoreAsync(request, ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "project_add_reference", Title = "Project Add Reference", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Adds an assembly or project reference to a project in the routed Visual Studio solution. Returns true on success. Compact output.")]
     public Task<ToolResponse<ProjectReferenceResult>> ProjectAddReference(
@@ -63,7 +63,7 @@ internal sealed partial class BrokerToolService
             (connection, ct) => connection.ProjectAddReferenceAsync(request, ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "project_remove_reference", Title = "Project Remove Reference", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Removes an assembly or project reference from a project in the routed Visual Studio solution. Returns true on success. Compact output.")]
     public Task<ToolResponse<ProjectReferenceResult>> ProjectRemoveReference(

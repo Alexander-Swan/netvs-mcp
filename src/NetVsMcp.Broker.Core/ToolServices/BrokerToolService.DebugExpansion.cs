@@ -6,7 +6,7 @@ namespace NetVsMcp.Broker.Services;
 
 internal sealed partial class BrokerToolService
 {
-    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_expand", Title = "Expand Stopped Debugger Value", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Expands an expression within one validated pause and frame with auto-expand rules disabled. Requires an updated VSIX. Expanded text has a shared 65536-character budget. Incomplete or duplicate-member results include $value and $expansion with paging and truncation evidence. Compact output.")]
     public Task<ToolResponse<DebugFrameInspectionResult>> DebugExpand(

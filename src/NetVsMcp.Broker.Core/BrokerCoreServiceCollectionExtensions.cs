@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace NetVsMcp.Broker.Services;
 
@@ -27,6 +28,8 @@ public static class BrokerCoreServiceCollectionExtensions
     {
         services.AddNetVsMcpBrokerServices(options, sessions, shutdownAllowed, requestShutdown);
         services.AddSingleton<BestPracticeGuideCatalog>();
+        services.TryAddSingleton<IMcpResponseFormatter, CompactMcpResponseFormatter>();
+        services.TryAddSingleton<IInspectionResponseFormatter, InspectionResponseFormatter>();
         services.AddSingleton(BrokerRuntime.Create);
 
         return services;

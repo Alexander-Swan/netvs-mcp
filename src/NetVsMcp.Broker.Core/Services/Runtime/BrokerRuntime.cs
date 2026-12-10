@@ -58,7 +58,9 @@ public sealed class BrokerRuntime
         IBrokerSettingsStore settingsStore,
         BestPracticeGuideCatalog bestPracticeGuides,
         BrokerShutdownPolicy? shutdownPolicy = null,
-        IDialogAutomationService? dialogAutomation = null)
+        IDialogAutomationService? dialogAutomation = null,
+        IMcpResponseFormatter? responseFormatter = null,
+        IInspectionResponseFormatter? inspectionResponseFormatter = null)
     {
         Options = options;
         Sessions = sessions;
@@ -77,8 +79,9 @@ public sealed class BrokerRuntime
         _settingsStore = settingsStore;
         _shutdownPolicy = shutdownPolicy ?? new BrokerShutdownPolicy();
         BestPracticeGuides = bestPracticeGuides;
-        Tools = new BrokerToolService(this);
-        _httpHost = new LocalMcpHttpHost(options, Tools, BestPracticeGuides);
+        Tools = new BrokerToolService(this, inspectionResponseFormatter ?? new InspectionResponseFormatter());
+        _httpHost = new LocalMcpHttpHost(options, Tools, BestPracticeGuides,
+            responseFormatter ?? new CompactMcpResponseFormatter());
         _registrationPipeListener = new VsixRegistrationPipeListener(options, sessions, Connections, _shutdownPolicy);
         Sessions.SessionsChanged += OnSessionsChanged;
         Sessions.SessionConnected += OnSessionConnected;
@@ -95,7 +98,9 @@ public sealed class BrokerRuntime
         provider.GetRequiredService<ISessionManifestService>(),
         provider.GetRequiredService<IBrokerSettingsStore>(),
         provider.GetRequiredService<BestPracticeGuideCatalog>(),
-        provider.GetService<BrokerShutdownPolicy>());
+        provider.GetService<BrokerShutdownPolicy>(),
+        responseFormatter: provider.GetRequiredService<IMcpResponseFormatter>(),
+        inspectionResponseFormatter: provider.GetRequiredService<IInspectionResponseFormatter>());
 
     public BrokerOptions Options { get; }
     internal SessionMutationCoordinator Mutations { get; }

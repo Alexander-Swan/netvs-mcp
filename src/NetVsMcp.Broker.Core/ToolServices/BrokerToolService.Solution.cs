@@ -66,7 +66,7 @@ internal sealed partial class BrokerToolService
             static (connection, ct) => connection.SolutionCloseAsync(ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "project_list", Title = "List Projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns an array of project names and paths, with loaded=false for unloaded projects. Compact output.")]
     public Task<ToolResponse<ProjectListResult>> ProjectList(
@@ -151,7 +151,7 @@ internal sealed partial class BrokerToolService
             (connection, ct) => connection.ProjectInfoAsync(request, ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "project_add_file", Title = "Project Add File", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Adds an existing file to a project in the routed Visual Studio solution. Compact output.")]
     public Task<ToolResponse<ProjectInfo>> ProjectAddFile(
@@ -200,7 +200,7 @@ internal sealed partial class BrokerToolService
             static (connection, ct) => connection.StartupProjectGetAsync(ct),
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "solution_overview", Title = "Get Solution Overview", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns solution, projects, startupProject, and likely testProjects directly. Project rows contain names, paths, and unloaded status when applicable. Compact output.")]
     public Task<ToolResponse<SolutionOverviewResult>> SolutionOverview(
@@ -225,7 +225,7 @@ internal sealed partial class BrokerToolService
             },
             cancellationToken);
     }
-    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "project_dependencies", Title = "Get Project Dependencies", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns declared target frameworks, project reference paths, and package references with declared versions. Compact output.")]
     public Task<ToolResponse<ProjectDependenciesResult>> ProjectDependencies(
@@ -287,7 +287,7 @@ internal sealed partial class BrokerToolService
             cancellationToken);
     }
 
-    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
+    [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "project_remove_file", Title = "Project Remove File", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Removes a file item from a project and leaves the file on disk. Compact output. Returns true on success.")]
     public Task<ToolResponse<ProjectFileResult>> ProjectRemoveFile(string projectName, string filePath, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)

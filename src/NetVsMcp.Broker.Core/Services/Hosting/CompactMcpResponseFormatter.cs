@@ -1,28 +1,23 @@
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace NetVsMcp.Broker.Services;
 
 /// <summary>Public MCP projections. RPC contracts keep their full execution and inspection evidence.</summary>
-internal static class DebuggingToolOutput
+internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
 {
-    private static readonly HashSet<string> Tools = new(("debug_status debug_get_mode debug_start debug_stop debug_continue debug_break debug_step " +
-        "debug_restart debug_start_without_debugging debug_attach debug_get_callstack debug_select_frame debug_get_locals debug_evaluate " +
-        "debug_snapshot debug_wait_for_break debug_eval_many debug_get_threads debug_set_variable debug_expand debug_exception debug_run_to debug_source_evidence " +
-        "debug_hot_reload_apply watch_add watch_remove watch_list parallel_watch parallel_stacks thread_switch thread_set_frozen thread_get_callstack " +
-        "breakpoint_set breakpoint_list breakpoint_remove breakpoint_enable breakpoint_group_list breakpoint_group_enable breakpoint_group_remove breakpoint_diagnostics " +
-        "process_list_debugged process_list_local process_detach process_terminate immediate_execute exception_settings_get exception_settings_set module_list " +
-        "dialog_list dialog_respond vs_events test_debug vs_context_snapshot vs_list_sessions vs_select_session vs_get_session get_status session_automation_control netvs_doctor " +
-        "build_solution build_project build_status build_and_get_errors build_cancel clean_solution rebuild_solution build_configuration_get build_configuration_set " +
-        "output_read output_write output_clear output_list_panes document_active document_read document_open document_list document_close open_relevant_files document_outline " +
-        "code_document_symbols code_go_to_definition code_find_references find_implementations code_go_to_implementation code_workspace_symbols call_hierarchy_get symbol_context " +
-        "editor_find find_in_files errors_list diagnostics_for_document diagnostics_binding_errors document_diagnostics selection_get selection_set editor_goto_line " +
-        "edit_preview edit_approve edit_reject edit_list_pending code_actions_list code_actions_preview code_actions_apply code_actions_revert rename_symbol_preview rename_symbol_apply solution_overview window_list vs_launch_instance project_list project_dependencies project_add_file project_remove_file project_add_reference project_remove_reference package_restore test_discover test_run test_results_page test_run_and_get_results test_coverage_run test_coverage_results test_coverage_file vs_get_logs").Split(' '), StringComparer.Ordinal);
+    private static readonly HashSet<string> CompactTools = typeof(BrokerToolService).GetMethods()
+        .Where(method => method.GetCustomAttribute<BrokerToolMetadataAttribute>()?.CompactOutput == true)
+        .Select(method => method.GetCustomAttribute<McpServerToolAttribute>()?.Name)
+        .OfType<string>()
+        .ToHashSet(StringComparer.Ordinal);
 
-    internal static bool Handles(string? tool) => tool is not null && Tools.Contains(tool);
+    public bool Handles(string? tool) => tool is not null && CompactTools.Contains(tool);
 
-    internal static void Apply(CallToolResult result, string tool, string? solutionPath,
+    public void Apply(CallToolResult result, string tool, string? solutionPath,
         IEnumerable<KeyValuePair<string, JsonElement>>? arguments = null)
     {
         if (!Handles(tool)) return;
@@ -61,7 +56,7 @@ internal static class DebuggingToolOutput
         }
         var value = envelope["value"]?.DeepClone();
         if (tool == "document_active" && String(value) is { } activePath)
-            value = JsonValue.Create(BrokerToolService.CompactSourcePath(activePath, solutionPath));
+            value = JsonValue.Create(InspectionResponseFormatter.CompactSourcePath(activePath, solutionPath));
         if (value is JsonObject operation && (IsFalse(operation["supported"]) || IsFalse(operation["success"])))
         {
             output = Failure(operation); Normalize(output, solutionPath, null); error = true; return true;
@@ -110,7 +105,7 @@ internal static class DebuggingToolOutput
             // Text, identifiers and arbitrary evaluator values are never rewritten as paths.
             // Coverage paths are retained-history keys and must round-trip unchanged.
             if (!preservePaths && key is ("file" or "path" or "documentPath" or "activeDocument" or "symbolFile" or "requestedFile" or "hitFile" or "projectPath") && String(value) is { } path)
-                obj[key] = BrokerToolService.CompactSourcePath(path, solutionPath);
+                obj[key] = InspectionResponseFormatter.CompactSourcePath(path, solutionPath);
             else Normalize(value, solutionPath, state, preservePaths);
         }
         if (obj["eventCursor"] is JsonObject cursor && obj["sessionId"] is not null && JsonNode.DeepEquals(obj["sessionId"], cursor["sessionId"])) cursor.Remove("sessionId");
@@ -143,242 +138,325 @@ internal static class DebuggingToolOutput
     {
         if (node is not JsonObject obj)
         {
-            if (tool == "vs_list_sessions" && node is JsonArray sessions) foreach (var session in sessions.OfType<JsonObject>()) Session(session);
+            if (tool == "vs_list_sessions" && node is JsonArray sessions)
+            {
+                foreach (var session in sessions.OfType<JsonObject>())
+                {
+                    Session(session);
+                }
+            }
             return node;
         }
-        switch (tool)
+        return tool switch
         {
-            case "debug_snapshot": case "debug_wait_for_break":
-                (obj["state"] as JsonObject)?.Remove("sessionId");
-                foreach (var (key, kind) in new[] { ("locals", "debug_get_locals"), ("watch", "watch_list"), ("threads", "debug_get_threads"),
-                    ("parallelStacks", "parallel_stacks"), ("parallelWatch", "parallel_watch"), ("breakpoints", "breakpoint_list"), ("modules", "module_list") })
-                    if (obj[key] is JsonObject child)
-                        obj[key] = key == "locals" ? Expressions((JsonObject)child.DeepClone(), "locals") : Shape(child.DeepClone(), kind, args);
-                if (obj["context"] is JsonObject ctx && obj["callStack"]?["frames"] is JsonArray frames &&
-                    frames.OfType<JsonObject>().Any(f => JsonNode.DeepEquals(f["frameIndex"], ctx["frameIndex"])))
-                    Remove(ctx, "functionName", "location", "frameDepth");
-                if (obj["callStack"] is JsonObject stack) CompactFrames(stack);
-                foreach (var key in new[] { "threads", "breakpoints" })
-                    if (obj[key] is JsonObject section && section.Count == 1 && section[key] is JsonArray rows)
-                        obj[key] = rows.DeepClone();
-                return obj;
-            case "debug_get_locals":
-                if (String(obj["state"]?["mode"]) == "dbgBreakMode") Remove(obj, "state", "context");
-                return Expressions(obj, "locals");
-            case "debug_get_callstack": case "thread_get_callstack":
-                if (String(obj["state"]?["mode"]) == "dbgBreakMode") Remove(obj, "state", "context");
-                CompactFrames(obj);
-                return obj;
-            case "watch_list": return Expressions(obj, "watches");
-            case "parallel_watch": return Expressions(obj, "expressions");
-            case "debug_evaluate":
-                if (obj["expression"] is JsonObject expression) obj["expression"] = ExpressionMap(new JsonArray(expression.DeepClone()));
-                return obj;
-            case "debug_eval_many":
-                if (String(obj["state"]?["mode"]) == "dbgBreakMode") Remove(obj, "state", "context");
-                if (obj["results"] is JsonArray results && results.All(r => r is JsonObject row && row.Count == 1 && row["expression"] is JsonObject))
-                    obj["results"] = ExpressionMap(new JsonArray(results.Select(r => Copy(r!["expression"])).ToArray()));
-                return obj;
-            case "debug_expand": return Expansion(obj);
-            case "debug_select_frame":
-                if (obj["frame"] is not JsonObject selected) return obj;
-                var selectedFrame = (JsonObject)selected.DeepClone();
-                if (selectedFrame["frameIndex"] is null) selectedFrame["frameIndex"] = Copy(obj["frameIndex"]);
-                selectedFrame.Remove("isCurrent");
-                CompactFrame(selectedFrame); return selectedFrame;
-            case "debug_set_variable": return obj["evaluation"]?["expression"] is JsonObject evaluated ? ExpressionValue(evaluated) :
-                new JsonObject { ["$unavailable"] = "Assignment completed, but the resulting value could not be read." };
-            case "watch_add":
-                var watchValue = obj["watch"] is JsonObject watch ? ExpressionValue(watch, true) : new JsonObject { ["$unavailable"] = "Watch added; no value is available." };
-                if (watchValue is JsonObject unavailable && unavailable.ContainsKey("$unavailable") && unavailable["$unavailable"] is null)
-                    unavailable["$unavailable"] = String(obj["message"]) ?? "Watch added; no value is available.";
-                return obj["context"] is { } watchContext ? new JsonObject { ["$value"] = watchValue, ["$context"] = watchContext.DeepClone() } : watchValue;
-            case "watch_remove": case "thread_switch": case "thread_set_frozen": case "process_detach": case "process_terminate":
-            case "exception_settings_set": case "debug_hot_reload_apply": case "build_configuration_set": case "output_write": case "output_clear":
-            case "document_close": case "selection_set": case "editor_goto_line": case "vs_select_session":
-                return NeedsObservation(obj) ? obj : JsonValue.Create(true);
-            case "dialog_respond": return obj.ContainsKey("operation") || HasDiagnostics(obj) ? obj : JsonValue.Create(true);
-            case "debug_get_mode": return String(obj["mode"]) == "dbgModalBlock" ? obj : Copy(obj["mode"]);
-            case "debug_start_without_debugging":
-                return obj["launchedProcessIds"] is JsonArray ids && ids.Count > 0
-                    ? ids.Count == 1 ? Copy(ids[0]) : ids.DeepClone()
-                    : new JsonObject { ["launched"] = true, ["processIdUnavailable"] = true };
-            case "debug_get_threads": return Collection(obj, "threads", false);
-            case "process_list_debugged": case "process_list_local":
-                if (obj["processes"] is JsonArray processes) foreach (var p in processes.OfType<JsonObject>())
-                {
-                    Rename(p, "processId", "id");
-                    if (tool == "process_list_local") p.Remove("transport");
-                }
-                return Collection(obj, "processes", true);
-            case "debug_attach": if (obj["process"] is JsonObject process) Rename(process, "processId", "id"); return obj;
-            case "parallel_stacks": return ParallelStacks(obj);
-            case "breakpoint_set": return Copy(obj["name"]) ?? obj;
-            case "breakpoint_list":
-                if (obj["breakpoints"] is JsonArray breakpoints) foreach (var b in breakpoints.OfType<JsonObject>()) Breakpoint(b);
-                return Collection(obj, "breakpoints", true);
-            case "breakpoint_group_list": return BreakpointGroups(obj);
-            case "breakpoint_remove": return JsonValue.Create((obj["removed"]?.GetValue<int>() ?? 0) > 0);
-            case "breakpoint_enable":
-                if (NeedsObservation(obj)) return Select(obj, "updated", "state", "message", "operation");
-                if (!RequestedContinue(args) || obj["state"] is null) return JsonValue.Create((obj["updated"]?.GetValue<int>() ?? 0) > 0);
-                var toggle = Select(obj, "updated");
-                toggle["resumeOutcome"] = Copy(obj["state"]?["outcome"]) ?? Copy(obj["state"]?["mode"]);
-                return toggle;
-            case "breakpoint_group_enable":
-                var groupNeedsObservation = NeedsObservation(obj);
-                if (!groupNeedsObservation && obj["state"] is JsonObject groupState) Remove(groupState, "mode", "outcome", "sessionId");
-                return RequestedContinue(args) || groupNeedsObservation ? Select(obj, "matched", "updated", "state", "message") : Select(obj, "matched", "updated");
-            case "breakpoint_group_remove": return Copy(obj["updated"]) ?? Copy(obj["removed"]) ?? obj;
-            case "breakpoint_diagnostics":
-                if (obj["errorNotifications"] is JsonArray notifications)
-                    foreach (var notification in notifications.OfType<JsonObject>()) Remove(notification, "observedUtc", "engineId");
-                if (obj["breakpoints"] is JsonArray bindingEvidence)
-                    foreach (var binding in bindingEvidence.OfType<JsonObject>())
-                    {
-                        if (binding["name"] is not null) binding.Remove("location");
-                        if (IsTrue(binding["enabled"])) binding.Remove("enabled");
-                    }
-                return obj;
-            case "module_list": return Modules(obj, args);
-            case "immediate_execute": return Copy(obj["output"]) ?? JsonValue.Create("");
-            case "exception_settings_get": return ExceptionSettings(obj);
-            case "dialog_list": return Collection(obj, "dialogs", true);
-            case "vs_events": return Events(obj);
-            case "debug_run_to":
-                Coordinates(obj, "requested"); Coordinates(obj, "hit");
-                if (String(obj["outcome"]) is "reachedLocation" or "alreadyAtLocation" && IsTrue(obj["cleanup"]?["complete"]))
-                {
-                    var hit = Select(obj, "outcome", "hitLocation");
-                    if (obj["state"] is JsonObject hitState) hit["state"] = Select(hitState, "generation", "stopId");
-                    return hit;
-                }
-                Remove(obj, "startedGeneration", "startedStopId", "sourceMatchStatus");
-                return obj;
-            case "debug_source_evidence":
-                var evidence = Select(obj, "location", "message");
-                if (args.TryGetValue("includeChecksums", out var checksums) && checksums.ValueKind == JsonValueKind.True)
-                {
-                    Merge(evidence, Select(obj, "checksumAlgorithm", "expectedChecksums", "disk", "editor"));
-                    return evidence;
-                }
-                foreach (var key in new[] { "disk", "editor" })
-                    if (obj[key] is JsonObject comparison)
-                        evidence[key] = comparison.ContainsKey("message") ? Select(comparison, "status", "message") : Copy(comparison["status"]);
-                return evidence;
-            case "test_debug": return TestDebug(obj);
-            case "vs_context_snapshot": return Context(obj);
-            case "get_status": Session(obj); return obj;
-            case "vs_get_session": if (obj["session"] is JsonObject session) Session(session); return obj;
-            case "session_automation_control": return args.ContainsKey("paused") && obj["activeMethod"] is null ? JsonValue.Create(true) : Select(obj, "paused", "activeMethod");
-            case "netvs_doctor": return Doctor(obj);
-            case "build_solution": case "build_project": case "clean_solution": case "rebuild_solution": return Build(obj, false);
-            case "build_status": case "build_cancel": return Build(obj, true);
-            case "build_and_get_errors":
-                if (obj["build"] is JsonObject build)
-                {
-                    var buildSummary = (JsonObject)Build(build, false);
-                    if (String(buildSummary["outcome"]) is "completed" or "failed") buildSummary.Remove("message");
-                    obj["build"] = buildSummary;
-                }
-                if (obj["errors"] is JsonObject errors)
-                {
-                    obj.Remove("errors");
-                    var diagnostics = Diagnostics(errors);
-                    Remove(diagnostics, "source", "capturedUtc");
-                    Merge(obj, diagnostics);
-                }
-                return obj;
-            case "document_diagnostics": return DocumentDiagnostics(obj);
-            case "errors_list": case "diagnostics_for_document": case "diagnostics_binding_errors": return Diagnostics(obj);
-            case "output_read": if (args.ContainsKey("paneName")) obj.Remove("paneName"); return obj;
-            case "output_list_panes": return Names(obj, "panes", "name");
-            case "document_read":
-                if (obj["document"] is JsonObject document) { obj["path"] = Copy(document["path"]); obj.Remove("document"); }
-                Remove(obj, "usedLiveBuffer", "textVersion"); return obj;
-            case "document_open": return Copy(obj["path"]) ?? obj;
-            case "document_list": return Documents(obj);
-            case "project_list": return Projects(obj["projects"]);
-            case "solution_overview":
-                if (obj["projects"] is JsonObject projectList) obj["projects"] = Projects(projectList["projects"]);
-                if (obj["testProjects"] is JsonArray testProjects) obj["testProjects"] = Projects(testProjects);
-                return obj;
-            case "project_dependencies":
-                obj.Remove("project");
-                if (obj["projectReferences"] is JsonArray projectReferences)
-                    obj["projectReferences"] = new JsonArray(projectReferences.OfType<JsonObject>().Select(reference => Copy(reference["path"])).ToArray());
-                return obj;
-            case "window_list":
-                if (obj["windows"] is JsonArray windows)
-                    foreach (var window in windows.OfType<JsonObject>())
-                    {
-                        if (!IsTrue(window["isActive"])) window.Remove("isActive");
-                        if (IsTrue(window["isVisible"])) window.Remove("isVisible");
-                        if (!args.TryGetValue("includeObjectKind", out var includeKind) || includeKind.ValueKind != JsonValueKind.True)
-                            window.Remove("objectKind");
-                    }
-                return Collection(obj, "windows", true);
-            case "vs_launch_instance": return Copy(obj["session"]?["sessionId"]) ?? obj;
-            case "edit_approve": return Copy(obj["mutation"]?["saved"]) ?? obj;
-            case "edit_reject": case "project_add_file": case "project_remove_file":
-            case "project_add_reference": case "project_remove_reference": return JsonValue.Create(true);
-            case "package_restore": return JsonValue.Create(true);
-            case "edit_preview":
-                if (obj["pendingEdit"] is not JsonObject pendingEdit) return obj;
-                CompactRange(pendingEdit);
-                return Select(pendingEdit, "editId", "path", "start", "end");
-            case "edit_list_pending":
-                if (obj["pendingEdits"] is not JsonArray edits) return obj;
-                return new JsonArray(edits.OfType<JsonObject>().Select(edit =>
-                {
-                    CompactRange(edit);
-                    return Select(edit, "editId", "operation", "path", "start", "end");
-                }).ToArray());
-            case "code_actions_list": return CodeActions(obj);
-            case "code_actions_preview": case "rename_symbol_preview":
-                return Preview(obj, tool == "code_actions_preview");
-            case "code_actions_apply": case "code_actions_revert": case "rename_symbol_apply":
-                return AppliedAction(obj, tool == "code_actions_revert");
-            case "open_relevant_files": return Names(obj, "documents", "path");
-            case "document_outline": return Collection(obj, "symbols", true, "documentPath");
-            case "code_document_symbols": return Collection(obj, "symbols", true);
-            case "code_workspace_symbols": return IsTrue(obj["truncated"]) ? Collection(obj, "symbols", true, "query") : Collection(obj, "symbols", true, "query", "matchCount");
-            case "code_go_to_definition": return Collection((JsonObject)Navigation(obj), "definitions", true, "symbol", "navigated");
-            case "find_implementations": case "code_go_to_implementation": return Navigation(obj);
-            case "symbol_context": return SymbolContext(obj);
-            case "call_hierarchy_get":
-                Remove(obj, "direction");
-                if (obj["symbol"] is not null) obj.Remove("message");
-                return Hierarchy(obj);
-            case "editor_find": return Search(obj, singleFile: true, args);
-            case "find_in_files": return Search(obj);
-            case "selection_get": return Selection(obj);
-            case "test_discover":
-                if (obj["results"] is JsonArray noResults && noResults.Count == 0) obj.Remove("results");
-                return Collection(obj, "tests", true, "message", "backend");
-            case "test_run": return TestRun(obj);
-            case "test_results_page":
-                if (String(obj["outcome"]) is "running" or "cancelRequested") return Select(obj, "outcome");
-                if (obj["results"] is JsonArray testRows)
-                    foreach (var row in testRows.OfType<JsonObject>()) Remove(row, "executionId", "caseId");
-                var page = Select(obj, "results", "nextOffset", "resultsTruncated");
-                if (obj["results"] is JsonArray { Count: 0 } && String(obj["outcome"]) is not "completed")
-                    Merge(page, Select(obj, "outcome"));
-                return page;
-            case "test_run_and_get_results": return TestComposite(obj);
-            case "test_coverage_run": case "test_coverage_results":
-                if (obj["coverage"] is JsonObject coverage)
-                {
-                    coverage.Remove("runId");
-                    if (coverage["files"] is JsonArray files)
-                        foreach (var file in files.OfType<JsonObject>())
-                            if (file["lines"] is JsonArray { Count: 0 }) file.Remove("lines");
-                }
-                return Coverage(obj);
-            case "test_coverage_file": return Coverage(obj);
-            case "vs_get_logs": return Collection(obj, "files", true, "logsDirectory");
-            default: return obj;
+            "debug_snapshot" or "debug_wait_for_break" => ShapeDebugSnapshot(obj, args),
+            "debug_get_locals" => ShapeDebugGetLocals(obj),
+            "debug_get_callstack" or "thread_get_callstack" => ShapeDebugGetCallstack(obj),
+            "watch_list" => Expressions(obj, "watches"),
+            "parallel_watch" => Expressions(obj, "expressions"),
+            "debug_evaluate" => ShapeDebugEvaluate(obj),
+            "debug_eval_many" => ShapeDebugEvalMany(obj),
+            "debug_expand" => Expansion(obj),
+            "debug_select_frame" => ShapeDebugSelectFrame(obj),
+            "debug_set_variable" => obj["evaluation"]?["expression"] is JsonObject evaluated ? ExpressionValue(evaluated) : new JsonObject { ["$unavailable"] = "Assignment completed, but the resulting value could not be read." },
+            "watch_add" => ShapeWatchAdd(obj),
+            "watch_remove" or "thread_switch" or "thread_set_frozen" or "process_detach" or "process_terminate"
+                or "exception_settings_set" or "debug_hot_reload_apply" or "build_configuration_set" or "output_write" or "output_clear"
+                or "document_close" or "selection_set" or "editor_goto_line" or "vs_select_session"
+                => NeedsObservation(obj) ? obj : JsonValue.Create(true),
+            "dialog_respond" => obj.ContainsKey("operation") || HasDiagnostics(obj) ? obj : JsonValue.Create(true),
+            "debug_get_mode" => String(obj["mode"]) == "dbgModalBlock" ? obj : Copy(obj["mode"]),
+            "debug_start_without_debugging" => ShapeStartWithoutDebugging(obj),
+            "debug_get_threads" => Collection(obj, "threads", false),
+            "debug_attach" => ShapeDebugAttach(obj),
+            "parallel_stacks" => ParallelStacks(obj),
+            "breakpoint_set" => Copy(obj["name"]) ?? obj,
+            "breakpoint_list" => ShapeBreakpointList(obj),
+            "breakpoint_group_list" => BreakpointGroups(obj),
+            "breakpoint_remove" => JsonValue.Create((obj["removed"]?.GetValue<int>() ?? 0) > 0),
+            "breakpoint_enable" => ShapeBreakpointEnable(obj, args),
+            "breakpoint_group_enable" => ShapeBreakpointGroupEnable(obj, args),
+            "breakpoint_group_remove" => Copy(obj["updated"]) ?? Copy(obj["removed"]) ?? obj,
+            "breakpoint_diagnostics" => ShapeBreakpointDiagnostics(obj),
+            "module_list" => Modules(obj, args),
+            "immediate_execute" => Copy(obj["output"]) ?? JsonValue.Create(""),
+            "exception_settings_get" => ExceptionSettings(obj),
+            "dialog_list" => Collection(obj, "dialogs", true),
+            "vs_events" => Events(obj),
+            "debug_run_to" => ShapeDebugRunTo(obj),
+            "debug_source_evidence" => ShapeDebugSourceEvidence(obj, args),
+            "test_debug" => TestDebug(obj),
+            "vs_context_snapshot" => Context(obj),
+            "get_status" => ShapeGetStatus(obj),
+            "vs_get_session" => ShapeVsGetSession(obj),
+            "session_automation_control" => args.ContainsKey("paused") && obj["activeMethod"] is null ? JsonValue.Create(true) : Select(obj, "paused", "activeMethod"),
+            "netvs_doctor" => Doctor(obj),
+            "build_solution" or "build_project" or "clean_solution" or "rebuild_solution" => Build(obj, false),
+            "build_status" or "build_cancel" => Build(obj, true),
+            "build_and_get_errors" => ShapeBuildAndGetErrors(obj),
+            "document_diagnostics" => DocumentDiagnostics(obj),
+            "errors_list" or "diagnostics_for_document" or "diagnostics_binding_errors" => Diagnostics(obj),
+            "output_read" => ShapeOutputRead(obj, args),
+            "output_list_panes" => Names(obj, "panes", "name"),
+            "document_open" => Copy(obj["path"]) ?? obj,
+            "document_list" => Documents(obj),
+            "project_list" => Projects(obj["projects"]),
+            "solution_overview" => ShapeSolutionOverview(obj),
+            "project_dependencies" => ShapeProjectDependencies(obj),
+            "vs_launch_instance" => Copy(obj["session"]?["sessionId"]) ?? obj,
+            "edit_approve" => Copy(obj["mutation"]?["saved"]) ?? obj,
+            "edit_reject" or "project_add_file" or "project_remove_file" or "project_add_reference" or "project_remove_reference" => JsonValue.Create(true),
+            "package_restore" => JsonValue.Create(true),
+            "edit_preview" => ShapeEditPreview(obj),
+            "edit_list_pending" => ShapeEditListPending(obj),
+            "code_actions_list" => CodeActions(obj),
+            "code_actions_preview" or "rename_symbol_preview" => Preview(obj, tool == "code_actions_preview"),
+            "code_actions_apply" or "code_actions_revert" or "rename_symbol_apply" => AppliedAction(obj, tool == "code_actions_revert"),
+            "open_relevant_files" => Names(obj, "documents", "path"),
+            "document_outline" => Collection(obj, "symbols", true, "documentPath"),
+            "code_document_symbols" => Collection(obj, "symbols", true),
+            "code_workspace_symbols" => IsTrue(obj["truncated"]) ? Collection(obj, "symbols", true, "query") : Collection(obj, "symbols", true, "query", "matchCount"),
+            "code_go_to_definition" => Collection((JsonObject)Navigation(obj), "definitions", true, "symbol", "navigated"),
+            "find_implementations" or "code_go_to_implementation" => Navigation(obj),
+            "symbol_context" => SymbolContext(obj),
+            "call_hierarchy_get" => ShapeCallHierarchyGet(obj),
+            "editor_find" => Search(obj, singleFile: true, args),
+            "find_in_files" => Search(obj),
+            "selection_get" => Selection(obj),
+            "test_discover" => ShapeTestDiscover(obj),
+            "test_run" => TestRun(obj),
+            "test_run_and_get_results" => TestComposite(obj),
+            "test_coverage_run" or "test_coverage_results" => ShapeTestCoverageRun(obj),
+            "test_coverage_file" => Coverage(obj),
+            "vs_get_logs" => Collection(obj, "files", true, "logsDirectory"),
+            _ => obj
+        };
+    }
+
+    private static JsonNode? ShapeDebugSnapshot(JsonObject obj, Dictionary<string, JsonElement> args)
+    {
+        (obj["state"] as JsonObject)?.Remove("sessionId");
+        foreach (var (key, kind) in new[] { ("locals", "debug_get_locals"), ("watch", "watch_list"), ("threads", "debug_get_threads"),
+            ("parallelStacks", "parallel_stacks"), ("parallelWatch", "parallel_watch"), ("breakpoints", "breakpoint_list"), ("modules", "module_list") })
+            if (obj[key] is JsonObject child)
+                obj[key] = key == "locals" ? Expressions((JsonObject)child.DeepClone(), "locals") : Shape(child.DeepClone(), kind, args);
+        if (obj["context"] is JsonObject ctx && obj["callStack"]?["frames"] is JsonArray frames &&
+            frames.OfType<JsonObject>().Any(f => JsonNode.DeepEquals(f["frameIndex"], ctx["frameIndex"])))
+            Remove(ctx, "functionName", "location", "frameDepth");
+        if (obj["callStack"] is JsonObject stack) CompactFrames(stack);
+        foreach (var key in new[] { "threads", "breakpoints" })
+            if (obj[key] is JsonObject section && section.Count == 1 && section[key] is JsonArray rows)
+                obj[key] = rows.DeepClone();
+        return obj;
+    }
+
+    private static JsonNode? ShapeDebugGetLocals(JsonObject obj)
+    {
+        if (String(obj["state"]?["mode"]) == "dbgBreakMode") Remove(obj, "state", "context");
+        return Expressions(obj, "locals");
+    }
+
+    private static JsonNode? ShapeDebugGetCallstack(JsonObject obj)
+    {
+        if (String(obj["state"]?["mode"]) == "dbgBreakMode") Remove(obj, "state", "context");
+        CompactFrames(obj);
+        return obj;
+    }
+
+    private static JsonNode? ShapeDebugEvaluate(JsonObject obj)
+    {
+        if (obj["expression"] is JsonObject expression) obj["expression"] = ExpressionMap(new JsonArray(expression.DeepClone()));
+        return obj;
+    }
+
+    private static JsonNode? ShapeDebugEvalMany(JsonObject obj)
+    {
+        if (String(obj["state"]?["mode"]) == "dbgBreakMode") Remove(obj, "state", "context");
+        if (obj["results"] is JsonArray results && results.All(r => r is JsonObject row && row.Count == 1 && row["expression"] is JsonObject))
+            obj["results"] = ExpressionMap(new JsonArray(results.Select(r => Copy(r!["expression"])).ToArray()));
+        return obj;
+    }
+
+    private static JsonNode? ShapeDebugSelectFrame(JsonObject obj)
+    {
+        if (obj["frame"] is not JsonObject selected) return obj;
+        var selectedFrame = (JsonObject)selected.DeepClone();
+        if (selectedFrame["frameIndex"] is null) selectedFrame["frameIndex"] = Copy(obj["frameIndex"]);
+        selectedFrame.Remove("isCurrent");
+        CompactFrame(selectedFrame); return selectedFrame;
+    }
+
+    private static JsonNode? ShapeWatchAdd(JsonObject obj)
+    {
+        var watchValue = obj["watch"] is JsonObject watch ? ExpressionValue(watch, true) : new JsonObject { ["$unavailable"] = "Watch added; no value is available." };
+        if (watchValue is JsonObject unavailable && unavailable.ContainsKey("$unavailable") && unavailable["$unavailable"] is null)
+            unavailable["$unavailable"] = String(obj["message"]) ?? "Watch added; no value is available.";
+        return obj["context"] is { } watchContext ? new JsonObject { ["$value"] = watchValue, ["$context"] = watchContext.DeepClone() } : watchValue;
+    }
+
+    private static JsonNode? ShapeStartWithoutDebugging(JsonObject obj)
+    {
+        if (obj["launchedProcessIds"] is not JsonArray { Count: > 0 } ids)
+        {
+            return new JsonObject { ["launched"] = true, ["processIdUnavailable"] = true };
         }
+
+        return ids.Count == 1 ? Copy(ids[0]) : ids.DeepClone();
+    }
+
+    private static JsonNode? ShapeDebugAttach(JsonObject obj)
+    {
+        if (obj["process"] is JsonObject process) Rename(process, "processId", "id"); return obj;
+    }
+
+    private static JsonNode? ShapeBreakpointList(JsonObject obj)
+    {
+        if (obj["breakpoints"] is JsonArray breakpoints) foreach (var b in breakpoints.OfType<JsonObject>()) Breakpoint(b);
+        return Collection(obj, "breakpoints", true);
+    }
+
+    private static JsonNode? ShapeBreakpointEnable(JsonObject obj, Dictionary<string, JsonElement> args)
+    {
+        if (NeedsObservation(obj)) return Select(obj, "updated", "state", "message", "operation");
+        if (!RequestedContinue(args) || obj["state"] is null) return JsonValue.Create((obj["updated"]?.GetValue<int>() ?? 0) > 0);
+        var toggle = Select(obj, "updated");
+        toggle["resumeOutcome"] = Copy(obj["state"]?["outcome"]) ?? Copy(obj["state"]?["mode"]);
+        return toggle;
+    }
+
+    private static JsonNode? ShapeBreakpointGroupEnable(JsonObject obj, Dictionary<string, JsonElement> args)
+    {
+        var groupNeedsObservation = NeedsObservation(obj);
+        if (!groupNeedsObservation && obj["state"] is JsonObject groupState) Remove(groupState, "mode", "outcome", "sessionId");
+        return RequestedContinue(args) || groupNeedsObservation ? Select(obj, "matched", "updated", "state", "message") : Select(obj, "matched", "updated");
+    }
+
+    private static JsonNode? ShapeBreakpointDiagnostics(JsonObject obj)
+    {
+        if (obj["breakpoints"] is JsonArray bindingEvidence)
+            foreach (var binding in bindingEvidence.OfType<JsonObject>())
+            {
+                if (binding["name"] is not null) binding.Remove("location");
+                if (IsTrue(binding["enabled"])) binding.Remove("enabled");
+            }
+        return obj;
+    }
+
+    private static JsonNode? ShapeDebugRunTo(JsonObject obj)
+    {
+        Coordinates(obj, "requested"); Coordinates(obj, "hit");
+        if (String(obj["outcome"]) is "reachedLocation" or "alreadyAtLocation" && IsTrue(obj["cleanup"]?["complete"]))
+        {
+            var hit = Select(obj, "outcome", "hitLocation");
+            if (obj["state"] is JsonObject hitState) hit["state"] = Select(hitState, "generation", "stopId");
+            return hit;
+        }
+        Remove(obj, "startedGeneration", "startedStopId", "sourceMatchStatus");
+        return obj;
+    }
+
+    private static JsonNode? ShapeDebugSourceEvidence(JsonObject obj, Dictionary<string, JsonElement> args)
+    {
+        var evidence = Select(obj, "location", "message");
+        if (args.TryGetValue("includeChecksums", out var checksums) && checksums.ValueKind == JsonValueKind.True)
+        {
+            Merge(evidence, Select(obj, "checksumAlgorithm", "expectedChecksums", "disk", "editor"));
+            return evidence;
+        }
+        foreach (var key in new[] { "disk", "editor" })
+            if (obj[key] is JsonObject comparison)
+                evidence[key] = comparison.ContainsKey("message") ? Select(comparison, "status", "message") : Copy(comparison["status"]);
+        return evidence;
+    }
+
+    private static JsonNode? ShapeGetStatus(JsonObject obj)
+    {
+        Session(obj); return obj;
+    }
+
+    private static JsonNode? ShapeVsGetSession(JsonObject obj)
+    {
+        if (obj["session"] is JsonObject session) Session(session); return obj;
+    }
+
+    private static JsonNode? ShapeBuildAndGetErrors(JsonObject obj)
+    {
+        if (obj["build"] is JsonObject build)
+        {
+            var buildSummary = (JsonObject)Build(build, false);
+            if (String(buildSummary["outcome"]) is "completed" or "failed") buildSummary.Remove("message");
+            obj["build"] = buildSummary;
+        }
+        if (obj["errors"] is JsonObject errors)
+        {
+            obj.Remove("errors");
+            var diagnostics = Diagnostics(errors);
+            Remove(diagnostics, "source", "capturedUtc");
+            Merge(obj, diagnostics);
+        }
+        return obj;
+    }
+
+    private static JsonNode? ShapeOutputRead(JsonObject obj, Dictionary<string, JsonElement> args)
+    {
+        if (args.ContainsKey("paneName")) obj.Remove("paneName"); return obj;
+    }
+
+    private static JsonNode? ShapeSolutionOverview(JsonObject obj)
+    {
+        if (obj["projects"] is JsonObject projectList) obj["projects"] = Projects(projectList["projects"]);
+        if (obj["testProjects"] is JsonArray testProjects) obj["testProjects"] = Projects(testProjects);
+        return obj;
+    }
+
+    private static JsonNode? ShapeProjectDependencies(JsonObject obj)
+    {
+        obj.Remove("project");
+        if (obj["projectReferences"] is JsonArray projectReferences)
+            obj["projectReferences"] = new JsonArray(projectReferences.OfType<JsonObject>().Select(reference => Copy(reference["path"])).ToArray());
+        return obj;
+    }
+
+    private static JsonNode? ShapeEditPreview(JsonObject obj)
+    {
+        if (obj["pendingEdit"] is not JsonObject pendingEdit) return obj;
+        CompactRange(pendingEdit);
+        return Select(pendingEdit, "editId", "path", "start", "end");
+    }
+
+    private static JsonNode? ShapeEditListPending(JsonObject obj)
+    {
+        if (obj["pendingEdits"] is not JsonArray edits) return obj;
+        return new JsonArray(edits.OfType<JsonObject>().Select(edit =>
+        {
+            CompactRange(edit);
+            return Select(edit, "editId", "operation", "path", "start", "end");
+        }).ToArray());
+    }
+
+    private static JsonNode? ShapeCallHierarchyGet(JsonObject obj)
+    {
+        Remove(obj, "direction");
+        if (obj["symbol"] is not null) obj.Remove("message");
+        return Hierarchy(obj);
+    }
+
+    private static JsonNode? ShapeTestDiscover(JsonObject obj)
+    {
+        if (obj["results"] is JsonArray noResults && noResults.Count == 0) obj.Remove("results");
+        return Collection(obj, "tests", true, "message", "backend");
+    }
+
+    private static JsonNode? ShapeTestCoverageRun(JsonObject obj)
+    {
+        if (obj["coverage"] is JsonObject coverage)
+        {
+            coverage.Remove("runId");
+            if (coverage["files"] is JsonArray files)
+                foreach (var file in files.OfType<JsonObject>())
+                    if (file["lines"] is JsonArray { Count: 0 }) file.Remove("lines");
+        }
+        return Coverage(obj);
     }
 
     private static void CompactFrame(JsonObject frame)
@@ -666,7 +744,7 @@ internal static class DebuggingToolOutput
     private static void Session(JsonObject obj)
     {
         if (String(obj["activeDocument"]) is { } active)
-            obj["activeDocument"] = BrokerToolService.CompactSourcePath(active, String(obj["solutionPath"]));
+            obj["activeDocument"] = InspectionResponseFormatter.CompactSourcePath(active, String(obj["solutionPath"]));
         Rename(obj, "solutionPath", "solution"); Remove(obj, "solutionName", "capabilities", "lastSeenUtc", "visualStudioVersion", "edition", "vsixVersion");
     }
     private static JsonNode Context(JsonObject obj)
