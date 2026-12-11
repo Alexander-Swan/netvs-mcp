@@ -25,6 +25,18 @@ try {
         'ModelContextProtocol.dll',
         'ModelContextProtocol.Core.dll',
         'System.Net.ServerSentEvents.dll',
+        'System.Text.Json.dll',
+        'System.Text.Encodings.Web.dll',
+        'System.IO.Pipelines.dll',
+        'Microsoft.Bcl.AsyncInterfaces.dll',
+        'System.Memory.dll',
+        'System.Buffers.dll',
+        'System.Threading.Tasks.Extensions.dll',
+        'System.Runtime.CompilerServices.Unsafe.dll',
+        'System.Numerics.Vectors.dll',
+        'MessagePack.dll',
+        'MessagePack.Annotations.dll',
+
         'Microsoft.Data.Sqlite.dll',
         'e_sqlite3.dll',
         'BestPractices/manage-visual-studio.md'

@@ -67,4 +67,11 @@
     </Content>
   </ItemGroup>
 
+  <!-- These serviced dependencies are newer than the copies supplied by VS. -->
+  <Target Name="IncludeRouterRuntimeDependencies" BeforeTargets="GetVsixSourceItems">
+    <ItemGroup>
+      <SuppressFromVsix Remove="System.Text.Json.dll;System.Text.Encodings.Web.dll;System.IO.Pipelines.dll;Microsoft.Bcl.AsyncInterfaces.dll;System.Memory.dll;System.Buffers.dll;System.Threading.Tasks.Extensions.dll;System.Runtime.CompilerServices.Unsafe.dll;System.Numerics.Vectors.dll;MessagePack.dll;MessagePack.Annotations.dll" />
+    </ItemGroup>
+  </Target>
+
 </Project>
