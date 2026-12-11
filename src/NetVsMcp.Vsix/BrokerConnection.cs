@@ -10,7 +10,7 @@ using StreamJsonRpc;
 
 namespace NetVsMcp.Vsix;
 
-internal sealed class JsonRpcBrokerConnection : IBrokerConnection, ISessionEventConnection
+internal sealed class JsonRpcBrokerConnection : IBrokerConnection, ISessionEventConnection, IDisconnectAwareBrokerConnection
 {
     private static readonly TimeSpan RpcTimeout = TimeSpan.FromSeconds(15);
 
@@ -24,7 +24,9 @@ internal sealed class JsonRpcBrokerConnection : IBrokerConnection, ISessionEvent
         rpc = JsonRpc.Attach(stream, localRpcTarget);
     }
 
-    public bool IsConnected => !disposed && stream.IsConnected;
+    public bool IsConnected => !disposed && stream.IsConnected && !rpc.Completion.IsCompleted;
+
+    public Task Completion => rpc.Completion;
 
     public Task PublishEventsAsync(VsEventBatch batch, CancellationToken cancellationToken) =>
         InvokeAndValidateAsync("PublishEventsAsync", cancellationToken, batch);

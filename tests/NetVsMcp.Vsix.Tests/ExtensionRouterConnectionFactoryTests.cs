@@ -20,4 +20,44 @@ public sealed class ExtensionRouterConnectionFactoryTests
         await accepted;
         Assert.True(server.IsConnected);
     }
+
+    [Fact]
+    public async Task ClosedRouterPipeWakesHeartbeatWaitAndPreservesNextStateChange()
+    {
+        var pipe = "netvs-mcp-router-test-" + Guid.NewGuid().ToString("N");
+        using var server = new NamedPipeServerStream(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var accepted = server.WaitForConnectionAsync();
+        using var connection = await new ExtensionRouterConnectionFactory(pipe, new object()).ConnectAsync(CancellationToken.None);
+        await accepted;
+        using var changed = new SemaphoreSlim(0, 1);
+        var waiting = RouterConnectionWait.WaitAsync(connection, changed, TimeSpan.FromSeconds(10), CancellationToken.None);
+
+        server.Dispose();
+
+        Assert.Same(waiting, await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(2))));
+        await waiting;
+        Assert.False(connection.IsConnected);
+        changed.Release();
+        Assert.True(await changed.WaitAsync(TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
+    public async Task HeartbeatWaitStillHonorsCancellationOnAnOpenPipe()
+    {
+        var pipe = "netvs-mcp-router-test-" + Guid.NewGuid().ToString("N");
+        using var server = new NamedPipeServerStream(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var accepted = server.WaitForConnectionAsync();
+        using var connection = await new ExtensionRouterConnectionFactory(pipe, new object()).ConnectAsync(CancellationToken.None);
+        await accepted;
+        using var changed = new SemaphoreSlim(0, 1);
+        using var cancellation = new CancellationTokenSource();
+        var waiting = RouterConnectionWait.WaitAsync(connection, changed, TimeSpan.FromSeconds(10), cancellation.Token);
+
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        changed.Release();
+        Assert.True(await changed.WaitAsync(TimeSpan.FromSeconds(1)));
+        Assert.True(connection.IsConnected);
+    }
 }

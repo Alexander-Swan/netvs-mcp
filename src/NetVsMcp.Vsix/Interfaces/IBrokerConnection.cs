@@ -14,6 +14,11 @@ internal interface ISessionEventConnection
     Task PublishEventsAsync(VsEventBatch batch, CancellationToken cancellationToken);
 }
 
+internal interface IDisconnectAwareBrokerConnection
+{
+    Task Completion { get; }
+}
+
 internal interface IBrokerConnection : IDisposable
 {
     bool IsConnected { get; }

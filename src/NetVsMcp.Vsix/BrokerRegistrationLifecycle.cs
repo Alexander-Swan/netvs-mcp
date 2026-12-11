@@ -60,15 +60,8 @@ internal sealed class BrokerRegistrationLifecycle : IDisposable
         stop.Cancel();
         notificationService.Clear();
 
-        // Await (with a short timeout) rather than fire-and-forget, so unregistration has a
-        // real chance to complete before the process tears down VS - and so this doesn't race
-        // the background connection loop's own `finally` (RunConnectionLoopAsync), which can
-        // observe the same cancellation and call UnregisterAndDisconnectAsync concurrently.
-        // Both paths request broker shutdown once disposal has started, and
-        // UnregisterAndDisconnectAsync itself guards the shared `activeConnection` field with
-        // Interlocked.Exchange so only one caller ever owns and disposes a given connection.
-        // Dispose() must stay synchronous (IDisposable), so this uses JoinableTaskFactory.Run
-        // (not Task.Wait) to block without risking a UI-thread deadlock.
+        // Give unregistration two seconds while allowing VS UI work to continue.
+        // The connection loop may also be disconnecting; it takes ownership atomically below.
         ThreadHelper.JoinableTaskFactory.Run(async () =>
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
@@ -103,14 +96,7 @@ internal sealed class BrokerRegistrationLifecycle : IDisposable
                 await RegisterAsync(activeConnection, cancellationToken);
                 notificationService.Clear();
                 reconnectDelay = InitialReconnectDelay;
-                using var connected = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                var publishing = PublishEventsAsync(activeConnection, connected.Token);
-                try { await RunConnectedHeartbeatLoopAsync(activeConnection, cancellationToken); }
-                finally
-                {
-                    connected.Cancel();
-                    try { await publishing; } catch (OperationCanceledException) { }
-                }
+                await RunConnectedSessionAsync(activeConnection, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -143,6 +129,22 @@ internal sealed class BrokerRegistrationLifecycle : IDisposable
         await connection.RegisterAsync(registration, cancellationToken);
     }
 
+    private async Task RunConnectedSessionAsync(IBrokerConnection connection, CancellationToken cancellationToken)
+    {
+        using var connected = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var publishing = PublishEventsAsync(connection, connected.Token);
+        try
+        {
+            await RunConnectedHeartbeatLoopAsync(connection, cancellationToken);
+        }
+        finally
+        {
+            connected.Cancel();
+            try { await publishing; }
+            catch (OperationCanceledException) { }
+        }
+    }
+
     private async Task PublishEventsAsync(IBrokerConnection connection, CancellationToken ct)
     {
         if (events is null || connection is not ISessionEventConnection publisher) return;
@@ -171,7 +173,7 @@ internal sealed class BrokerRegistrationLifecycle : IDisposable
         while (!cancellationToken.IsCancellationRequested && connection.IsConnected)
         {
             await SendHeartbeatAsync(connection, cancellationToken);
-            await WaitForNextHeartbeatOrStateChangeAsync(cancellationToken);
+            await RouterConnectionWait.WaitAsync(connection, stateChanged, HeartbeatInterval, cancellationToken);
         }
     }
 
@@ -183,10 +185,7 @@ internal sealed class BrokerRegistrationLifecycle : IDisposable
 
     private async Task UnregisterAndDisconnectAsync(CancellationToken cancellationToken, bool requestBrokerShutdown)
     {
-        // Interlocked.Exchange makes "take ownership of the current connection and null the
-        // field" atomic, so Dispose() (main thread) and RunConnectionLoopAsync's `finally`
-        // (background loop) can never both observe the same non-null connection and both try to
-        // unregister/dispose it - only one of them wins the exchange and does the work.
+        // Only one of Dispose and the reconnect loop may unregister and dispose this connection.
         var connection = Interlocked.Exchange(ref activeConnection, null);
 
         if (connection is null)
@@ -196,6 +195,7 @@ internal sealed class BrokerRegistrationLifecycle : IDisposable
 
         try
         {
+            if (!connection.IsConnected) return;
             try
             {
                 await connection.UnregisterAsync(SessionIdentity.CurrentProcessSessionId(), cancellationToken);
@@ -221,11 +221,6 @@ internal sealed class BrokerRegistrationLifecycle : IDisposable
         {
             connection.Dispose();
         }
-    }
-
-    private async Task WaitForNextHeartbeatOrStateChangeAsync(CancellationToken cancellationToken)
-    {
-        await stateChanged.WaitAsync(HeartbeatInterval, cancellationToken);
     }
 
     private static async Task DelayBeforeReconnectAsync(TimeSpan reconnectDelay, CancellationToken cancellationToken)
