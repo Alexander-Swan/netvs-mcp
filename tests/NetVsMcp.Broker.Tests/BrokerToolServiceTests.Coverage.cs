@@ -9,6 +9,27 @@ namespace NetVsMcp.Broker.Tests;
 
 public sealed partial class BrokerToolServiceTests
 {
+    [Fact]
+    public async Task CoverageRunnerFailureRetainsTheActionableDiagnostic()
+    {
+        var runtime = CreateRuntime();
+        runtime.Sessions.Register(CreateRegistration("coverage", "Fixture"));
+        var session = runtime.Sessions.ListSessions().Single();
+        var fake = new FakeVisualStudioSessionRpc("Program.cs")
+        {
+            CapabilityReport = new(session, "1.2", [], [new("coverage", "requiresCollector", "Collector required")]),
+            TestRunReport = new(false, "CoverageLibrary.dll is locked by another process", [], [], "dotnet-cli", "failed-run", "runnerFailed", 1,
+                Coverage: new("failed-run", "coverlet-cobertura", "unavailable", 0, 0, []))
+        };
+        runtime.Connections.AddOrUpdate(session.SessionId, fake);
+        var response = await runtime.Tools.TestCoverageRun("Fixture.Tests", sessionId: session.SessionId);
+        Assert.Equal(fake.TestRunReport.Message, response.Value!.Message);
+        var text = new TextContentBlock { Text = JsonSerializer.Serialize(response, new JsonSerializerOptions(JsonSerializerDefaults.Web)) };
+        var output = new CallToolResult { Content = [text] };
+        new CompactMcpResponseFormatter().Apply(output, "test_coverage_run", @"C:\Fixture\Fixture.slnx");
+        Assert.Contains("CoverageLibrary.dll is locked", text.Text);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

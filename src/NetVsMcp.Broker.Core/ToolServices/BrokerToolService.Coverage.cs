@@ -64,7 +64,8 @@ internal sealed partial class BrokerToolService
         var page = report.Files.Skip(offset).Take(maxFiles).ToArray();
         return ToolResponse<CoverageResultPage>.Ok(new(report.RunId, run.Outcome ?? "unknown", run.RunnerExitCode,
             report with { Files = page.Select(f => f with { Path = CoveragePath(report, f, solutionPath), Lines = Array.Empty<CoverageLine>() }).ToArray() },
-            offset, report.Files.Count, offset + page.Length < report.Files.Count ? offset + page.Length : null));
+            offset, report.Files.Count, offset + page.Length < report.Files.Count ? offset + page.Length : null,
+            Message: run.Outcome == "runnerFailed" ? run.Message : null));
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
