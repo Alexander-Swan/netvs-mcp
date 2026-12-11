@@ -72,8 +72,12 @@ internal static class NonDebugLaunchObserver
                 {
                     try
                     {
-                        if (!before.Contains(process.Id) && process.StartTime.ToUniversalTime() >= started &&
-                            targets.Contains(process.MainModule?.FileName ?? "", StringComparer.OrdinalIgnoreCase)) found.Add(process.Id);
+                        if (before.Contains(process.Id) || process.StartTime.ToUniversalTime() < started) continue;
+                        string? executable;
+                        try { executable = process.MainModule?.FileName; }
+                        // Framework's module getter can also throw NRE when a process exits during inspection.
+                        catch (NullReferenceException) { continue; }
+                        if (targets.Contains(executable ?? "", StringComparer.OrdinalIgnoreCase)) found.Add(process.Id);
                     }
                     catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
                 }
