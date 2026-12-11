@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.Win32.SafeHandles;
 using Task = System.Threading.Tasks.Task;
 using VsProcess = EnvDTE.Process;
 using NetVsMcp.Contracts.Automation;
@@ -176,6 +177,7 @@ internal sealed class ConsoleAutomationCapabilityService
     {
         lock (consoleLock)
         {
+            using var standardHandles = new ConsoleStandardHandles();
             text = string.Empty;
             message = null;
             FreeConsole();
@@ -187,8 +189,9 @@ internal sealed class ConsoleAutomationCapabilityService
 
             try
             {
-                var output = GetStdHandle(StdOutputHandle);
-                if (output == IntPtr.Zero || output == InvalidHandleValue)
+                // Standard streams may remain redirected after AttachConsole.
+                using var output = OpenConsoleBuffer("CONOUT$");
+                if (output.IsInvalid)
                 {
                     message = "The attached process does not expose a console output handle.";
                     return false;
@@ -225,6 +228,7 @@ internal sealed class ConsoleAutomationCapabilityService
     {
         lock (consoleLock)
         {
+            using var standardHandles = new ConsoleStandardHandles();
             message = null;
             FreeConsole();
             if (!AttachConsole(processId))
@@ -235,8 +239,8 @@ internal sealed class ConsoleAutomationCapabilityService
 
             try
             {
-                var input = GetStdHandle(StdInputHandle);
-                if (input == IntPtr.Zero || input == InvalidHandleValue)
+                using var input = OpenConsoleBuffer("CONIN$");
+                if (input.IsInvalid)
                 {
                     message = "The attached process does not expose a console input handle.";
                     return false;
@@ -293,15 +297,24 @@ internal sealed class ConsoleAutomationCapabilityService
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool FreeConsole();
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr GetStdHandle(int nStdHandle);
+    private static SafeFileHandle OpenConsoleBuffer(string name)
+    {
+        const uint genericReadWrite = 0xC0000000;
+        const uint shareReadWrite = 3;
+        const uint openExisting = 3;
+        return CreateFile(name, genericReadWrite, shareReadWrite, IntPtr.Zero, openExisting, 0, IntPtr.Zero);
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern SafeFileHandle CreateFile(string name, uint access, uint share,
+        IntPtr securityAttributes, uint creationDisposition, uint flags, IntPtr template);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetConsoleScreenBufferInfo(IntPtr consoleOutput, out ConsoleScreenBufferInfo consoleScreenBufferInfo);
+    private static extern bool GetConsoleScreenBufferInfo(SafeFileHandle consoleOutput, out ConsoleScreenBufferInfo consoleScreenBufferInfo);
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool ReadConsoleOutputCharacter(
-        IntPtr consoleOutput,
+        SafeFileHandle consoleOutput,
         StringBuilder character,
         uint length,
         ConsoleCoord readCoordinate,
@@ -309,15 +322,12 @@ internal sealed class ConsoleAutomationCapabilityService
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool WriteConsoleInput(
-        IntPtr consoleInput,
+        SafeFileHandle consoleInput,
         ConsoleInputRecord[] buffer,
         uint length,
         out uint numberOfEventsWritten);
 
-    private const int StdInputHandle = -10;
-    private const int StdOutputHandle = -11;
     private const short KeyEvent = 0x0001;
-    private static readonly IntPtr InvalidHandleValue = new(-1);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct ConsoleCoord

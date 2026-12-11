@@ -1132,6 +1132,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
                     Arguments = arguments,
                     WorkingDirectory = workingDirectory,
                     UseShellExecute = false,
+                    RedirectStandardInput = true,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     CreateNoWindow = true
@@ -1154,6 +1155,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             };
 
             process.Start();
+            process.StandardInput.Close();
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             using var registration = cancellationToken.Register(() =>
@@ -1239,6 +1241,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
                 Arguments = arguments,
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true
@@ -1249,6 +1252,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         try
         {
             process.Start();
+            process.StandardInput.Close();
             _ = process.Handle;
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
