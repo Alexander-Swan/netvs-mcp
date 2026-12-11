@@ -1,13 +1,12 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Threading;
@@ -42,12 +41,8 @@ internal sealed class RouterStatusBar : IDisposable
         this.host = host;
         this.notification = notification;
         var content = new StackPanel { Orientation = Orientation.Horizontal };
-        var iconPath = Path.Combine(Path.GetDirectoryName(typeof(RouterStatusBar).Assembly.Location)!, "Assets", "broker.ico");
-        if (File.Exists(iconPath))
-        {
-            content.Children.Add(new Image { Source = BitmapFrame.Create(new Uri(iconPath)), Width = 16, Height = 16 });
-        }
-        label = new TextBlock { Text = " (…)", VerticalAlignment = VerticalAlignment.Center };
+        content.Children.Add(CreateIcon());
+        label = new TextBlock { Text = " …", VerticalAlignment = VerticalAlignment.Center };
         content.Children.Add(label);
         button = new Button { Content = content, Padding = new Thickness(6, 0, 6, 0), BorderThickness = new Thickness(0),
             Background = Brushes.Transparent, ToolTip = "NetVsMcp is connecting…" };
@@ -61,6 +56,29 @@ internal sealed class RouterStatusBar : IDisposable
         timer = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, OnTick, button.Dispatcher);
         timer.Start();
         Attach();
+    }
+
+    private static FrameworkElement CreateIcon()
+    {
+        // Preserve the existing two-node mark, outlined in the shell foreground.
+        var connector = Geometry.Parse("M 3.9,10.9 L 10.9,3.9 L 12.1,5.1 L 5.1,12.1 Z");
+        var nodes = Geometry.Combine(
+            new EllipseGeometry(new Point(4.5, 11.5), 2.25, 2.25),
+            new EllipseGeometry(new Point(11.5, 4.5), 2.25, 2.25),
+            GeometryCombineMode.Union, null);
+        var drawing = Geometry.Combine(nodes, connector, GeometryCombineMode.Union, null);
+        drawing.Freeze();
+        var icon = new System.Windows.Shapes.Path
+        {
+            Data = drawing, Width = 16, Height = 16, StrokeThickness = 1,
+            StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        icon.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new Binding(nameof(Control.Foreground))
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Button), 1)
+        });
+        return icon;
     }
 
     private ContextMenu CreateMenu(Action open, Action settings)
@@ -159,7 +177,7 @@ internal sealed class RouterStatusBar : IDisposable
         button.Opacity = 1;
     }
 
-    private static string FormatLabel(bool isRouter, string count) => $" ({(isRouter ? "R" : "")}{count})";
+    private static string FormatLabel(bool isRouter, string count) => $" {(isRouter ? "R" : "")}{count}";
 
     private static FrameworkElement? Find(DependencyObject? root, string name)
     {
