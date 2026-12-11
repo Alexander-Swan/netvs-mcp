@@ -7,8 +7,31 @@ using NetVsMcp.Contracts.Tools;
 
 namespace NetVsMcp.Broker.Tests;
 
-public sealed class ToolUsageAnalyticsServiceTests
+public sealed class ToolUsageAnalyticsServiceTests : IDisposable
 {
+    private readonly List<ServiceProvider> providers = new();
+    public void Dispose() { foreach (var provider in providers) provider.Dispose(); }
+    [Fact]
+    public async Task Query_DoesNotWaitForAnUncommittedWriterWhenSchemaIsCurrent()
+    {
+        var service = CreateService();
+        service.Record(CreateRecord(DateTimeOffset.UtcNow));
+        service.Query(new ToolUsageSummaryQuery(GroupBy: "tool"), true, null);
+        using var writer = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={service.DatabasePath}");
+        writer.Open();
+        var transaction = writer.BeginTransaction();
+        var query = Task.Run(() => service.Query(new ToolUsageSummaryQuery(GroupBy: "tool"), true, null));
+        bool completedWhileWriterHeld;
+        try
+        {
+            completedWhileWriterHeld = await Task.WhenAny(query, Task.Delay(TimeSpan.FromSeconds(2))) == query;
+        }
+        finally { transaction.Dispose(); }
+        var result = await query;
+        Assert.True(completedWhileWriterHeld, "Reading an initialized database must not acquire the writer lock merely to check its schema.");
+        Assert.Equal(1, Assert.Single(result.Rows).CallCount);
+    }
+
     [Fact]
     public void Record_UpsertsMatchingDailyBucket()
     {
@@ -271,7 +294,7 @@ public sealed class ToolUsageAnalyticsServiceTests
         Assert.Contains("version", exception.Message);
     }
 
-    private static IToolUsageAnalyticsService CreateService()
+    private IToolUsageAnalyticsService CreateService()
     {
         var path = Path.Combine(
             Path.GetTempPath(),
@@ -280,7 +303,9 @@ public sealed class ToolUsageAnalyticsServiceTests
             "analytics.db");
         var services = new ServiceCollection();
         services.AddNetVsMcpBrokerAnalytics(path);
-        return services.BuildServiceProvider().GetRequiredService<IToolUsageAnalyticsService>();
+        var provider = services.BuildServiceProvider();
+        providers.Add(provider);
+        return provider.GetRequiredService<IToolUsageAnalyticsService>();
     }
 
     private static ToolUsageRecord CreateRecord(

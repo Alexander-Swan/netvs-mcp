@@ -22,6 +22,7 @@
     <Using Include="Xunit" />
     <Compile Include="..\NetVsMcp.Broker.Tests\LocalMcpHttpHostTests.cs" Link="LocalMcpHttpHostTests.cs" />
     <Compile Include="..\NetVsMcp.Broker.Tests\ToolUsageAnalyticsServiceTests.cs" Link="ToolUsageAnalyticsServiceTests.cs" />
+    <Compile Include="..\NetVsMcp.Broker.Tests\Analytics\BufferedAnalyticsTests.cs" Link="Analytics/BufferedAnalyticsTests.cs" />
     <Content Include="$(PkgSQLite)\runtimes\win-x86\native\e_sqlite3.dll" Link="x86\e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(PkgSQLite)\runtimes\win-x64\native\e_sqlite3.dll" Link="x64\e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(PkgSQLite)\runtimes\win-x64\native\e_sqlite3.dll" Link="e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" />

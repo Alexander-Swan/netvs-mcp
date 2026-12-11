@@ -9,7 +9,7 @@ public static class BrokerAnalyticsServiceCollectionExtensions
         string? databasePath)
     {
         services.AddSingleton<IToolUsageAnalyticsService>(_ =>
-            new SqliteToolUsageAnalyticsService(databasePath));
+            new BufferedToolUsageAnalyticsService(new SqliteToolUsageAnalyticsService(databasePath)));
         return services;
     }
 
@@ -18,7 +18,7 @@ public static class BrokerAnalyticsServiceCollectionExtensions
         Func<IServiceProvider, string?> databasePathFactory)
     {
         services.AddSingleton<IToolUsageAnalyticsService>(provider =>
-            new SqliteToolUsageAnalyticsService(databasePathFactory(provider)));
+            new BufferedToolUsageAnalyticsService(new SqliteToolUsageAnalyticsService(databasePathFactory(provider))));
         return services;
     }
 }

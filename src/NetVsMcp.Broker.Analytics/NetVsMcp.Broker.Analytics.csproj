@@ -5,9 +5,13 @@
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Unused range polyfills conflict with the host's BCL types in friend test assemblies. -->
+    <PolySharpExcludeGeneratedTypes>System.Index;System.Range</PolySharpExcludeGeneratedTypes>
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="NetVsMcp.Broker.Tests" />
+    <InternalsVisibleTo Include="NetVsMcp.Hosting.Tests" />
     <ProjectReference Include="..\NetVsMcp.Contracts\NetVsMcp.Contracts.csproj" />
   </ItemGroup>
 

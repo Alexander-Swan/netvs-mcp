@@ -9,7 +9,15 @@ internal static class SqliteUsageSchema
 
     public static void Ensure(SqliteConnection connection)
     {
+        // Most connections only need to check an existing schema. Taking a write
+        // transaction here makes even analytics reads wait behind another writer.
+        var currentVersion = GetUserVersion(connection, null);
+        if (currentVersion == CurrentSchemaVersion) return;
+        if (currentVersion > CurrentSchemaVersion)
+            throw new InvalidOperationException($"Analytics database schema version {currentVersion} is newer than this broker supports.");
+
         using var transaction = connection.BeginTransaction();
+        // Another process may have completed migration while we acquired the lock.
         var version = GetUserVersion(connection, transaction);
         if (version > CurrentSchemaVersion)
         {
@@ -24,7 +32,7 @@ internal static class SqliteUsageSchema
         transaction.Commit();
     }
 
-    private static int GetUserVersion(SqliteConnection connection, SqliteTransaction transaction)
+    private static int GetUserVersion(SqliteConnection connection, SqliteTransaction? transaction)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;

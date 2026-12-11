@@ -5,7 +5,7 @@ using NetVsMcp.Contracts.Analytics;
 
 namespace NetVsMcp.Broker.Analytics;
 
-internal sealed class SqliteToolUsageAnalyticsService : IToolUsageAnalyticsService
+internal sealed class SqliteToolUsageAnalyticsService : IToolUsageBatchStore
 {
     private readonly object _gate = new();
 
@@ -21,17 +21,31 @@ internal sealed class SqliteToolUsageAnalyticsService : IToolUsageAnalyticsServi
 
     public string DatabasePath { get; }
 
-    public void Record(ToolUsageRecord record)
+    internal static void ValidateRecord(ToolUsageRecord record)
     {
         if (AnalyticsStringGuard.IsNullOrWhiteSpace(record.AppVersion))
         {
             throw new InvalidOperationException("Broker version is required for usage analytics.");
         }
 
+    }
+
+    public void Initialize()
+    {
+        lock (_gate) { using var connection = OpenInitializedConnection(); }
+    }
+
+    public void Record(ToolUsageRecord record) => RecordBatch(new[] { record });
+
+    public void RecordBatch(IReadOnlyList<ToolUsageRecord> records)
+    {
+        foreach (var record in records) ValidateRecord(record);
         lock (_gate)
         {
             using var connection = OpenInitializedConnection();
+            using var transaction = connection.BeginTransaction();
             using var command = connection.CreateCommand();
+            command.Transaction = transaction;
             command.CommandText = """
                 INSERT INTO usage_daily (
                   date,
@@ -74,19 +88,24 @@ internal sealed class SqliteToolUsageAnalyticsService : IToolUsageAnalyticsServi
                   duration_ms_total = duration_ms_total + excluded.duration_ms_total,
                   duration_ms_max = max(duration_ms_max, excluded.duration_ms_max);
                 """;
-            command.Parameters.AddWithValue("$date", record.TimestampUtc.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            command.Parameters.AddWithValue("$appVersion", record.AppVersion);
-            command.Parameters.AddWithValue("$toolName", record.ToolName);
-            command.Parameters.AddWithValue("$category", record.Category.ToString());
-            command.Parameters.AddWithValue("$endpoint", record.Endpoint);
-            command.Parameters.AddWithValue("$success", record.Success ? 1 : 0);
-            command.Parameters.AddWithValue("$requestChars", record.RequestChars);
-            command.Parameters.AddWithValue("$responseChars", record.ResponseChars);
-            command.Parameters.AddWithValue("$estimatedRequestTokens", record.EstimatedRequestTokens);
-            command.Parameters.AddWithValue("$estimatedResponseTokens", record.EstimatedResponseTokens);
-            command.Parameters.AddWithValue("$estimatedTotalTokens", record.EstimatedTotalTokens);
-            command.Parameters.AddWithValue("$durationMs", record.DurationMs);
-            command.ExecuteNonQuery();
+            foreach (var record in records)
+            {
+                command.Parameters.Clear();
+                command.Parameters.AddWithValue("$date", record.TimestampUtc.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                command.Parameters.AddWithValue("$appVersion", record.AppVersion);
+                command.Parameters.AddWithValue("$toolName", record.ToolName);
+                command.Parameters.AddWithValue("$category", record.Category.ToString());
+                command.Parameters.AddWithValue("$endpoint", record.Endpoint);
+                command.Parameters.AddWithValue("$success", record.Success ? 1 : 0);
+                command.Parameters.AddWithValue("$requestChars", record.RequestChars);
+                command.Parameters.AddWithValue("$responseChars", record.ResponseChars);
+                command.Parameters.AddWithValue("$estimatedRequestTokens", record.EstimatedRequestTokens);
+                command.Parameters.AddWithValue("$estimatedResponseTokens", record.EstimatedResponseTokens);
+                command.Parameters.AddWithValue("$estimatedTotalTokens", record.EstimatedTotalTokens);
+                command.Parameters.AddWithValue("$durationMs", record.DurationMs);
+                command.ExecuteNonQuery();
+            }
+            transaction.Commit();
         }
     }
 
