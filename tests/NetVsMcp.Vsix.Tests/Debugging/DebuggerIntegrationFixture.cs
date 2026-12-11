@@ -33,6 +33,8 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
     internal DebuggerCapabilityService Service { get; }
     internal Action OnGo = () => { };
     internal int GoCalls;
+    internal Action OnRestart = () => { };
+    internal int RestartCalls;
     internal int BaselineCalls;
     internal Action OnBaselineApply = () => { };
 
@@ -85,7 +87,11 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
         {
             "get_Debugger" => debugger,
             "get_Commands" => commands,
-            "ExecuteCommand" => Set(() => { BaselineCalls++; OnBaselineApply(); }),
+            "ExecuteCommand" => Set(() =>
+            {
+                if ((string)call.Args[0] == "Debug.Restart") { RestartCalls++; OnRestart(); }
+                else { BaselineCalls++; OnBaselineApply(); }
+            }),
             "get_Events" => dteEvents,
             "get_Solution" => solution,
             _ => throw new NotSupportedException(call.MethodName)
@@ -98,6 +104,12 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
         var state = await Service.GetStatusAsync(CancellationToken.None);
         return new() { DocumentPath = Source, Line = 2, ExpectedProcessId = 123,
             ExpectedGeneration = state.Generation!.Value, ExpectedStopId = state.StopId!, TimeoutSeconds = 1 };
+    }
+
+    internal void EndSession()
+    {
+        mode = dbgDebugMode.dbgDesignMode;
+        eventHandlers["OnEnterDesignMode"].DynamicInvoke(dbgEventReason.dbgEventReasonStopDebugging);
     }
 
     internal void HitTarget()

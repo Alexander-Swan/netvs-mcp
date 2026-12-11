@@ -155,12 +155,37 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var debugger = await GetDebuggerAsync();
 
-        if (debugger.CurrentMode != dbgDebugMode.dbgDesignMode)
+        if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode) return await StartAsync(cancellationToken);
+        var dte = await GetDteAsync();
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        var generation = execution.ObservedState().Generation.GetValueOrDefault();
+        var solution = dte.Solution?.FullName;
+        var processId = debugger.CurrentProcess?.ProcessID;
+        // Let VS coordinate engine teardown/relaunch. A manual Stop/Go sequence can
+        // leave the restarted managed engine unable to continue with multiple IDEs.
+        await IssueCommandAsync(debugger,
+            () => { ThreadHelper.ThrowIfNotOnUIThread(); dte.ExecuteCommand("Debug.Restart"); },
+            newSession: false, cancellationToken, validateContext: () =>
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                if (execution.ObservedState().Generation.GetValueOrDefault() != generation ||
+                    !string.Equals(solution, dte.Solution?.FullName, StringComparison.OrdinalIgnoreCase) ||
+                    (processId.HasValue && debugger.CurrentProcess?.ProcessID != processId))
+                    throw new StaleDebugContextException("The debugger or solution changed before restart; no replacement command was issued.");
+            });
+        var wait = System.Diagnostics.Stopwatch.StartNew();
+        while (wait.Elapsed < TimeSpan.FromSeconds(10))
         {
-            debugger.Stop(WaitForDesignMode: true);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (!string.Equals(solution, dte.Solution?.FullName, StringComparison.OrdinalIgnoreCase))
+                throw new StaleDebugContextException("The solution changed while restart was pending; inspect the current debugger before issuing another command.");
+            var state = GetDebuggerState(debugger);
+            if (state.Generation.GetValueOrDefault() > generation &&
+                state.Outcome is "running" or "stopped") return state;
+            await Task.Delay(50, cancellationToken).ConfigureAwait(false);
         }
-
-        return await StartAsync(cancellationToken);
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        return execution.State(debugger.CurrentMode.ToString(), outcome: "timedOut");
     }
 
     public async Task<DebuggerStateInfo> StopAsync(CancellationToken cancellationToken)
