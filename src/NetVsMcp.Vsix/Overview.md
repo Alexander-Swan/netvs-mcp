@@ -2,11 +2,13 @@
 
 NetVsMcp is a local MCP bridge for Visual Studio. It gives AI agents and MCP clients access to the live IDE: editor buffers, Roslyn navigation, build diagnostics, debugger control, test execution, and UI/browser automation.
 
+🎉 **New in 2.5: the standalone broker is gone for good!** All your Visual Studio instances with the extension are still discovered and managed together, using the same MCP endpoints and session routing. Install the extension once per Visual Studio installation; routing and automatic takeover are handled inside Visual Studio.
+
 This extension exposes a standard MCP endpoint on loopback (`http://127.0.0.1:5050/mcp`). One Visual Studio instance hosts the router; your other instances connect over named pipes. IDE requests run locally. Optional aggregate usage analytics stay on your machine and are disabled by default. Your MCP client's data handling still applies.
 
 NetVsMcp does not use repo-local configuration files and does not require separate MCP client configuration for each Visual Studio instance. Register the endpoint once, then target open Visual Studio sessions by session ID, solution path, or solution name.
 
-Click **NetVsMcp (N)** in Visual Studio's status bar for a themed menu with **Settings**, **Make this instance master**, and access to the management window. **Tools > NetVsMcp** opens the same window for sessions and client registration. Statistics are available in Debug builds only. No separate broker app, MSI, or tray process is required.
+Click the **NetVsMcp status icon** beside the session count for a themed menu with **Settings**, **Make this instance master**, and access to the management window. The count shows `R5` on the router and `5` on other instances when five sessions are connected. **Tools > NetVsMcp** opens the same window for sessions and client registration. Statistics are available in Debug builds only. No separate broker app, MSI, or tray process is required.
 
 ## Setup
 

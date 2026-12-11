@@ -2,7 +2,9 @@
 
 NetVsMcp connects MCP clients to live Visual Studio sessions on your Windows machine. It provides editor buffers, Roslyn navigation, build diagnostics, test execution, and debugger control through an extension-hosted loopback endpoint.
 
-Install the Visual Studio extension once. Starting with version 2.5, there is no separate broker app, MSI, or tray process to run. One VS instance hosts the endpoint and routes calls over named pipes to your other instances. Register your MCP client once, then route calls by session ID, solution path, or solution name.
+🎉 **New in 2.5: the standalone broker is gone for good!** All your Visual Studio instances with the extension are still discovered and managed together, using the same MCP endpoints and session routing.
+
+Install the Visual Studio extension once. There is no separate broker app, MSI, or tray process to run. One VS instance hosts the endpoint and routes calls over named pipes to your other instances, with automatic takeover when the router exits. Register your MCP client once, then route calls by session ID, solution path, or solution name.
 
 IDE operations run locally. NetVsMcp does not send source code or debugger values to a hosted service; your MCP client's own data handling still applies. Optional usage analytics remain local and are disabled by default. Package searches, restores, and update checks can contact their respective services.
 
@@ -10,7 +12,7 @@ IDE operations run locally. NetVsMcp does not send source code or debugger value
 
 1. Install NetVsMcp from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=AlexSwan.NetVS-mcp), or install a VSIX from the [releases](https://github.com/Alexander-Swan/netvs-mcp/releases).
 2. Open Visual Studio. One extension instance becomes the router; another takes over if that instance exits.
-3. The window opens on **Clients** on first installation. Reopen it through the **NetVsMcp (N)** status-bar menu or **Tools > NetVsMcp**. Register your MCP client from **Clients**, or configure HTTP manually:
+3. The window opens on **Clients** on first installation. Reopen it through the **NetVsMcp status icon** beside the session count or **Tools > NetVsMcp**. Register your MCP client from **Clients**, or configure HTTP manually:
 
 ```json
 {
