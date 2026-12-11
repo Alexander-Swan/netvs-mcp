@@ -9,7 +9,7 @@ internal static class ToolDiscoveryProfile
 
     public static bool Includes(string? profile, BrokerToolDescriptor tool)
     {
-        profile = string.IsNullOrWhiteSpace(profile) ? "all" : profile.ToLowerInvariant();
+        profile = StringGuard.IsNullOrWhiteSpace(profile) ? "all" : profile.ToLowerInvariant();
         if (!Names.Contains(profile)) throw new ArgumentException("profile must be " + string.Join(", ", Names));
         if (profile == "all") return true;
         // Routing, recovery and guide entrypoints stay discoverable in every profile.

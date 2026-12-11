@@ -37,7 +37,7 @@ internal static class UsageSummaryQuery
 
     private static DateTime? ParseDate(string? value, string parameterName)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        if (AnalyticsStringGuard.IsNullOrWhiteSpace(value))
         {
             return null;
         }
@@ -52,7 +52,7 @@ internal static class UsageSummaryQuery
 
     private static string NormalizeGroupBy(string? value)
     {
-        var groupBy = string.IsNullOrWhiteSpace(value) ? "day" : value.Trim().Replace('-', '_').ToLowerInvariant();
+        var groupBy = AnalyticsStringGuard.IsNullOrWhiteSpace(value) ? "day" : value.Trim().Replace('-', '_').ToLowerInvariant();
         return groupBy switch
         {
             "day" or "week" or "month" or "tool" or "category" or "version" or
@@ -64,5 +64,5 @@ internal static class UsageSummaryQuery
     }
 
     private static string? NormalizeOptional(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        AnalyticsStringGuard.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

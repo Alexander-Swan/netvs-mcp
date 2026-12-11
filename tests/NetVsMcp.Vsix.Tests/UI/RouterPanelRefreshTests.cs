@@ -34,7 +34,9 @@ public sealed class RouterPanelRefreshTests
     {
         var pending = new TaskCompletionSource<RouterManagementSnapshot>();
         var requests = 0;
+#pragma warning disable VSTHRD003 // The test deliberately controls a completion signal to verify overlapping refresh requests.
         var refresh = new RouterPanelRefresh(() => { requests++; return pending.Task; }, (_, _) => { }, _ => { });
+#pragma warning restore VSTHRD003
         var first = refresh.RefreshAsync();
         await refresh.RefreshAsync();
         Assert.Equal(1, requests);

@@ -25,7 +25,7 @@ internal sealed partial class BrokerToolService
                     return FailWithCode<VsCloseInstanceResult>("The session does not identify a unique owned Visual Studio instance.", ToolErrorCodes.InvalidRequest);
                 ownershipToken = matches[0].OwnershipToken;
             }
-            if (string.IsNullOrWhiteSpace(ownershipToken))
+            if (StringGuard.IsNullOrWhiteSpace(ownershipToken))
                 return FailWithCode<VsCloseInstanceResult>("Supply the session ID returned by vs_launch_instance.", ToolErrorCodes.InvalidRequest);
             var owned = _runtime.Launcher.OwnedInstances.SingleOrDefault(p => p.OwnershipToken == ownershipToken);
             var session = owned is null ? null : _runtime.Sessions.ListSessions().SingleOrDefault(s => s.ProcessId == owned.ProcessId);

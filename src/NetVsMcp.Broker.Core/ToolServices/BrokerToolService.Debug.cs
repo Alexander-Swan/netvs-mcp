@@ -50,7 +50,7 @@ internal sealed partial class BrokerToolService
         string? solutionPath, string? operationId, CancellationToken cancellationToken,
         [CallerMemberName] string toolName = "")
     {
-        if (operationId is not null && string.IsNullOrWhiteSpace(operationId))
+        if (operationId is not null && StringGuard.IsNullOrWhiteSpace(operationId))
             return FailWithCode<DebuggerStateInfo>("operationId must be a non-empty ID when supplied.", ToolErrorCodes.InvalidRequest);
         var target = CreateTarget(sessionId, solutionName, solutionPath);
         var watch = Stopwatch.StartNew();
@@ -184,7 +184,7 @@ internal sealed partial class BrokerToolService
         "VSIX extension logs the (expression-interpolated, e.g. \"value={x}\") message to the Debug output pane and, " +
         "if requested, resumes execution automatically instead of breaking.";
     private static bool HasUnsupportedBreakpointActionMetadata(BreakpointSetRequest request) =>
-        !string.IsNullOrWhiteSpace(request.DependsOnBreakpointName);
+        !StringGuard.IsNullOrWhiteSpace(request.DependsOnBreakpointName);
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "breakpoint_set", Title = "Breakpoint Set", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Sets a source breakpoint, conditional breakpoint, hit-count breakpoint, or tracepoint in Visual Studio. Use actionMessage with continueAfterAction=true to log without stopping. dependsOnBreakpointName is informational metadata only and does not enforce a breakpoint dependency. A created breakpoint can remain unbound; inspect breakpoint_diagnostics when binding matters. Compact output. Returns the exact breakpoint name string used by follow-up operations.")]
@@ -216,7 +216,7 @@ internal sealed partial class BrokerToolService
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(documentPath))
+        if (StringGuard.IsNullOrWhiteSpace(documentPath))
         {
             return AuditLocalFailure<BreakpointInfo>(
                 nameof(BreakpointSet),
@@ -434,7 +434,7 @@ internal sealed partial class BrokerToolService
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(groupName))
+        if (StringGuard.IsNullOrWhiteSpace(groupName))
         {
             return Task.FromResult(ToolResponse<BreakpointGroupOperationResult>.Fail("Breakpoint group name is required."));
         }
@@ -473,7 +473,7 @@ internal sealed partial class BrokerToolService
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(groupName))
+        if (StringGuard.IsNullOrWhiteSpace(groupName))
         {
             return Task.FromResult(ToolResponse<BreakpointGroupOperationResult>.Fail("Breakpoint group name is required."));
         }
@@ -501,7 +501,7 @@ internal sealed partial class BrokerToolService
         CancellationToken cancellationToken = default,
         string? expectedStopId = null, long? expectedGeneration = null, int? threadId = null)
     {
-        if (expectedStopId is not null && string.IsNullOrWhiteSpace(expectedStopId) || expectedGeneration is < 0 || threadId is <= 0)
+        if (expectedStopId is not null && StringGuard.IsNullOrWhiteSpace(expectedStopId) || expectedGeneration is < 0 || threadId is <= 0)
             return Task.FromResult(FailWithCode<CallStackResult>("Supply a nonempty expectedStopId, nonnegative generation, and positive threadId when specified.", ToolErrorCodes.InvalidRequest));
         if (!IsValidMaxFrames(maxFrames))
         {
@@ -555,7 +555,7 @@ internal sealed partial class BrokerToolService
         [Description("Optional generation from debug_status/debug_snapshot. Rejects context from a previous debugging session.")]
         long? expectedGeneration = null)
     {
-        if (expectedStopId is not null && string.IsNullOrWhiteSpace(expectedStopId))
+        if (expectedStopId is not null && StringGuard.IsNullOrWhiteSpace(expectedStopId))
             return Task.FromResult(ToolResponse<LocalsResult>.Fail("expectedStopId must be non-empty."));
         if (expectedGeneration is < 0)
             return Task.FromResult(ToolResponse<LocalsResult>.Fail("expectedGeneration must be zero or greater."));
@@ -593,7 +593,7 @@ internal sealed partial class BrokerToolService
         [Description("Optional generation from debug_status/debug_snapshot. Rejects context from a previous debugging session.")]
         long? expectedGeneration = null, bool includeContext = false)
     {
-        if (string.IsNullOrWhiteSpace(expression))
+        if (StringGuard.IsNullOrWhiteSpace(expression))
         {
             return Task.FromResult(ToolResponse<EvaluateExpressionResult>.Fail("Expression is required."));
         }
@@ -603,7 +603,7 @@ internal sealed partial class BrokerToolService
             return Task.FromResult(ToolResponse<EvaluateExpressionResult>.Fail("Timeout milliseconds must be greater than zero."));
         }
 
-        if (expectedStopId is not null && string.IsNullOrWhiteSpace(expectedStopId))
+        if (expectedStopId is not null && StringGuard.IsNullOrWhiteSpace(expectedStopId))
             return Task.FromResult(ToolResponse<EvaluateExpressionResult>.Fail("expectedStopId must be non-empty."));
         if (expectedGeneration is < 0)
             return Task.FromResult(ToolResponse<EvaluateExpressionResult>.Fail("expectedGeneration must be zero or greater."));
@@ -714,7 +714,7 @@ internal sealed partial class BrokerToolService
         long? expectedGeneration = null,
         [Description(InspectionContextDescription)] bool includeContext = false)
     {
-        if (expectedStopId is not null && string.IsNullOrWhiteSpace(expectedStopId))
+        if (expectedStopId is not null && StringGuard.IsNullOrWhiteSpace(expectedStopId))
             return Task.FromResult(ToolResponse<DebugSnapshotResult>.Fail("expectedStopId must be non-empty."));
         if (expectedGeneration is < 0)
             return Task.FromResult(ToolResponse<DebugSnapshotResult>.Fail("expectedGeneration must be zero or greater."));
@@ -819,7 +819,7 @@ internal sealed partial class BrokerToolService
         long? expectedGeneration = null,
         [Description(InspectionContextDescription)] bool includeContext = false)
     {
-        if (expectedStopId is not null && string.IsNullOrWhiteSpace(expectedStopId))
+        if (expectedStopId is not null && StringGuard.IsNullOrWhiteSpace(expectedStopId))
             return Task.FromResult(ToolResponse<DebugSnapshotResult>.Fail("expectedStopId must be non-empty."));
         if (expectedGeneration is < 0)
             return Task.FromResult(ToolResponse<DebugSnapshotResult>.Fail("expectedGeneration must be zero or greater."));
@@ -974,7 +974,7 @@ internal sealed partial class BrokerToolService
     private static WatchListRequest CreateWatchListRequest(string[]? watchExpressions)
     {
         var expressions = watchExpressions?
-            .Where(expression => !string.IsNullOrWhiteSpace(expression))
+            .Where(expression => !StringGuard.IsNullOrWhiteSpace(expression))
             .Select(expression => expression.Trim())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -1050,7 +1050,7 @@ internal sealed partial class BrokerToolService
         [Description("Optional generation from debug_status/debug_snapshot. Rejects context from a previous debugging session.")]
         long? expectedGeneration = null)
     {
-        if (expectedStopId is not null && string.IsNullOrWhiteSpace(expectedStopId))
+        if (expectedStopId is not null && StringGuard.IsNullOrWhiteSpace(expectedStopId))
             return Task.FromResult(ToolResponse<DebugEvalManyResult>.Fail("expectedStopId must be non-empty."));
         if (expectedGeneration is < 0)
             return Task.FromResult(ToolResponse<DebugEvalManyResult>.Fail("expectedGeneration must be zero or greater."));
@@ -1069,7 +1069,7 @@ internal sealed partial class BrokerToolService
         }
 
         var normalizedExpressions = expressions
-            .Where(expression => !string.IsNullOrWhiteSpace(expression))
+            .Where(expression => !StringGuard.IsNullOrWhiteSpace(expression))
             .Select(expression => expression.Trim())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -1127,12 +1127,12 @@ internal sealed partial class BrokerToolService
         string? documentPath,
         int line)
     {
-        if (!string.IsNullOrWhiteSpace(name))
+        if (!StringGuard.IsNullOrWhiteSpace(name))
         {
             return null;
         }
 
-        if (string.IsNullOrWhiteSpace(documentPath))
+        if (StringGuard.IsNullOrWhiteSpace(documentPath))
         {
             return "Breakpoint name or document path is required.";
         }
@@ -1175,7 +1175,7 @@ internal sealed partial class BrokerToolService
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        if (processId is null && string.IsNullOrWhiteSpace(processName))
+        if (processId is null && StringGuard.IsNullOrWhiteSpace(processName))
         {
             return Task.FromResult(FailWithCode<DebugAttachResult>("Process id or process name is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -1200,7 +1200,7 @@ internal sealed partial class BrokerToolService
     [Description("Sets a debugger variable by evaluating an assignment expression. Optional stackFrame is a 1-based frame index; omit for the current frame. The requested frame's variable is changed while the original inspection frame remains unchanged. Assignment side effects persist. Optional threadId targets another debugger thread without changing thread or frame selection; requires a paused debugger and an updated VSIX. With threadId, stackFrame indexes that thread and defaults to 1. Compact output. Returns the verified value directly; $unavailable means assignment completed but verification was unavailable.")]
     public Task<ToolResponse<DebugSetVariableResult>> DebugSetVariable(string name, string value, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, int? stackFrame = null, int? threadId = null, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(name))
+        if (StringGuard.IsNullOrWhiteSpace(name))
         {
             return Task.FromResult(FailWithCode<DebugSetVariableResult>("Variable name is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -1239,9 +1239,9 @@ internal sealed partial class BrokerToolService
     public Task<ToolResponse<WatchOperationResult>> WatchAdd(string expression, string? sessionId = null, string? solutionName = null, string? solutionPath = null, int? stackFrame = null, int? threadId = null, CancellationToken cancellationToken = default,
         string? expectedStopId = null, long? expectedGeneration = null, bool includeContext = false)
     {
-        if (expectedStopId is not null && string.IsNullOrWhiteSpace(expectedStopId) || expectedGeneration is < 0)
+        if (expectedStopId is not null && StringGuard.IsNullOrWhiteSpace(expectedStopId) || expectedGeneration is < 0)
             return Task.FromResult(FailWithCode<WatchOperationResult>("Supply a nonempty expectedStopId and nonnegative generation when specified.", ToolErrorCodes.InvalidRequest));
-        if (string.IsNullOrWhiteSpace(expression))
+        if (StringGuard.IsNullOrWhiteSpace(expression))
         {
             return Task.FromResult(FailWithCode<WatchOperationResult>("Watch expression is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -1274,7 +1274,7 @@ internal sealed partial class BrokerToolService
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(expression))
+        if (StringGuard.IsNullOrWhiteSpace(expression))
         {
             return Task.FromResult(FailWithCode<WatchOperationResult>("Watch expression is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -1288,7 +1288,7 @@ internal sealed partial class BrokerToolService
     public Task<ToolResponse<WatchListResult>> WatchList(string? sessionId = null, string? solutionName = null, string? solutionPath = null, int? stackFrame = null, int? threadId = null, CancellationToken cancellationToken = default,
         string? expectedStopId = null, long? expectedGeneration = null, bool includeContext = false)
     {
-        if (expectedStopId is not null && string.IsNullOrWhiteSpace(expectedStopId) || expectedGeneration is < 0)
+        if (expectedStopId is not null && StringGuard.IsNullOrWhiteSpace(expectedStopId) || expectedGeneration is < 0)
             return Task.FromResult(FailWithCode<WatchListResult>("Supply a nonempty expectedStopId and nonnegative generation when specified.", ToolErrorCodes.InvalidRequest));
         if (stackFrame is <= 0)
             return Task.FromResult(FailWithCode<WatchListResult>("stackFrame must be 1 or greater.", ToolErrorCodes.InvalidRequest));
@@ -1367,7 +1367,7 @@ internal sealed partial class BrokerToolService
     [Description("Detaches the Visual Studio debugger from a debugged process by id or name. Compact output. Returns true on success; failures use MCP isError with an error message.")]
     public Task<ToolResponse<ProcessDetachResult>> ProcessDetach(int? processId = null, string? processName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
     {
-        if (processId is null && string.IsNullOrWhiteSpace(processName))
+        if (processId is null && StringGuard.IsNullOrWhiteSpace(processName))
         {
             return Task.FromResult(FailWithCode<ProcessDetachResult>("Process id or process name is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -1384,7 +1384,7 @@ internal sealed partial class BrokerToolService
     [Description("Terminates a debugged process by id or name when supported by the active debug engine. Compact output. Returns true on success; failures use MCP isError with an error message.")]
     public Task<ToolResponse<ProcessTerminateResult>> ProcessTerminate(int? processId = null, string? processName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
     {
-        if (processId is null && string.IsNullOrWhiteSpace(processName))
+        if (processId is null && StringGuard.IsNullOrWhiteSpace(processName))
         {
             return Task.FromResult(FailWithCode<ProcessTerminateResult>("Process id or process name is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -1410,7 +1410,7 @@ internal sealed partial class BrokerToolService
         int? threadId = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(statement))
+        if (StringGuard.IsNullOrWhiteSpace(statement))
         {
             return Task.FromResult(FailWithCode<ImmediateExecuteResult>("Statement is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -1429,7 +1429,7 @@ internal sealed partial class BrokerToolService
                 ThreadId = threadId, StackFrame = stackFrame ?? 1, Expressions = [statement]
             }, ct);
             var expression = inspection.Results.Single().Expression;
-            var output = expression.IsValidValue && !string.IsNullOrEmpty(expression.Type)
+            var output = expression.IsValidValue && !StringGuard.IsNullOrEmpty(expression.Type)
                 ? $"{expression.Value} ({expression.Type})" : expression.Value;
             return new ImmediateExecuteResult(true, expression.IsValidValue, null, output);
         }, cancellationToken, unsupportedByVsixMessage: threadId.HasValue ? ThreadInspectionUnsupportedMessage : stackFrame.HasValue ? StackFrameUnsupportedMessage : null);
@@ -1454,7 +1454,7 @@ internal sealed partial class BrokerToolService
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(exceptionName))
+        if (StringGuard.IsNullOrWhiteSpace(exceptionName))
         {
             return Task.FromResult(FailWithCode<ExceptionSettingsResult>("Exception name is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -1497,7 +1497,7 @@ internal sealed partial class BrokerToolService
         if (!ValidTestBackend(backend)) return Task.FromResult(FailWithCode<TestDebugResult>("backend must be cli or test-explorer.", ToolErrorCodes.InvalidRequest));
         if (backend == "test-explorer")
         {
-            if (string.IsNullOrWhiteSpace(projectName) || string.IsNullOrWhiteSpace(filter))
+            if (StringGuard.IsNullOrWhiteSpace(projectName) || StringGuard.IsNullOrWhiteSpace(filter))
                 return Task.FromResult(FailWithCode<TestDebugResult>("Test Explorer needs projectName and an exact native ID or fully qualified name.", ToolErrorCodes.InvalidRequest));
             if (noBuild || configuration is not null || framework is not null)
                 return Task.FromResult(FailWithCode<TestDebugResult>("CLI build options do not apply to Test Explorer; select an exact discovered native ID.", ToolErrorCodes.InvalidRequest));
@@ -1505,7 +1505,7 @@ internal sealed partial class BrokerToolService
                 (connection, ct) => connection.TestExplorerDebugAsync(new TestExplorerRequest { ProjectName = projectName.Trim(), Filter = filter.Trim(), RunId = Guid.NewGuid().ToString("N") }, ct),
                 cancellationToken, unsupportedByVsixMessage: "Test Explorer requires an updated VSIX; no CLI fallback was started.");
         }
-        if (string.IsNullOrWhiteSpace(filter))
+        if (StringGuard.IsNullOrWhiteSpace(filter))
         {
             return Task.FromResult(ToolResponse<TestDebugResult>.Fail("Filter is required so test_debug does not start every test under the debugger."));
         }
@@ -1515,7 +1515,7 @@ internal sealed partial class BrokerToolService
             return Task.FromResult(ToolResponse<TestDebugResult>.Fail("Attach timeout seconds must be between 1 and 120."));
         }
 
-        if (string.IsNullOrWhiteSpace(projectName) || string.IsNullOrWhiteSpace(framework))
+        if (StringGuard.IsNullOrWhiteSpace(projectName) || StringGuard.IsNullOrWhiteSpace(framework))
             return Task.FromResult(FailWithCode<TestDebugResult>("projectName and framework are required to identify one test project and target framework.", ToolErrorCodes.InvalidRequest));
 
         var request = new TestDebugRequest

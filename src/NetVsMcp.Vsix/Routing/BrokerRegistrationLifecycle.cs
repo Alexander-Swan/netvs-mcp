@@ -141,7 +141,7 @@ internal sealed class BrokerRegistrationLifecycle : IDisposable
         }
         finally
         {
-            connected.Cancel();
+            await connected.CancelAsync();
             try { await publishing; }
             catch (OperationCanceledException) { }
         }

@@ -166,7 +166,7 @@ public sealed class SessionRegistry
                 "No Visual Studio sessions are currently registered.");
         }
 
-        if (!string.IsNullOrWhiteSpace(target?.SessionId))
+        if (!StringGuard.IsNullOrWhiteSpace(target?.SessionId))
         {
             var bySession = sessions.SingleOrDefault(
                 session => string.Equals(session.SessionId, target.SessionId, StringComparison.OrdinalIgnoreCase));
@@ -189,7 +189,7 @@ public sealed class SessionRegistry
                 sessions);
         }
 
-        if (!string.IsNullOrWhiteSpace(target?.SolutionPath))
+        if (!StringGuard.IsNullOrWhiteSpace(target?.SolutionPath))
         {
             var normalizedTargetPath = SolutionPathNormalizer.Normalize(target.SolutionPath);
             var matches = sessions
@@ -204,7 +204,7 @@ public sealed class SessionRegistry
         }
 
         var workspacePath = target?.WorkspacePath ?? target?.RootPath;
-        if (!string.IsNullOrWhiteSpace(workspacePath))
+        if (!StringGuard.IsNullOrWhiteSpace(workspacePath))
         {
             var solutionPath = FindNearestSolutionPath(workspacePath);
             if (solutionPath is null)
@@ -227,7 +227,7 @@ public sealed class SessionRegistry
                 sessions);
         }
 
-        if (!string.IsNullOrWhiteSpace(target?.SolutionName))
+        if (!StringGuard.IsNullOrWhiteSpace(target?.SolutionName))
         {
             var matches = sessions
                 .Where(session => string.Equals(session.SolutionName, target.SolutionName, StringComparison.OrdinalIgnoreCase))
@@ -304,7 +304,7 @@ public sealed class SessionRegistry
 
     public IDisposable BeginDispatch(string sessionId)
     {
-        if (string.IsNullOrWhiteSpace(sessionId)) throw new ArgumentException("Value cannot be blank.", nameof(sessionId));
+        if (StringGuard.IsNullOrWhiteSpace(sessionId)) throw new ArgumentException("Value cannot be blank.", nameof(sessionId));
 
         lock (_gate)
         {
@@ -364,7 +364,7 @@ public sealed class SessionRegistry
     private static string? FindNearestSolutionPath(string workspacePath)
     {
         var normalizedPath = SolutionPathNormalizer.Normalize(workspacePath);
-        if (string.IsNullOrWhiteSpace(normalizedPath))
+        if (StringGuard.IsNullOrWhiteSpace(normalizedPath))
         {
             return null;
         }
@@ -380,7 +380,7 @@ public sealed class SessionRegistry
             ? Path.GetDirectoryName(normalizedPath)
             : normalizedPath;
 
-        while (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+        while (!StringGuard.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
         {
             var solutions = Directory
                 .EnumerateFiles(directory, "*.sln*")

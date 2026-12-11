@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Threading;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts;
 using NetVsMcp.Vsix.Routing;
@@ -23,6 +24,7 @@ namespace NetVsMcp.Vsix.UI.StatusBar;
 // Keep shell-template access isolated; Tools > NetVsMcp remains available if it changes.
 internal sealed class RouterStatusBar : IDisposable
 {
+    private readonly JoinableTaskFactory taskFactory;
     private readonly Button button;
     private readonly TextBlock label;
     private readonly DispatcherTimer timer;
@@ -33,9 +35,10 @@ internal sealed class RouterStatusBar : IDisposable
     private bool refreshing;
     private bool transferring;
 
-    public RouterStatusBar(ExtensionRouterHost host, RouterConnectionNotification notification, Action open, Action settings)
+    public RouterStatusBar(ExtensionRouterHost host, RouterConnectionNotification notification, Action open, Action settings, JoinableTaskFactory taskFactory)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
+        this.taskFactory = taskFactory;
         this.host = host;
         this.notification = notification;
         var content = new StackPanel { Orientation = Orientation.Horizontal };
@@ -75,7 +78,10 @@ internal sealed class RouterStatusBar : IDisposable
         return menu;
     }
 
-    private async void OnMakeMaster(object sender, RoutedEventArgs args)
+    private void OnMakeMaster(object sender, RoutedEventArgs args) =>
+        taskFactory.RunAsync(MakeMasterAsync).FileAndForget("NetVsMcp/StatusBar/Handoff");
+
+    private async Task MakeMasterAsync()
     {
         transferring = true;
         makeMaster.IsEnabled = false;
@@ -112,7 +118,8 @@ internal sealed class RouterStatusBar : IDisposable
         panel.Children.Insert(0, button);
     }
 
-    private async void OnTick(object? sender, EventArgs args) => await RefreshAsync();
+    private void OnTick(object? sender, EventArgs args) =>
+        taskFactory.RunAsync(RefreshAsync).FileAndForget("NetVsMcp/StatusBar/Refresh");
 
     private async Task RefreshAsync()
     {

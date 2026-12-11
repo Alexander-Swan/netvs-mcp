@@ -15,6 +15,7 @@ internal static class HotReloadBaseline
 {
     internal const int MaxAttempts = 50;
 
+#pragma warning disable VSTHRD003 // This is an external event signal, not a joinable VS operation; all waits resume off the UI context.
     internal static async Task<bool> WaitForInitializationAsync(Task<bool> started, TimeSpan timeout, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -26,8 +27,10 @@ internal static class HotReloadBaseline
             return false;
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested) { return false; }
-        finally { deadline.Cancel(); }
+        finally { await deadline.CancelAsync().ConfigureAwait(false); }
     }
+
+#pragma warning restore VSTHRD003
 
     internal static HotReloadBaselineAttempt Attempt(Func<bool> isCurrentSession, Func<bool> isAvailable, Action issue)
     {

@@ -56,7 +56,9 @@ public sealed class ExtensionRouterConnectionFactoryTests
 
         cancellation.Cancel();
 
+#pragma warning disable VSTHRD003 // The assertion observes a locally started pipe wait, independent of the VS UI thread.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+#pragma warning restore VSTHRD003
         changed.Release();
         Assert.True(await changed.WaitAsync(TimeSpan.FromSeconds(1)));
         Assert.True(connection.IsConnected);

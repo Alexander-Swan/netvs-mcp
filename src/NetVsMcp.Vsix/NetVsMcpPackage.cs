@@ -74,7 +74,7 @@ public sealed class NetVsMcpPackage : AsyncPackage
         var commands = await GetServiceAsync(typeof(IMenuCommandService)) as OleMenuCommandService;
         commands?.AddCommand(new MenuCommand((_, _) => OpenManagement(),
             new CommandID(new Guid("f10e0b76-1e27-41eb-8b77-a62b08c93fab"), 0x0100)));
-        try { statusBar = new RouterStatusBar(routerHost, notification, OpenManagement, OpenSettings); }
+        try { statusBar = new RouterStatusBar(routerHost, notification, OpenManagement, OpenSettings, JoinableTaskFactory); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("NetVsMcp status item unavailable: {0}", ex); }
         _ = JoinableTaskFactory.RunAsync(ShowFirstInstallRegistrationAsync);
     }
@@ -102,19 +102,19 @@ public sealed class NetVsMcpPackage : AsyncPackage
         base.Dispose(disposing);
     }
 
-    private void OpenManagement()
-    {
-        JoinableTaskFactory.RunAsync(async () =>
-            await ShowToolWindowAsync(typeof(RouterToolWindow), 0, true, DisposalToken));
-    }
+    private void OpenManagement() => _ = JoinableTaskFactory.RunAsync(() => OpenWindowAsync(showSettings: false));
 
-    private void OpenSettings()
+    private void OpenSettings() => _ = JoinableTaskFactory.RunAsync(() => OpenWindowAsync(showSettings: true));
+
+    private async Task OpenWindowAsync(bool showSettings)
     {
-        JoinableTaskFactory.RunAsync(async () =>
+        try
         {
             var window = await ShowToolWindowAsync(typeof(RouterToolWindow), 0, true, DisposalToken) as RouterToolWindow;
-            window?.ShowSettings();
-        });
+            if (showSettings) window?.ShowSettings();
+        }
+        catch (OperationCanceledException) when (DisposalToken.IsCancellationRequested) { }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("NetVsMcp window could not be opened: {0}", ex); }
     }
 
     private async Task ShowFirstInstallRegistrationAsync()

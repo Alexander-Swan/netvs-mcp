@@ -69,7 +69,9 @@ public sealed class HotReloadStartupIntegrationTests
         var start = fixture.Service.StartAsync(cancellation.Token);
         Assert.False(start.IsCompleted);
         cancellation.Cancel();
+#pragma warning disable VSTHRD003 // The assertion observes the locally started mocked operation after cancellation.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+#pragma warning restore VSTHRD003
         var apply = await fixture.Service.ApplyHotReloadAsync(CancellationToken.None);
         Assert.False(apply.Success);
         Assert.True(notification.Disposed);

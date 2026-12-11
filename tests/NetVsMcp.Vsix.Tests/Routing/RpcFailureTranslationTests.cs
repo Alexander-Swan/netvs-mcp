@@ -43,22 +43,22 @@ public class RpcFailureTranslationTests
     {
         var target = new VisualStudioCapabilityRpcTarget(new VisualStudioCapabilityCatalog(null!, null!, null!, null!, null!, null!, null!, null!), null!);
         var method = typeof(VisualStudioCapabilityRpcTarget).GetMethod("InvokeAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.MakeGenericMethod(typeof(string));
-        Task<string> Invoke(Func<Task<string>> work, string name) => (Task<string>)method.Invoke(target, new object[] { work, name })!;
+        Task<string> InvokeAsync(Func<Task<string>> work, string name) => (Task<string>)method.Invoke(target, new object[] { work, name })!;
         var finish = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var original = Invoke(() => finish.Task, "BuildSolutionAsync");
+        var original = InvokeAsync(() => finish.Task, "BuildSolutionAsync");
         var running = await target.SessionAutomationControlAsync(null, default);
         Assert.Equal("BuildSolutionAsync", running.ActiveMethod);
         // A new router calls the same target; the abandoned original request still owns its lease.
-        var conflict = await Assert.ThrowsAsync<LocalRpcException>(() => Invoke(() => Task.FromResult("duplicate"), "BuildSolutionAsync"));
+        var conflict = await Assert.ThrowsAsync<LocalRpcException>(() => InvokeAsync(() => Task.FromResult("duplicate"), "BuildSolutionAsync"));
         Assert.Equal(VsRpcErrorCodes.MutationConflict, conflict.ErrorCode);
-        Assert.Equal("read", await Invoke(() => Task.FromResult("read"), "BuildStatusAsync"));
+        Assert.Equal("read", await InvokeAsync(() => Task.FromResult("read"), "BuildStatusAsync"));
         finish.SetResult("complete");
         await original;
         await target.SessionAutomationControlAsync(true, default);
-        var paused = await Assert.ThrowsAsync<LocalRpcException>(() => Invoke(() => Task.FromResult("blocked"), "DebugContinueAsync"));
+        var paused = await Assert.ThrowsAsync<LocalRpcException>(() => InvokeAsync(() => Task.FromResult("blocked"), "DebugContinueAsync"));
         Assert.Equal(VsRpcErrorCodes.MutationConflict, paused.ErrorCode);
-        Assert.Equal("cancel", await Invoke(() => Task.FromResult("cancel"), "BuildCancelAsync"));
+        Assert.Equal("cancel", await InvokeAsync(() => Task.FromResult("cancel"), "BuildCancelAsync"));
         await target.SessionAutomationControlAsync(false, default);
-        Assert.Equal("resumed", await Invoke(() => Task.FromResult("resumed"), "DebugContinueAsync"));
+        Assert.Equal("resumed", await InvokeAsync(() => Task.FromResult("resumed"), "DebugContinueAsync"));
     }
 }

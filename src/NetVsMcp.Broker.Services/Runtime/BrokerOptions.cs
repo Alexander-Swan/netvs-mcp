@@ -44,12 +44,12 @@ public sealed record BrokerOptions(
             options = options.WithPort(port);
         }
 
-        if (!string.IsNullOrWhiteSpace(settings.LogsDirectory))
+        if (!StringGuard.IsNullOrWhiteSpace(settings.LogsDirectory))
         {
             options = options with { LogsDirectory = settings.LogsDirectory };
         }
 
-        if (!string.IsNullOrWhiteSpace(settings.SessionsDirectory))
+        if (!StringGuard.IsNullOrWhiteSpace(settings.SessionsDirectory))
         {
             options = options with { SessionsDirectory = settings.SessionsDirectory };
         }
@@ -92,7 +92,7 @@ public sealed record BrokerOptions(
         "Logs");
 
     public string EffectiveLogsDirectory =>
-        string.IsNullOrWhiteSpace(LogsDirectory) ? DefaultLogsDirectory : LogsDirectory;
+        StringGuard.IsNullOrWhiteSpace(LogsDirectory) ? DefaultLogsDirectory : LogsDirectory;
 
     public static string DefaultTokenFilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -100,7 +100,7 @@ public sealed record BrokerOptions(
         "broker.token");
 
     public string EffectiveTokenFilePath =>
-        string.IsNullOrWhiteSpace(TokenFilePath) ? DefaultTokenFilePath : TokenFilePath;
+        StringGuard.IsNullOrWhiteSpace(TokenFilePath) ? DefaultTokenFilePath : TokenFilePath;
 
     public static string DefaultSessionsDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -108,7 +108,7 @@ public sealed record BrokerOptions(
         "Sessions");
 
     public string EffectiveSessionsDirectory =>
-        string.IsNullOrWhiteSpace(SessionsDirectory) ? DefaultSessionsDirectory : SessionsDirectory;
+        StringGuard.IsNullOrWhiteSpace(SessionsDirectory) ? DefaultSessionsDirectory : SessionsDirectory;
 
     public static string DefaultSettingsFilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -116,7 +116,7 @@ public sealed record BrokerOptions(
         "settings.json");
 
     public string EffectiveSettingsFilePath =>
-        string.IsNullOrWhiteSpace(SettingsFilePath) ? DefaultSettingsFilePath : SettingsFilePath;
+        StringGuard.IsNullOrWhiteSpace(SettingsFilePath) ? DefaultSettingsFilePath : SettingsFilePath;
 
 #if DEBUG && NET472
     public static string DefaultAnalyticsDatabasePath => Path.Combine(
@@ -139,7 +139,7 @@ public sealed record BrokerOptions(
 #endif
 
     public string AnalyticsDatabaseFilePath =>
-        string.IsNullOrWhiteSpace(AnalyticsDatabasePath) ? DefaultAnalyticsDatabasePath : AnalyticsDatabasePath;
+        StringGuard.IsNullOrWhiteSpace(AnalyticsDatabasePath) ? DefaultAnalyticsDatabasePath : AnalyticsDatabasePath;
 
     public int Port => Uri.TryCreate(McpEndpoint, UriKind.Absolute, out var uri) ? uri.Port : DefaultPort;
 
@@ -152,7 +152,7 @@ public sealed record BrokerOptions(
 
     private static BrokerOptions ApplyOption(BrokerOptions options, string name, string? value)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        if (StringGuard.IsNullOrWhiteSpace(value))
         {
             return options;
         }

@@ -121,9 +121,9 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
         {
             var container = String(obj["containingType"]) ?? String(obj["containingNamespace"]);
             var ns = String(obj["containingNamespace"]);
-            if (!string.IsNullOrEmpty(ns) && !string.IsNullOrEmpty(container) && container != ns && !container.StartsWith(ns + ".", StringComparison.Ordinal))
+            if (!StringGuard.IsNullOrEmpty(ns) && !StringGuard.IsNullOrEmpty(container) && container != ns && !container.StartsWith(ns + ".", StringComparison.Ordinal))
                 container = ns + "." + container;
-            if (!string.IsNullOrEmpty(container)) obj["name"] = container + "." + String(obj["name"]);
+            if (!StringGuard.IsNullOrEmpty(container)) obj["name"] = container + "." + String(obj["name"]);
             Remove(obj, "containingType", "containingNamespace");
         }
         if (obj["path"] is not null && String(obj["name"]) is { } name &&
@@ -640,7 +640,7 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
         foreach (var child in children.OfType<JsonObject>())
         {
             var name = String(child["name"]);
-            if (string.IsNullOrEmpty(name) || map.ContainsKey(name)) { truncated = true; return node.DeepClone(); }
+            if (StringGuard.IsNullOrEmpty(name) || map.ContainsKey(name)) { truncated = true; return node.DeepClone(); }
             map[name] = ExpandNode(child, out var childTruncated); truncated |= childTruncated;
         }
         return map;

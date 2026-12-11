@@ -92,7 +92,9 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                 var solution = dte.Solution?.FullName;
                 var processId = debugger.CurrentProcess?.ProcessID;
                 unconfirmedHotReloadGeneration = generation;
+#pragma warning disable VSTHRD003 // The task is an external Hot Reload event signal; the bounded wait does not block the UI thread.
                 var started = await HotReloadBaseline.WaitForInitializationAsync(notification.Completed, TimeSpan.FromSeconds(10), cancellationToken);
+#pragma warning restore VSTHRD003
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
                 var sameSession = execution.ObservedState().Generation == generation && debugger.CurrentMode != dbgDebugMode.dbgDesignMode &&
                     string.Equals(solution, dte.Solution?.FullName, StringComparison.OrdinalIgnoreCase) &&

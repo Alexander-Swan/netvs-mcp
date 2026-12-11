@@ -195,7 +195,7 @@ public sealed class LocalMcpHttpHostTests
             Assert.Equal(BrokerToolService.DiscoveryDescriptors
                 .Where(tool => tool.McpEndpointPath == McpEndpointRouting.DefaultEndpointPath).Select(tool => tool.Name).OrderBy(value => value),
                 catalogTools.Keys.OrderBy(value => value));
-            Assert.All(catalogTools.Values, tool => Assert.False(string.IsNullOrWhiteSpace(tool.GetProperty("description").GetString())));
+            Assert.All(catalogTools.Values, tool => Assert.False(StringGuard.IsNullOrWhiteSpace(tool.GetProperty("description").GetString())));
             foreach (var name in new[] { "debug_snapshot", "debug_wait_for_break" })
             {
                 var properties = catalogTools[name].GetProperty("inputSchema").GetProperty("properties");
@@ -810,7 +810,7 @@ public sealed class LocalMcpHttpHostTests
                 .GetProperty("content")[0]
                 .GetProperty("text")
                 .GetString();
-            Assert.False(string.IsNullOrWhiteSpace(text));
+            Assert.False(StringGuard.IsNullOrWhiteSpace(text));
 
             using var toolResponse = JsonDocument.Parse(text);
             Assert.True(responseDocument.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
@@ -1185,7 +1185,7 @@ public sealed class LocalMcpHttpHostTests
     {
         var text = (await ReadMcpToolContentTextAsync(response))[0];
 
-        Assert.False(string.IsNullOrWhiteSpace(text));
+        Assert.False(StringGuard.IsNullOrWhiteSpace(text));
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         using var document = JsonDocument.Parse(text);
         var root = document.RootElement;

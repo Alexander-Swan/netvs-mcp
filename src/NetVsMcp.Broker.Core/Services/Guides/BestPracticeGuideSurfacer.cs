@@ -75,7 +75,7 @@ internal sealed class BestPracticeGuideSurfacer
 
     private static string? ResolveGuideName(string? toolName)
     {
-        if (string.IsNullOrWhiteSpace(toolName) ||
+        if (StringGuard.IsNullOrWhiteSpace(toolName) ||
             string.Equals(toolName, "netvs_get_best_practices", StringComparison.Ordinal))
         {
             return null;
@@ -162,13 +162,13 @@ internal sealed class BestPracticeGuideSurfacer
 
     private static string CreateSessionKey(RequestContext<CallToolRequestParams> request)
     {
-        if (!string.IsNullOrWhiteSpace(request.Server.SessionId))
+        if (!StringGuard.IsNullOrWhiteSpace(request.Server.SessionId))
         {
             return request.Server.SessionId;
         }
 
         var clientInfo = request.Server.ClientInfo;
-        if (!string.IsNullOrWhiteSpace(clientInfo?.Name))
+        if (!StringGuard.IsNullOrWhiteSpace(clientInfo?.Name))
         {
             return $"{clientInfo.Name}:{clientInfo.Version}";
         }

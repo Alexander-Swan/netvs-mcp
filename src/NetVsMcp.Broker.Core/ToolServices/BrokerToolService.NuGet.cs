@@ -117,7 +117,7 @@ internal sealed partial class BrokerToolService
     [Description("Searches NuGet packages from nuget.org.")]
     public Task<ToolResponse<NugetSearchResult>> NugetSearch(string query, int maxResults = 20, bool includePrerelease = false, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(query))
+        if (StringGuard.IsNullOrWhiteSpace(query))
         {
             return Task.FromResult(FailWithCode<NugetSearchResult>("Query is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -147,12 +147,12 @@ internal sealed partial class BrokerToolService
         DispatchNugetMutation(projectName, packageId, null, sessionId, solutionName, solutionPath, (connection, request, ct) => connection.NugetUninstallAsync(request, ct), cancellationToken);
     private static string? ValidateProjectReference(string? projectName, string? reference)
     {
-        if (string.IsNullOrWhiteSpace(projectName))
+        if (StringGuard.IsNullOrWhiteSpace(projectName))
         {
             return "Project name is required.";
         }
 
-        return string.IsNullOrWhiteSpace(reference)
+        return StringGuard.IsNullOrWhiteSpace(reference)
             ? "Reference is required."
             : null;
     }
@@ -166,12 +166,12 @@ internal sealed partial class BrokerToolService
         Func<IVisualStudioSessionRpc, NugetPackageMutationRequest, CancellationToken, Task<NugetMutationResult>> operation,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(projectName))
+        if (StringGuard.IsNullOrWhiteSpace(projectName))
         {
             return Task.FromResult(FailWithCode<NugetMutationResult>("Project name is required.", ToolErrorCodes.InvalidRequest));
         }
 
-        if (string.IsNullOrWhiteSpace(packageId))
+        if (StringGuard.IsNullOrWhiteSpace(packageId))
         {
             return Task.FromResult(FailWithCode<NugetMutationResult>("Package id is required.", ToolErrorCodes.InvalidRequest));
         }

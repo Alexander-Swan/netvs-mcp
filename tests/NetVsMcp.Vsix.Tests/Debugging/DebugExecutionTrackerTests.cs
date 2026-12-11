@@ -81,7 +81,9 @@ public class DebugExecutionTrackerTests
         using var cancel = new CancellationTokenSource();
         var waiting = tracker.WaitAsync(before, true, TimeSpan.FromSeconds(10), cancel.Token);
         cancel.Cancel();
+#pragma warning disable VSTHRD003 // The assertion observes the locally started cancellation test task; it does not run VS UI work.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+#pragma warning restore VSTHRD003
         Assert.Equal("pending", tracker.State("dbgBreakMode").Outcome);
         tracker.Record("dbgBreakMode", "stepCompleted");
         Assert.True(await tracker.WaitAsync(before, true, TimeSpan.FromSeconds(1), CancellationToken.None));

@@ -29,7 +29,7 @@ internal static class FrameworkCompatibility
     }
 
     public static Threading.Tasks.Task CancelAsync(this Threading.CancellationTokenSource source)
-    { source.Cancel(); return Threading.Tasks.Task.CompletedTask; }
+    => Threading.Tasks.Task.Run(source.Cancel);
 
     public static async Threading.Tasks.Task WaitAsync(this Threading.Tasks.Task task, Threading.CancellationToken token)
     {

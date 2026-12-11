@@ -11,7 +11,7 @@ internal sealed class SqliteToolUsageAnalyticsService : IToolUsageAnalyticsServi
 
     public SqliteToolUsageAnalyticsService(string? databasePath = null)
     {
-        if (string.IsNullOrWhiteSpace(databasePath))
+        if (AnalyticsStringGuard.IsNullOrWhiteSpace(databasePath))
         {
             throw new ArgumentException("Analytics database path is required.", nameof(databasePath));
         }
@@ -23,7 +23,7 @@ internal sealed class SqliteToolUsageAnalyticsService : IToolUsageAnalyticsServi
 
     public void Record(ToolUsageRecord record)
     {
-        if (string.IsNullOrWhiteSpace(record.AppVersion))
+        if (AnalyticsStringGuard.IsNullOrWhiteSpace(record.AppVersion))
         {
             throw new InvalidOperationException("Broker version is required for usage analytics.");
         }
@@ -138,7 +138,7 @@ internal sealed class SqliteToolUsageAnalyticsService : IToolUsageAnalyticsServi
         FrameworkSqliteNative.EnsureLoaded();
 #endif
         var directory = Path.GetDirectoryName(DatabasePath);
-        if (!string.IsNullOrEmpty(directory))
+        if (!AnalyticsStringGuard.IsNullOrEmpty(directory))
         {
             Directory.CreateDirectory(directory);
         }
@@ -209,7 +209,7 @@ internal sealed class SqliteToolUsageAnalyticsService : IToolUsageAnalyticsServi
         string parameterName,
         string? value)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        if (AnalyticsStringGuard.IsNullOrWhiteSpace(value))
         {
             return;
         }

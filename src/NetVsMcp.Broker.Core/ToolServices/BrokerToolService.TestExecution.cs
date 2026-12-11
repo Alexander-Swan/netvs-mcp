@@ -49,7 +49,7 @@ internal sealed partial class BrokerToolService
         [Description(TestBackendDescription)] string? backend = null)
     {
         if (!ValidTestBackend(backend)) return Task.FromResult(FailWithCode<TestOperationResult>("backend must be cli or test-explorer.", ToolErrorCodes.InvalidRequest));
-        if (string.IsNullOrWhiteSpace(filter))
+        if (StringGuard.IsNullOrWhiteSpace(filter))
             return Task.FromResult(FailWithCode<TestOperationResult>("A single-test filter is required.", ToolErrorCodes.InvalidRequest));
         if (backend == "test-explorer") return RunExplorerTestsAsync(projectName, filter, sessionId, solutionName, solutionPath, cancellationToken, singleCase: true);
         if (!filter.Trim().StartsWith("FullyQualifiedName=", StringComparison.OrdinalIgnoreCase) ||
@@ -120,7 +120,7 @@ internal sealed partial class BrokerToolService
                 // monolithic result; the run identity and nextOffset describe how to continue.
                 if (run.NextOffset.HasValue) return new TestRunAndGetResultsResult(run, run);
                 // Bind retrieval to this run; another caller must not substitute newer results.
-                if (!string.IsNullOrWhiteSpace(run.RunId)) resultsRequest.RunId = run.RunId;
+                if (!StringGuard.IsNullOrWhiteSpace(run.RunId)) resultsRequest.RunId = run.RunId;
                 var results = await connection.TestResultsAsync(resultsRequest, ct);
                 return new TestRunAndGetResultsResult(run, results);
             },

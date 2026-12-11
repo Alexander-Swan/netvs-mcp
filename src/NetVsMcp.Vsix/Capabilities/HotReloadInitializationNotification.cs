@@ -20,7 +20,9 @@ internal sealed class HotReloadInitializationSignal
     private TaskCompletionSource<bool> completed = NewSignal();
     private bool armed;
     private static TaskCompletionSource<bool> NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+#pragma warning disable VSTHRD003 // The task is completed by an event observer, not by a joinable VS operation.
     internal Task<bool> Completed { get { lock (gate) return completed.Task; } }
+#pragma warning restore VSTHRD003
     internal void Arm() { lock (gate) { completed = NewSignal(); armed = true; } }
     internal void Notify(string result)
     {

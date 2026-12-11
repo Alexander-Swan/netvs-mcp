@@ -6,7 +6,7 @@ internal static class SolutionPathNormalizer
 {
     public static string? Normalize(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path))
+        if (StringGuard.IsNullOrWhiteSpace(path))
         {
             return path;
         }

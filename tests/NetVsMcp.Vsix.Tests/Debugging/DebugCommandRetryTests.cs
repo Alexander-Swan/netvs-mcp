@@ -8,7 +8,7 @@ namespace NetVsMcp.Vsix.Tests.Debugging;
 public class DebugCommandRetryTests
 {
     private static COMException Unavailable() => new("Unable to execute method at this time.", DebugCommandRetry.MethodUnavailable);
-    private static Task NoDelay(CancellationToken _) => Task.CompletedTask;
+    private static Task NoDelayAsync(CancellationToken _) => Task.CompletedTask;
 
     [Fact]
     public async Task TransientRejectionRetriesUntilAcceptedWithoutReplayingSuccess()
@@ -33,7 +33,7 @@ public class DebugCommandRetryTests
         {
             attempts++;
             throw rejection;
-        }, CancellationToken.None, NoDelay));
+        }, CancellationToken.None, NoDelayAsync));
         Assert.Same(rejection, failure);
         Assert.Equal(DebugCommandRetry.MaxAttempts, attempts);
     }
@@ -49,7 +49,7 @@ public class DebugCommandRetryTests
         {
             attempts++;
             throw rejection;
-        }, CancellationToken.None, NoDelay));
+        }, CancellationToken.None, NoDelayAsync));
         Assert.Same(rejection, failure);
         Assert.Equal(1, attempts);
     }

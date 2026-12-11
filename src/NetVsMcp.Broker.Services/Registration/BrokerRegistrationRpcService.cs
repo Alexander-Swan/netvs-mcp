@@ -118,7 +118,7 @@ internal sealed class BrokerRegistrationRpcService : IBrokerRegistrationRpc
         {
             if (!_registeredSessionIds.Contains(batch.SessionId) || !OwnsConnection(batch.SessionId))
                 return Task.FromResult(ToolResponse.Fail("Event publisher is not registered on this connection."));
-            if (batch.Events.Count > 256 || string.IsNullOrWhiteSpace(batch.Epoch) || batch.Watermark < 0)
+            if (batch.Events.Count > 256 || StringGuard.IsNullOrWhiteSpace(batch.Epoch) || batch.Watermark < 0)
                 return Task.FromResult(ToolResponse.Fail("Invalid event batch."));
             try { _sessions.Events.Accept(batch); }
             catch (ArgumentException ex) { return Task.FromResult(ToolResponse.Fail(ex.Message)); }
@@ -223,7 +223,7 @@ internal sealed class BrokerRegistrationRpcService : IBrokerRegistrationRpc
 
     private static bool IsCompatibleProtocol(string? protocolVersion)
     {
-        if (string.IsNullOrWhiteSpace(protocolVersion))
+        if (StringGuard.IsNullOrWhiteSpace(protocolVersion))
         {
             return false;
         }

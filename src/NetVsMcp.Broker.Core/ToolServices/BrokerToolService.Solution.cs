@@ -252,7 +252,7 @@ internal sealed partial class BrokerToolService
             {
                 var project = await connection.ProjectInfoAsync(request, ct);
                 var projectPath = project?.FullName;
-                if (string.IsNullOrWhiteSpace(projectPath) || !File.Exists(projectPath))
+                if (StringGuard.IsNullOrWhiteSpace(projectPath) || !File.Exists(projectPath))
                 {
                     throw new FileNotFoundException("The project file is unavailable.");
                 }
@@ -295,12 +295,12 @@ internal sealed partial class BrokerToolService
     [Description("Removes a file item from a project and leaves the file on disk. Compact output. Returns true on success.")]
     public Task<ToolResponse<ProjectFileResult>> ProjectRemoveFile(string projectName, string filePath, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(projectName))
+        if (StringGuard.IsNullOrWhiteSpace(projectName))
         {
             return Task.FromResult(FailWithCode<ProjectFileResult>("Project name is required.", ToolErrorCodes.InvalidRequest));
         }
 
-        if (string.IsNullOrWhiteSpace(filePath))
+        if (StringGuard.IsNullOrWhiteSpace(filePath))
         {
             return Task.FromResult(FailWithCode<ProjectFileResult>("File path is required.", ToolErrorCodes.InvalidRequest));
         }
@@ -315,14 +315,14 @@ internal sealed partial class BrokerToolService
 
     private static string? ValidateProjectName(string? projectName)
     {
-        return string.IsNullOrWhiteSpace(projectName)
+        return StringGuard.IsNullOrWhiteSpace(projectName)
             ? "Project name is required."
             : null;
     }
 
     private static bool IsLikelyTestProject(string? value)
     {
-        return !string.IsNullOrWhiteSpace(value) &&
+        return !StringGuard.IsNullOrWhiteSpace(value) &&
             (value.Contains(".Tests", StringComparison.OrdinalIgnoreCase) ||
              value.Contains("Test", StringComparison.OrdinalIgnoreCase));
     }
@@ -342,11 +342,11 @@ internal sealed partial class BrokerToolService
                 var include = element.Attribute("Include")?.Value ?? string.Empty;
                 var name = Path.GetFileNameWithoutExtension(include);
                 return new ProjectDependencyInfo(
-                    string.IsNullOrWhiteSpace(name) ? include : name,
+                    StringGuard.IsNullOrWhiteSpace(name) ? include : name,
                     null,
                     include);
             })
-            .Where(reference => !string.IsNullOrWhiteSpace(reference.Name))
+            .Where(reference => !StringGuard.IsNullOrWhiteSpace(reference.Name))
             .ToArray();
 
         var packageReferences = document.Descendants()
@@ -358,7 +358,7 @@ internal sealed partial class BrokerToolService
                     element.Elements().FirstOrDefault(child => child.Name.LocalName == "Version")?.Value;
                 return new ProjectDependencyInfo(include, version, null);
             })
-            .Where(reference => !string.IsNullOrWhiteSpace(reference.Name))
+            .Where(reference => !StringGuard.IsNullOrWhiteSpace(reference.Name))
             .ToArray();
 
         return new ProjectDependencyReadResult(targetFrameworks, projectReferences, packageReferences);

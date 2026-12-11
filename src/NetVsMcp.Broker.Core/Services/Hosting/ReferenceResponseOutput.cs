@@ -68,10 +68,10 @@ internal static class ReferenceResponseOutput
         var type = source["containingType"]?.GetValue<string>();
         var ns = source["containingNamespace"]?.GetValue<string>();
         // Roslyn supplies a namespace-qualified containing type already.
-        var container = string.IsNullOrEmpty(type) ? ns : type;
-        if (!string.IsNullOrEmpty(ns) && !string.IsNullOrEmpty(type) && !type.StartsWith(ns + ".", StringComparison.Ordinal))
+        var container = StringGuard.IsNullOrEmpty(type) ? ns : type;
+        if (!StringGuard.IsNullOrEmpty(ns) && !StringGuard.IsNullOrEmpty(type) && !type.StartsWith(ns + ".", StringComparison.Ordinal))
             container = ns + "." + type;
-        if (!string.IsNullOrEmpty(container)) name = container + "." + name;
+        if (!StringGuard.IsNullOrEmpty(container)) name = container + "." + name;
         var result = new JsonObject { ["name"] = name, ["kind"] = source["kind"]?.DeepClone() };
         AddLocation(result, source);
         return result;

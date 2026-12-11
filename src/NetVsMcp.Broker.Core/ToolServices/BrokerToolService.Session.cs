@@ -146,8 +146,8 @@ internal sealed partial class BrokerToolService
 
         var hasPendingRestartSettings =
             _runtime.PendingPort is not null ||
-            !string.IsNullOrWhiteSpace(_runtime.PendingLogsDirectory) ||
-            !string.IsNullOrWhiteSpace(_runtime.PendingSessionsDirectory);
+            !StringGuard.IsNullOrWhiteSpace(_runtime.PendingLogsDirectory) ||
+            !StringGuard.IsNullOrWhiteSpace(_runtime.PendingSessionsDirectory);
         yield return new BrokerDoctorCheck(
             "pending_restart_settings",
             BrokerDoctorSeverity.Warning,
@@ -188,7 +188,7 @@ internal sealed partial class BrokerToolService
         var tools = ToolDescriptors
             .Where(tool => requiresVisualStudioSession is null || tool.RequiresVisualStudioSession == requiresVisualStudioSession.Value)
             .Where(tool => ToolDiscoveryProfile.Includes(profile, tool))
-            .Where(tool => string.IsNullOrWhiteSpace(query) || tool.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || tool.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Where(tool => StringGuard.IsNullOrWhiteSpace(query) || tool.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || tool.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
             .Select(tool => compact ? tool with { Description = string.Empty, Title = null } : tool)
             .ToArray();
         var capabilities = new BrokerCapabilities(
@@ -459,7 +459,7 @@ internal sealed partial class BrokerToolService
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(commandName))
+        if (StringGuard.IsNullOrWhiteSpace(commandName))
         {
             return Task.FromResult(ToolResponse<ExecuteCommandResult>.Fail("Command name is required."));
         }

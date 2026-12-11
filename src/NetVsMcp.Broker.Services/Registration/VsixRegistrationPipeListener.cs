@@ -88,7 +88,7 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
 
         try
         {
-            while (!cancellationToken.IsCancellationRequested)
+            while (pending is not null && !cancellationToken.IsCancellationRequested)
             {
                 await pending.WaitForConnectionAsync(cancellationToken);
                 var pipe = pending;

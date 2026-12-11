@@ -82,7 +82,7 @@ internal sealed partial class BrokerToolService
 
     private static bool TryParseLogLevel(string? value, out BrokerLogLevel? level)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        if (StringGuard.IsNullOrWhiteSpace(value))
         {
             level = null;
             return true;
@@ -104,7 +104,7 @@ internal sealed partial class BrokerToolService
             new[] { "\r\n", "\n" },
             StringSplitOptions.None);
         var matches = lines.Where(line =>
-            !string.IsNullOrWhiteSpace(line) &&
+            !StringGuard.IsNullOrWhiteSpace(line) &&
             TryReadLogLevel(line, out var level) &&
             level >= minLevel);
         return string.Join(Environment.NewLine, matches);

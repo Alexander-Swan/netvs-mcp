@@ -77,7 +77,7 @@ internal sealed class BestPracticeGuideCatalog
 
     public ToolResponse<BestPracticeGuideToolResult> Read(string? guide, string? file)
     {
-        if (string.IsNullOrWhiteSpace(guide))
+        if (StringGuard.IsNullOrWhiteSpace(guide))
         {
             return ToolResponse<BestPracticeGuideToolResult>.Ok(List());
         }
@@ -88,7 +88,7 @@ internal sealed class BestPracticeGuideCatalog
             return ToolResponse<BestPracticeGuideToolResult>.Fail($"Unknown NetVsMcp best-practices guide '{guideName}'. Call without arguments to list available guides.");
         }
 
-        var guideFile = string.IsNullOrWhiteSpace(file) ? $"{guideName}.md" : file.Trim();
+        var guideFile = StringGuard.IsNullOrWhiteSpace(file) ? $"{guideName}.md" : file.Trim();
         if (!TryReadFile(guideName, guideFile, out var resolvedFile, out var content, out var resourceUri, out var mimeType))
         {
             return ToolResponse<BestPracticeGuideToolResult>.Fail($"Guide file '{guideFile}' was not found for '{guideName}'. Call without arguments to list available files.");
@@ -228,7 +228,7 @@ internal sealed class BestPracticeGuideCatalog
     {
         foreach (var root in CandidateRoots())
         {
-            if (!string.IsNullOrWhiteSpace(outputRelativePath))
+            if (!StringGuard.IsNullOrWhiteSpace(outputRelativePath))
             {
                 var outputPath = Path.GetFullPath(Path.Combine(root, outputRelativePath));
                 if (Directory.Exists(outputPath))
@@ -237,7 +237,7 @@ internal sealed class BestPracticeGuideCatalog
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(repoRelativePath))
+            if (!StringGuard.IsNullOrWhiteSpace(repoRelativePath))
             {
                 var repoPath = Path.GetFullPath(Path.Combine(root, repoRelativePath));
                 if (Directory.Exists(repoPath))
@@ -254,7 +254,7 @@ internal sealed class BestPracticeGuideCatalog
     {
         foreach (var root in roots)
         {
-            if (!string.IsNullOrWhiteSpace(root) && Directory.Exists(root))
+            if (!StringGuard.IsNullOrWhiteSpace(root) && Directory.Exists(root))
             {
                 yield return root;
             }
@@ -264,7 +264,7 @@ internal sealed class BestPracticeGuideCatalog
     private static IEnumerable<string> CandidateRoots()
     {
         var assemblyDirectory = Path.GetDirectoryName(typeof(BestPracticeGuideCatalog).Assembly.Location);
-        if (!string.IsNullOrWhiteSpace(assemblyDirectory)) yield return assemblyDirectory!;
+        if (!StringGuard.IsNullOrWhiteSpace(assemblyDirectory)) yield return assemblyDirectory!;
         yield return AppContext.BaseDirectory;
         yield return Directory.GetCurrentDirectory();
 

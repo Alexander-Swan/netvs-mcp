@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Threading;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts;
 using NetVsMcp.Vsix.Routing;
@@ -19,13 +20,18 @@ namespace NetVsMcp.Vsix.UI.Management;
 
 internal sealed partial class RouterManagementControl : UserControl
 {
+    private readonly Func<JoinableTaskFactory> getTaskFactory;
+    private JoinableTaskFactory TaskFactory => getTaskFactory();
     private RouterManagementSnapshot? snapshot;
     private RouterManagementSnapshot? settingsSnapshot;
     private readonly RouterPanelRefresh refresh;
     private readonly DispatcherTimer refreshTimer;
 
-    public RouterManagementControl()
+    public RouterManagementControl() : this(() => throw new InvalidOperationException("The control must be hosted by its Visual Studio package.")) { }
+
+    internal RouterManagementControl(Func<JoinableTaskFactory> getTaskFactory)
     {
+        this.getTaskFactory = getTaskFactory;
         InitializeComponent();
         logLevel.ItemsSource = Enum.GetValues(typeof(BrokerLogLevel));
         portLabel.Text = $"HTTP port (default: {BrokerOptions.DefaultPort})";
@@ -41,8 +47,8 @@ internal sealed partial class RouterManagementControl : UserControl
             });
         refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         if (DesignerProperties.GetIsInDesignMode(this)) return;
-        refreshTimer.Tick += async (_, _) => await refresh.RefreshAsync();
-        Loaded += async (_, _) => { refreshTimer.Start(); await RefreshAsync(); };
+        refreshTimer.Tick += (_, _) => TaskFactory.RunAsync(() => refresh.RefreshAsync()).FileAndForget("NetVsMcp/Management/Refresh");
+        Loaded += (_, _) => { refreshTimer.Start(); TaskFactory.RunAsync(RefreshAsync).FileAndForget("NetVsMcp/Management/Load"); };
         Unloaded += (_, _) => refreshTimer.Stop();
     }
 
@@ -59,9 +65,11 @@ internal sealed partial class RouterManagementControl : UserControl
             page.Visibility = Equals(page.Tag, selected.Tag) ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async void OnAction(object sender, RoutedEventArgs args)
+    private void OnAction(object sender, RoutedEventArgs args) =>
+        TaskFactory.RunAsync(() => RunButtonActionAsync((Button)sender)).FileAndForget("NetVsMcp/Management/Action");
+
+    private async Task RunButtonActionAsync(Button button)
     {
-        var button = (Button)sender;
         button.IsEnabled = false;
         try { await RunAsync(() => ExecuteActionAsync(button)); }
         finally { button.IsEnabled = true; }
@@ -91,7 +99,10 @@ internal sealed partial class RouterManagementControl : UserControl
     private async Task RegisterClientAsync(RouterClientStatus client) =>
         Apply(await RouterManagementClient.CallAsync((rpc, ct) => rpc.RegisterRouterClientAsync(client.Client.Id, ct)), false);
 
-    private async void OnBackupPreferenceChanged(object sender, RoutedEventArgs args)
+    private void OnBackupPreferenceChanged(object sender, RoutedEventArgs args) =>
+        TaskFactory.RunAsync(SaveBackupPreferenceAsync).FileAndForget("NetVsMcp/Management/BackupPreference");
+
+    private async Task SaveBackupPreferenceAsync()
     {
         backups.IsEnabled = false;
         try { await RunAsync(SaveClientPreferenceAsync); }

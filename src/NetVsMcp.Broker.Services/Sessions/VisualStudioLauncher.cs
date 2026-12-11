@@ -41,7 +41,7 @@ internal sealed class VisualStudioLauncher
     private async Task<VsLaunchInstanceResult> LaunchCoreAsync(string? solutionPath, bool experimental, string? edition,
         int timeoutSeconds, CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(solutionPath) && !File.Exists(solutionPath))
+        if (!StringGuard.IsNullOrWhiteSpace(solutionPath) && !File.Exists(solutionPath))
         {
             return new VsLaunchInstanceResult(false, $"Solution path '{solutionPath}' does not exist.", null, null);
         }
@@ -71,7 +71,7 @@ internal sealed class VisualStudioLauncher
             UseShellExecute = false
         };
 
-        if (!string.IsNullOrWhiteSpace(solutionPath))
+        if (!StringGuard.IsNullOrWhiteSpace(solutionPath))
         {
             startInfo.Arguments = ProcessArguments.Quote(solutionPath!);
         }
@@ -188,7 +188,7 @@ internal sealed class VisualStudioLauncher
 
                 if (candidates.Length > 0)
                 {
-                    if (!string.IsNullOrWhiteSpace(editionFilter))
+                    if (!StringGuard.IsNullOrWhiteSpace(editionFilter))
                     {
                         var filtered = candidates.FirstOrDefault(path => path.Contains(editionFilter, StringComparison.OrdinalIgnoreCase));
                         if (filtered is not null)

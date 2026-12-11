@@ -74,12 +74,12 @@ internal sealed partial class BrokerToolService
         string? workspacePath = null,
         string? rootPath = null)
     {
-        if (string.IsNullOrWhiteSpace(sessionId) &&
-            string.IsNullOrWhiteSpace(solutionName) &&
-            string.IsNullOrWhiteSpace(solutionPath) &&
+        if (StringGuard.IsNullOrWhiteSpace(sessionId) &&
+            StringGuard.IsNullOrWhiteSpace(solutionName) &&
+            StringGuard.IsNullOrWhiteSpace(solutionPath) &&
             processId is null &&
-            string.IsNullOrWhiteSpace(workspacePath) &&
-            string.IsNullOrWhiteSpace(rootPath))
+            StringGuard.IsNullOrWhiteSpace(workspacePath) &&
+            StringGuard.IsNullOrWhiteSpace(rootPath))
         {
             return null;
         }
@@ -94,11 +94,11 @@ internal sealed partial class BrokerToolService
     }
     private static string? NormalizeOptional(string? value)
     {
-        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        return StringGuard.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
     private static bool PathsEqual(string? left, string right)
     {
-        if (string.IsNullOrWhiteSpace(left))
+        if (StringGuard.IsNullOrWhiteSpace(left))
         {
             return false;
         }
@@ -119,7 +119,7 @@ internal sealed partial class BrokerToolService
     }
     private static string? GetRoutableWorkspacePath(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path))
+        if (StringGuard.IsNullOrWhiteSpace(path))
         {
             return null;
         }
@@ -151,12 +151,12 @@ internal sealed partial class BrokerToolService
         string? workspacePath = null,
         string? rootPath = null)
     {
-        return !string.IsNullOrWhiteSpace(sessionId) ||
-            !string.IsNullOrWhiteSpace(solutionName) ||
-            !string.IsNullOrWhiteSpace(solutionPath) ||
+        return !StringGuard.IsNullOrWhiteSpace(sessionId) ||
+            !StringGuard.IsNullOrWhiteSpace(solutionName) ||
+            !StringGuard.IsNullOrWhiteSpace(solutionPath) ||
             processId is not null ||
-            !string.IsNullOrWhiteSpace(workspacePath) ||
-            !string.IsNullOrWhiteSpace(rootPath);
+            !StringGuard.IsNullOrWhiteSpace(workspacePath) ||
+            !StringGuard.IsNullOrWhiteSpace(rootPath);
     }
     private static string? ValidateRequiredPath(string? path)
     {
@@ -165,7 +165,7 @@ internal sealed partial class BrokerToolService
             return MissingRequiredParameter("path");
         }
 
-        return string.IsNullOrWhiteSpace(path)
+        return StringGuard.IsNullOrWhiteSpace(path)
             ? "Path is required."
             : null;
     }
@@ -224,7 +224,7 @@ internal sealed partial class BrokerToolService
         int line,
         int column)
     {
-        if (string.IsNullOrWhiteSpace(documentPath))
+        if (StringGuard.IsNullOrWhiteSpace(documentPath))
         {
             return "Document path is required.";
         }
@@ -485,14 +485,14 @@ internal sealed partial class BrokerToolService
 
     private static string? NormalizeFailureReason(string? failureReason)
     {
-        return string.IsNullOrWhiteSpace(failureReason) || failureReason == "None"
+        return StringGuard.IsNullOrWhiteSpace(failureReason) || failureReason == "None"
             ? null
             : failureReason;
     }
 
     private static bool IsDocumentNotFoundFailure(string? message)
     {
-        return !string.IsNullOrWhiteSpace(message)
+        return !StringGuard.IsNullOrWhiteSpace(message)
             && (message.Contains("Document was not found on disk", StringComparison.OrdinalIgnoreCase)
                 || message.Contains("Document was not found in the live Visual Studio workspace", StringComparison.OrdinalIgnoreCase)
                 || message.Contains("E_INVALIDARG", StringComparison.OrdinalIgnoreCase));
@@ -501,7 +501,7 @@ internal sealed partial class BrokerToolService
     private static string? TruncateAuditMessage(string? message)
     {
         const int maxLength = 500;
-        if (string.IsNullOrEmpty(message) || message.Length <= maxLength)
+        if (StringGuard.IsNullOrEmpty(message) || message.Length <= maxLength)
         {
             return message;
         }
@@ -511,7 +511,7 @@ internal sealed partial class BrokerToolService
 
     private static string ToMcpToolName(string methodName)
     {
-        if (string.IsNullOrWhiteSpace(methodName))
+        if (StringGuard.IsNullOrWhiteSpace(methodName))
         {
             return "unknown";
         }
@@ -546,7 +546,7 @@ internal sealed partial class BrokerToolService
             .Select(entry =>
             {
                 var tool = entry.Tool!;
-                var name = string.IsNullOrWhiteSpace(tool.Name)
+                var name = StringGuard.IsNullOrWhiteSpace(tool.Name)
                     ? ToMcpToolName(entry.Method.Name)
                     : tool.Name!;
                 var description = entry.Description?.Description;
@@ -555,9 +555,9 @@ internal sealed partial class BrokerToolService
 
                 return new BrokerToolDescriptor(
                     name,
-                    string.IsNullOrWhiteSpace(description) ? name : description,
+                    StringGuard.IsNullOrWhiteSpace(description) ? name : description,
                     RequiresVisualStudioSession: brokerMetadata.RequiresVisualStudioSession,
-                    Title: string.IsNullOrWhiteSpace(tool.Title) ? name : tool.Title,
+                    Title: StringGuard.IsNullOrWhiteSpace(tool.Title) ? name : tool.Title,
                     ReadOnly: tool.ReadOnly,
                     Destructive: tool.Destructive,
                     Idempotent: tool.Idempotent,
@@ -731,7 +731,7 @@ internal sealed partial class BrokerToolService
 
     private static void AddNextActions(IDictionary<string, string> metadata, string? nextActions)
     {
-        if (!string.IsNullOrWhiteSpace(nextActions))
+        if (!StringGuard.IsNullOrWhiteSpace(nextActions))
         {
             metadata["nextActions"] = nextActions;
         }

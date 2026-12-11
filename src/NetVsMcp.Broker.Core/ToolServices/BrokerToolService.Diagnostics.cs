@@ -82,7 +82,7 @@ internal sealed partial class BrokerToolService
             async (connection, ct) =>
             {
                 var solution = await connection.SolutionInfoAsync(ct);
-                var solutionDirectory = string.IsNullOrWhiteSpace(solution.Path) ? null : Path.GetDirectoryName(solution.Path);
+                var solutionDirectory = StringGuard.IsNullOrWhiteSpace(solution.Path) ? null : Path.GetDirectoryName(solution.Path);
                 var targetPath = NormalizeDiagnosticPath(normalizedPath, solutionDirectory)
                     ?? throw new ArgumentException("Use an absolute documentPath or open a solution to resolve a relative path.");
                 var errors = await connection.ErrorsListAsync(request, ct);
@@ -97,14 +97,14 @@ internal sealed partial class BrokerToolService
 
     private static string? NormalizeDiagnosticPath(string? path, string? solutionDirectory)
     {
-        if (string.IsNullOrWhiteSpace(path))
+        if (StringGuard.IsNullOrWhiteSpace(path))
             return null;
         try
         {
             var normalized = path.Trim().Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
             if (!Path.IsPathRooted(normalized))
             {
-                if (string.IsNullOrWhiteSpace(solutionDirectory))
+                if (StringGuard.IsNullOrWhiteSpace(solutionDirectory))
                     return null;
                 normalized = Path.Combine(solutionDirectory, normalized);
             }
