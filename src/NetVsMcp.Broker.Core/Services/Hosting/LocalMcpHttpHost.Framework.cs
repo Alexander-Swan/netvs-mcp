@@ -59,6 +59,8 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
         }
         next.AddPrefix($"http://127.0.0.1:{port}/");
         try { next.Start(); }
+        catch (Exception ex) when (HttpPortConflictException.IsAddressInUse(ex))
+        { next.Dispose(); throw new HttpPortConflictException(port, ex); }
         catch { next.Dispose(); throw; }
         listener = next;
         stopping = new CancellationTokenSource();

@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 using Task = System.Threading.Tasks.Task;
 using NetVsMcp.Broker.Services;
 using System.ComponentModel.Design;
@@ -31,6 +32,7 @@ public sealed class NetVsMcpPackage : AsyncPackage
     private BuildCapabilityService? buildService;
     private ExtensionRouterHost? routerHost;
     private RouterStatusBar? statusBar;
+    private RouterStartupNotification? startupNotification;
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
@@ -57,6 +59,13 @@ public sealed class NetVsMcpPackage : AsyncPackage
         await LegacyBrokerMigration.RunAsync(cancellationToken);
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         routerHost = new ExtensionRouterHost();
+        var shell = await GetServiceAsync(typeof(SVsShell)) as IVsShell;
+        var infoBarFactory = await GetServiceAsync(typeof(SVsInfoBarUIFactory)) as IVsInfoBarUIFactory;
+        await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        if (shell is not null && infoBarFactory is not null &&
+            ErrorHandler.Succeeded(shell.GetProperty((int)__VSSPROPID7.VSSPROPID_MainWindowInfoBarHost, out var infoBarHost)) &&
+            infoBarHost is IVsInfoBarHost host)
+            startupNotification = new RouterStartupNotification(routerHost, infoBarFactory, host, JoinableTaskFactory, OpenSettings);
         routerHost.Start();
         lifecycle = new BrokerRegistrationLifecycle(
             snapshotProvider,
@@ -74,7 +83,8 @@ public sealed class NetVsMcpPackage : AsyncPackage
         var commands = await GetServiceAsync(typeof(IMenuCommandService)) as OleMenuCommandService;
         commands?.AddCommand(new MenuCommand((_, _) => OpenManagement(),
             new CommandID(new Guid("f10e0b76-1e27-41eb-8b77-a62b08c93fab"), 0x0100)));
-        try { statusBar = new RouterStatusBar(routerHost, notification, OpenManagement, OpenSettings, JoinableTaskFactory); }
+        try { statusBar = new RouterStatusBar(routerHost, notification, OpenManagement, OpenSettings, JoinableTaskFactory,
+            () => startupNotification?.ConnectionAvailableAsync() ?? Task.CompletedTask); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("NetVsMcp status item unavailable: {0}", ex); }
         _ = JoinableTaskFactory.RunAsync(ShowFirstInstallRegistrationAsync);
     }
@@ -90,6 +100,8 @@ public sealed class NetVsMcpPackage : AsyncPackage
             JoinableTaskFactory.Run(async () =>
             {
                 await JoinableTaskFactory.SwitchToMainThreadAsync();
+                startupNotification?.Dispose();
+                startupNotification = null;
                 statusBar?.Dispose();
                 statusBar = null;
                 debuggerService?.Dispose();

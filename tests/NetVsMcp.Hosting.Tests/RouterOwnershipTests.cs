@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.IO.Pipes;
 using NetVsMcp.Broker.Services;
@@ -211,6 +212,32 @@ public sealed class RouterOwnershipTests
             Assert.Contains("restored", current.ConfigurationError);
         }
         finally { host.Dispose(); await host.Completion; }
+    }
+
+    [Fact]
+    public async Task OccupiedPortReportsActionableFailureAndRecoversWithoutRestart()
+    {
+        var options = CreateOptions();
+        var blocker = new TcpListener(IPAddress.Loopback, options.Port);
+        blocker.Start();
+        using var host = new ExtensionRouterHost("Local\\netvs-port-test-" + Guid.NewGuid().ToString("N"),
+            () => new BrokerRuntime(options, new SessionRegistry()));
+        try
+        {
+            host.Start();
+            await UntilAsync(() => host.PortConflict is not null);
+            Assert.False(host.IsRouter);
+            Assert.Equal(options.Port, host.PortConflict!.Port);
+            Assert.Contains("standalone NetVsMcp broker", host.LastError);
+            Assert.Contains("retry automatically", host.LastError);
+            blocker.Stop();
+            await UntilAsync(() => host.IsRouter);
+            Assert.Null(host.PortConflict);
+            Assert.Null(host.LastError);
+            using var client = new HttpClient();
+            Assert.Contains("running", await client.GetStringAsync($"http://127.0.0.1:{options.Port}/health"));
+        }
+        finally { blocker.Stop(); host.Dispose(); await host.Completion; }
     }
 
     private static BrokerOptions CreateOptions()

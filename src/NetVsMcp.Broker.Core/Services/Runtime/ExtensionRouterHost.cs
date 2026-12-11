@@ -36,6 +36,7 @@ public sealed class ExtensionRouterHost : IDisposable
     public bool IsRouter => runtime?.IsHttpEndpointRunning == true;
     public Task Completion => completion.Task;
     public string? LastError { get; private set; }
+    public HttpPortConflictException? PortConflict { get; private set; }
     public event EventHandler? StateChanged;
     public void Start() => worker.Start();
 
@@ -102,6 +103,7 @@ public sealed class ExtensionRouterHost : IDisposable
                     candidate.ConfigurationError = configurationError;
                     runtime = candidate;
                     LastError = configurationError;
+                    PortConflict = null;
                     Notify();
                     var reason = WaitHandle.WaitAny([stop, reconfigure, handoff]);
                     settingsPath = candidate.Options.EffectiveSettingsFilePath;
@@ -117,6 +119,7 @@ public sealed class ExtensionRouterHost : IDisposable
             catch (Exception ex)
             {
                 LastError = ex.Message;
+                PortConflict = ex as HttpPortConflictException;
                 Trace.TraceWarning("NetVsMcp router startup failed: {0}", ex);
                 Notify();
             }

@@ -27,6 +27,23 @@ public sealed class LocalMcpHttpHostTests
 
     public LocalMcpHttpHostTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
 
+    [Fact]
+    public async Task OccupiedHttpPortIncludesActionableBrokerAndRetryGuidance()
+    {
+        var blocker = new TcpListener(IPAddress.Loopback, 0);
+        blocker.Start();
+        var port = ((IPEndPoint)blocker.LocalEndpoint).Port;
+        var runtime = CreateRuntime($"http://127.0.0.1:{port}");
+        try
+        {
+            var error = await Assert.ThrowsAsync<HttpPortConflictException>(() => runtime.StartAsync(CancellationToken.None));
+            Assert.Equal(port, error.Port);
+            Assert.Contains("standalone NetVsMcp broker", error.Message);
+            Assert.Contains("retry automatically", error.Message);
+        }
+        finally { blocker.Stop(); await runtime.StopAsync(); }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

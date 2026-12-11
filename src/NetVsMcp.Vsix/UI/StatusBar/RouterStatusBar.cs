@@ -30,16 +30,19 @@ internal sealed class RouterStatusBar : IDisposable
     private readonly ExtensionRouterHost host;
     private readonly RouterConnectionNotification notification;
     private readonly MenuItem makeMaster;
+    private readonly Func<Task>? connectionAvailable;
     private DockPanel? panel;
     private bool refreshing;
     private bool transferring;
 
-    public RouterStatusBar(ExtensionRouterHost host, RouterConnectionNotification notification, Action open, Action settings, JoinableTaskFactory taskFactory)
+    public RouterStatusBar(ExtensionRouterHost host, RouterConnectionNotification notification, Action open, Action settings, JoinableTaskFactory taskFactory,
+        Func<Task>? connectionAvailable = null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.taskFactory = taskFactory;
         this.host = host;
         this.notification = notification;
+        this.connectionAvailable = connectionAvailable;
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         content.Children.Add(CreateIcon());
         label = new TextBlock { Text = " …", VerticalAlignment = VerticalAlignment.Center };
@@ -147,6 +150,7 @@ internal sealed class RouterStatusBar : IDisposable
         {
             Attach();
             var snapshot = await RouterManagementClient.CallAsync((rpc, ct) => rpc.GetRouterStatusAsync(ct));
+            if (connectionAvailable is not null) await connectionAvailable();
             ShowStatus(snapshot);
         }
         catch (Exception ex)

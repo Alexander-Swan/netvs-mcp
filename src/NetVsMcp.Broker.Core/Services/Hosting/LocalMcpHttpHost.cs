@@ -95,7 +95,12 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
         var app = builder.Build();
         MapRoutes(app);
 
-        await app.StartAsync(cancellationToken);
+        try { await app.StartAsync(cancellationToken); }
+        catch (Exception ex) when (HttpPortConflictException.IsAddressInUse(ex))
+        {
+            await app.DisposeAsync();
+            throw new HttpPortConflictException(endpoint.Port, ex);
+        }
         _application = app;
     }
 
