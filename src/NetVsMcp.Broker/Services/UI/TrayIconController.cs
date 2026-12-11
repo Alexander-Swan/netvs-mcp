@@ -4,6 +4,7 @@ using System.Windows;
 using NetVsMcp.Broker.ViewModels;
 using NetVsMcp.Contracts;
 using Forms = System.Windows.Forms;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.Services;
 

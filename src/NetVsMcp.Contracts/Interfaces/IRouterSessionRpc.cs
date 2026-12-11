@@ -1,3 +1,5 @@
+using NetVsMcp.Contracts.Sessions;
+
 namespace NetVsMcp.Contracts.Interfaces;
 
 /// <summary>Session state retained by the extension across router changes.</summary>

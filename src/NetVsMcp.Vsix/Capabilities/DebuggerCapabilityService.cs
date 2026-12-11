@@ -9,6 +9,10 @@ using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Vsix.Sessions;
+using NetVsMcp.Contracts.Build;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Vsix;
 
@@ -27,7 +31,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     private long? unconfirmedHotReloadGeneration;
     private readonly List<string> watchExpressions = new();
     private readonly DebugExecutionTracker execution = new();
-    internal NetVsMcp.Contracts.SessionEventBuffer Events { get; } = new(SessionIdentity.CurrentProcessSessionId());
+    internal NetVsMcp.Contracts.Sessions.SessionEventBuffer Events { get; } = new(SessionIdentity.CurrentProcessSessionId());
     private DebuggerEvents? executionEvents;
     private Debugger? eventDebugger;
 
@@ -426,8 +430,8 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     {
         var maximum = request.MaxFrames ?? DefaultCallStackFrameLimit;
         if (maximum <= 0) throw new ArgumentOutOfRangeException(nameof(request.MaxFrames));
-        return (await InspectFrameAsync(new NetVsMcp.Contracts.DebugFrameInspectionRequest
-        { CallStack = new NetVsMcp.Contracts.CallStackRequest { MaxFrames = maximum } }, cancellationToken)).CallStack!;
+        return (await InspectFrameAsync(new NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest
+        { CallStack = new NetVsMcp.Contracts.Debugging.CallStackRequest { MaxFrames = maximum } }, cancellationToken)).CallStack!;
     }
 
     private static uint? GetFrameDepth(StackFrame frame)
@@ -624,7 +628,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     }
 
     public async Task<LocalsResult> GetLocalsAsync(CancellationToken cancellationToken) =>
-        (await InspectFrameAsync(new NetVsMcp.Contracts.DebugFrameInspectionRequest { IncludeLocals = true }, cancellationToken)).Locals!;
+        (await InspectFrameAsync(new NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest { IncludeLocals = true }, cancellationToken)).Locals!;
 
     public async Task<EvaluateExpressionResult> EvaluateAsync(EvaluateExpressionRequest request, CancellationToken cancellationToken)
     {
@@ -650,7 +654,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         }
 
         var timeout = request.TimeoutMilliseconds <= 0 ? 5000 : request.TimeoutMilliseconds;
-        return (await InspectFrameAsync(new NetVsMcp.Contracts.DebugFrameInspectionRequest
+        return (await InspectFrameAsync(new NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest
         { Expressions = new[] { request.Expression }, TimeoutMilliseconds = timeout }, cancellationToken)).Results.Single();
     }
 
@@ -691,7 +695,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var debugger = await GetDebuggerAsync();
         if (debugger.CurrentMode == dbgDebugMode.dbgBreakMode)
         {
-            var inspection = await InspectFrameAsync(new NetVsMcp.Contracts.DebugFrameInspectionRequest
+            var inspection = await InspectFrameAsync(new NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest
             { AddWatchExpression = expressionText }, cancellationToken);
             return new WatchOperationResult(true, true, null, inspection.Results.Single().Expression, inspection.Context);
         }
@@ -731,8 +735,8 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var debugger = await GetDebuggerAsync();
         if (debugger.CurrentMode != dbgDebugMode.dbgBreakMode)
             return new WatchListResult(false, "Pause the debugger before evaluating watches.", Array.Empty<DebugExpressionInfo>());
-        return (await InspectFrameAsync(new NetVsMcp.Contracts.DebugFrameInspectionRequest
-        { Watch = new NetVsMcp.Contracts.WatchListRequest { Expressions = request.Expressions } }, cancellationToken)).Watch!;
+        return (await InspectFrameAsync(new NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest
+        { Watch = new NetVsMcp.Contracts.Debugging.WatchListRequest { Expressions = request.Expressions } }, cancellationToken)).Watch!;
     }
 
     private static string[]? NormalizeWatchExpressions(string[]? expressions)
@@ -1285,7 +1289,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     private void PublishExecutionState(string liveMode)
     {
         var state = execution.State(liveMode);
-        Events.Publish("debugger", new NetVsMcp.Contracts.DebuggerStateInfo(state.Mode,
+        Events.Publish("debugger", new NetVsMcp.Contracts.Debugging.DebuggerStateInfo(state.Mode,
             BreakReason: state.BreakReason, Outcome: state.Outcome, Generation: state.Generation,
             StopId: state.StopId, ExecutionSequence: state.ExecutionSequence));
     }
@@ -1295,7 +1299,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         ThreadHelper.ThrowIfNotOnUIThread();
         var debugger = eventDebugger ?? throw new InvalidOperationException("Debugger observation is not initialized.");
         var state = GetDebuggerState(debugger);
-        var current = new NetVsMcp.Contracts.DebuggerStateInfo(state.Mode,
+        var current = new NetVsMcp.Contracts.Debugging.DebuggerStateInfo(state.Mode,
             BreakReason: state.BreakReason, Outcome: state.Outcome, Generation: state.Generation,
             StopId: state.StopId, ExecutionSequence: state.ExecutionSequence);
         // No asynchronous boundary between reading state and publishing its watermark.

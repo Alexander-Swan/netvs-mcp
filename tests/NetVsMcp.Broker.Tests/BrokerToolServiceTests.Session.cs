@@ -2,6 +2,12 @@ using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts;
 using System.Diagnostics;
 using System.Text.Json;
+using NetVsMcp.Contracts.Diagnostics;
+using NetVsMcp.Contracts.Logging;
+using NetVsMcp.Contracts.Routing;
+using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Contracts.Tools;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Broker.Tests;
 

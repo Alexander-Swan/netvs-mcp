@@ -1,4 +1,9 @@
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Contracts.Ide;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Testing;
 
 namespace NetVsMcp.Broker.Services;
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Analytics;
 
 namespace NetVsMcp.Broker.Analytics;
 

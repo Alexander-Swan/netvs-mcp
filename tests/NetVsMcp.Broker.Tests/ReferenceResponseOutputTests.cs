@@ -4,6 +4,8 @@ using NetVsMcp.Contracts;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using NetVsMcp.Contracts.Navigation;
+using NetVsMcp.Contracts.Protocol;
 
 namespace NetVsMcp.Broker.Tests;
 

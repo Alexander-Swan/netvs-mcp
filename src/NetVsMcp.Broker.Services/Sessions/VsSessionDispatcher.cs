@@ -2,6 +2,10 @@ using NetVsMcp.Contracts;
 using System.Diagnostics;
 using System.IO;
 using StreamJsonRpc;
+using NetVsMcp.Contracts.Interfaces;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Routing;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.Services;
 

@@ -1,20 +1,21 @@
 using System.Threading;
 using System.Threading.Tasks;
+using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix;
 
 internal sealed class DebuggerRpcTarget
 {
-    public Task<NetVsMcp.Contracts.BreakpointGroupOperationResult> BreakpointGroupMutateAsync(NetVsMcp.Contracts.BreakpointGroupMutationRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.BreakpointGroupOperationResult> BreakpointGroupMutateAsync(NetVsMcp.Contracts.Debugging.BreakpointGroupMutationRequest request, CancellationToken cancellationToken) =>
         debugger.MutateBreakpointGroupAsync(request, cancellationToken);
-    public Task<NetVsMcp.Contracts.DebugExceptionResult> DebugExceptionAsync(NetVsMcp.Contracts.DebugExceptionRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.DebugExceptionResult> DebugExceptionAsync(NetVsMcp.Contracts.Debugging.DebugExceptionRequest request, CancellationToken cancellationToken) =>
         debugger.GetExceptionAsync(request, cancellationToken);
-    public Task<NetVsMcp.Contracts.DebugRunToResult> DebugRunToAsync(NetVsMcp.Contracts.DebugRunToRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.DebugRunToResult> DebugRunToAsync(NetVsMcp.Contracts.Debugging.DebugRunToRequest request, CancellationToken cancellationToken) =>
         debugger.RunToAsync(request, cancellationToken);
     private readonly IDebuggerCapabilityService debugger;
-    public Task<NetVsMcp.Contracts.BreakpointDiagnosticsResult> BreakpointDiagnosticsAsync(NetVsMcp.Contracts.BreakpointDiagnosticsRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.BreakpointDiagnosticsResult> BreakpointDiagnosticsAsync(NetVsMcp.Contracts.Debugging.BreakpointDiagnosticsRequest request, CancellationToken cancellationToken) =>
         debugger.GetBreakpointDiagnosticsAsync(request, cancellationToken);
-    public Task<NetVsMcp.Contracts.DebugSourceEvidenceResult> DebugSourceEvidenceAsync(NetVsMcp.Contracts.DebugSourceEvidenceRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.DebugSourceEvidenceResult> DebugSourceEvidenceAsync(NetVsMcp.Contracts.Debugging.DebugSourceEvidenceRequest request, CancellationToken cancellationToken) =>
         debugger.GetSourceEvidenceAsync(request, cancellationToken);
 
     public DebuggerRpcTarget(IDebuggerCapabilityService debugger)
@@ -110,13 +111,13 @@ internal sealed class DebuggerRpcTarget
     public Task<DebugSelectFrameResult> DebugSelectFrameAsync(DebugSelectFrameRequest request, CancellationToken cancellationToken) =>
         debugger.SelectFrameAsync(request, cancellationToken);
 
-    public Task<DebugFrameInspectionResult> DebugInspectStoppedFrameAsync(NetVsMcp.Contracts.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
+    public Task<DebugFrameInspectionResult> DebugInspectStoppedFrameAsync(NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
         debugger.InspectFrameAsync(request, cancellationToken);
 
-    public Task<DebugFrameInspectionResult> DebugInspectThreadFrameAsync(NetVsMcp.Contracts.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
+    public Task<DebugFrameInspectionResult> DebugInspectThreadFrameAsync(NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
         debugger.InspectFrameAsync(request, cancellationToken);
 
-    public Task<DebugFrameInspectionResult> DebugInspectFrameAsync(NetVsMcp.Contracts.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
+    public Task<DebugFrameInspectionResult> DebugInspectFrameAsync(NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
         debugger.InspectFrameAsync(request, cancellationToken);
 
     public Task<EvaluateExpressionResult> DebugEvaluateAsync(EvaluateExpressionRequest request, CancellationToken cancellationToken)
@@ -149,7 +150,7 @@ internal sealed class DebuggerRpcTarget
         return debugger.GetThreadsAsync(cancellationToken);
     }
 
-    public Task<NetVsMcp.Contracts.ModuleListResult> ModuleListAsync(NetVsMcp.Contracts.ModuleListRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.ModuleListResult> ModuleListAsync(NetVsMcp.Contracts.Debugging.ModuleListRequest request, CancellationToken cancellationToken) =>
         debugger.ListModulesAsync(request, cancellationToken);
 
     public Task<DebuggedProcessListResult> ProcessListDebuggedAsync(CancellationToken cancellationToken)

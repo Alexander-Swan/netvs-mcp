@@ -7,6 +7,7 @@ using EnvDTE;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix;
 

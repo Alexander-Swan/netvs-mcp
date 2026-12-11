@@ -3,6 +3,9 @@ using System.Net.Sockets;
 using System.IO.Pipes;
 using NetVsMcp.Broker.Services;
 using StreamJsonRpc;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Hosting.Tests;
 
@@ -23,9 +26,9 @@ public sealed class RouterOwnershipTests
             using var rpc = new JsonRpc(pipe);
             if (supportsState) rpc.AddLocalRpcTarget(new RetainedTarget());
             rpc.StartListening();
-            var registration = new NetVsMcp.Contracts.VsSessionRegistration("test-session", 1234, "18.0", "Community",
-                null, null, null, NetVsMcp.Contracts.DebuggerMode.Design, false, []);
-            var result = await rpc.InvokeAsync<NetVsMcp.Contracts.ToolResponse>("RegisterAsync", registration);
+            var registration = new NetVsMcp.Contracts.Sessions.VsSessionRegistration("test-session", 1234, "18.0", "Community",
+                null, null, null, NetVsMcp.Contracts.Debugging.DebuggerMode.Design, false, []);
+            var result = await rpc.InvokeAsync<NetVsMcp.Contracts.Protocol.ToolResponse>("RegisterAsync", registration);
             Assert.Equal(supportsState, result.Success);
             Assert.Equal(supportsState ? 1 : 0, runtime.Sessions.ListSessions().Count);
         }
@@ -34,8 +37,8 @@ public sealed class RouterOwnershipTests
 
     private sealed class RetainedTarget
     {
-        public Task<NetVsMcp.Contracts.SessionAutomationControl> SessionAutomationControlAsync(bool? paused, CancellationToken token) =>
-            Task.FromResult(new NetVsMcp.Contracts.SessionAutomationControl("test-session", paused ?? false, null));
+        public Task<NetVsMcp.Contracts.Sessions.SessionAutomationControl> SessionAutomationControlAsync(bool? paused, CancellationToken token) =>
+            Task.FromResult(new NetVsMcp.Contracts.Sessions.SessionAutomationControl("test-session", paused ?? false, null));
     }
 
     [Fact]

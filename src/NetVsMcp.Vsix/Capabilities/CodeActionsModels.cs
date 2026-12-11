@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NetVsMcp.Contracts.Navigation;
 
 namespace NetVsMcp.Vsix;
 
@@ -48,7 +49,7 @@ internal sealed class CodeActionInfo
 internal sealed class CodeActionsListResult
 {
     public CodeActionsListResult(CodePositionRequest position, IReadOnlyCollection<CodeActionInfo> actions,
-        NetVsMcp.Contracts.CodeActionDiscoveryInfo? discovery = null)
+        NetVsMcp.Contracts.Navigation.CodeActionDiscoveryInfo? discovery = null)
     {
         Position = position;
         Actions = actions;
@@ -57,7 +58,7 @@ internal sealed class CodeActionsListResult
 
     public CodePositionRequest Position { get; }
     public IReadOnlyCollection<CodeActionInfo> Actions { get; }
-    public NetVsMcp.Contracts.CodeActionDiscoveryInfo? Discovery { get; }
+    public NetVsMcp.Contracts.Navigation.CodeActionDiscoveryInfo? Discovery { get; }
 }
 
 internal sealed class CodeActionsApplyResult
@@ -67,7 +68,7 @@ internal sealed class CodeActionsApplyResult
         string message,
         string? appliedTitle,
         IReadOnlyCollection<RenameSymbolChangeInfo> changes, string? outcome = null, bool hasObservedChanges = false,
-        string? recoveryId = null, IReadOnlyCollection<NetVsMcp.Contracts.CodeActionDocumentVersion>? documentVersions = null,
+        string? recoveryId = null, IReadOnlyCollection<NetVsMcp.Contracts.Navigation.CodeActionDocumentVersion>? documentVersions = null,
         bool changesTruncated = false)
     {
         Success = success;
@@ -85,6 +86,6 @@ internal sealed class CodeActionsApplyResult
     public string? Outcome { get; }
     public bool HasObservedChanges { get; }
     public string? RecoveryId { get; }
-    public IReadOnlyCollection<NetVsMcp.Contracts.CodeActionDocumentVersion>? DocumentVersions { get; }
+    public IReadOnlyCollection<NetVsMcp.Contracts.Navigation.CodeActionDocumentVersion>? DocumentVersions { get; }
     public bool ChangesTruncated { get; }
 }

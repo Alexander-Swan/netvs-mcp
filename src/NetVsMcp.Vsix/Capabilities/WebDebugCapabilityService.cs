@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Task = System.Threading.Tasks.Task;
 using DiagnosticsProcess = System.Diagnostics.Process;
+using NetVsMcp.Contracts.Automation;
 
 namespace NetVsMcp.Vsix;
 

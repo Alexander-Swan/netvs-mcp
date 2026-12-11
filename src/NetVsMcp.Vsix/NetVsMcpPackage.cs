@@ -7,6 +7,12 @@ using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
 using NetVsMcp.Broker.Services;
 using System.ComponentModel.Design;
+using NetVsMcp.Vsix.Migration;
+using NetVsMcp.Vsix.Routing;
+using NetVsMcp.Vsix.Sessions;
+using NetVsMcp.Vsix.UI.Management;
+using NetVsMcp.Vsix.UI.Notifications;
+using NetVsMcp.Vsix.UI.StatusBar;
 
 namespace NetVsMcp.Vsix;
 

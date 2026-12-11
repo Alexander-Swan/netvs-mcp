@@ -4,6 +4,8 @@ using System.Text.Json;
 using EnvDTE;
 using EnvDTE90;
 using Microsoft.VisualStudio.Shell;
+using NetVsMcp.Contracts.Build;
+using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix;
 
@@ -479,7 +481,7 @@ internal sealed class BreakpointMetadata
 
 internal sealed class CallStackResult
 {
-    public CallStackResult(DebuggerStateInfo state, IReadOnlyCollection<CallStackFrameInfo> frames, bool hasMore = false, NetVsMcp.Contracts.DebugInspectionContext? context = null)
+    public CallStackResult(DebuggerStateInfo state, IReadOnlyCollection<CallStackFrameInfo> frames, bool hasMore = false, NetVsMcp.Contracts.Debugging.DebugInspectionContext? context = null)
     {
         State = state;
         Frames = frames;
@@ -490,7 +492,7 @@ internal sealed class CallStackResult
     public DebuggerStateInfo State { get; }
     public IReadOnlyCollection<CallStackFrameInfo> Frames { get; }
     public bool HasMore { get; }
-    public NetVsMcp.Contracts.DebugInspectionContext? Context { get; }
+    public NetVsMcp.Contracts.Debugging.DebugInspectionContext? Context { get; }
 }
 
 internal sealed class CallStackRequest
@@ -555,7 +557,7 @@ internal sealed class DebugSelectFrameResult(DebuggerStateInfo state, int frameI
 
 internal sealed class LocalsResult
 {
-    public LocalsResult(DebuggerStateInfo state, IReadOnlyCollection<DebugExpressionInfo> locals, NetVsMcp.Contracts.DebugInspectionContext? context = null)
+    public LocalsResult(DebuggerStateInfo state, IReadOnlyCollection<DebugExpressionInfo> locals, NetVsMcp.Contracts.Debugging.DebugInspectionContext? context = null)
     {
         State = state;
         Locals = locals;
@@ -564,20 +566,20 @@ internal sealed class LocalsResult
 
     public DebuggerStateInfo State { get; }
     public IReadOnlyCollection<DebugExpressionInfo> Locals { get; }
-    public NetVsMcp.Contracts.DebugInspectionContext? Context { get; }
+    public NetVsMcp.Contracts.Debugging.DebugInspectionContext? Context { get; }
 }
 
 internal sealed class DebugFrameInspectionResult(DebuggerStateInfo state, LocalsResult? locals,
     IReadOnlyCollection<EvaluateExpressionResult> results, WatchListResult? watch, CallStackResult? callStack = null,
-    NetVsMcp.Contracts.DebugExpansionResult? expansion = null, NetVsMcp.Contracts.DebugInspectionContext? context = null)
+    NetVsMcp.Contracts.Debugging.DebugExpansionResult? expansion = null, NetVsMcp.Contracts.Debugging.DebugInspectionContext? context = null)
 {
-    public NetVsMcp.Contracts.DebugExpansionResult? Expansion { get; } = expansion;
+    public NetVsMcp.Contracts.Debugging.DebugExpansionResult? Expansion { get; } = expansion;
     public CallStackResult? CallStack { get; } = callStack;
     public DebuggerStateInfo State { get; } = state;
     public LocalsResult? Locals { get; } = locals;
     public IReadOnlyCollection<EvaluateExpressionResult> Results { get; } = results;
     public WatchListResult? Watch { get; } = watch;
-    public NetVsMcp.Contracts.DebugInspectionContext? Context { get; } = context;
+    public NetVsMcp.Contracts.Debugging.DebugInspectionContext? Context { get; } = context;
 }
 
 internal sealed class EvaluateExpressionRequest
@@ -588,7 +590,7 @@ internal sealed class EvaluateExpressionRequest
 
 internal sealed class EvaluateExpressionResult
 {
-    public EvaluateExpressionResult(DebuggerStateInfo state, DebugExpressionInfo expression, NetVsMcp.Contracts.DebugInspectionContext? context = null)
+    public EvaluateExpressionResult(DebuggerStateInfo state, DebugExpressionInfo expression, NetVsMcp.Contracts.Debugging.DebugInspectionContext? context = null)
     {
         State = state;
         Expression = expression;
@@ -597,7 +599,7 @@ internal sealed class EvaluateExpressionResult
 
     public DebuggerStateInfo State { get; }
     public DebugExpressionInfo Expression { get; }
-    public NetVsMcp.Contracts.DebugInspectionContext? Context { get; }
+    public NetVsMcp.Contracts.Debugging.DebugInspectionContext? Context { get; }
 }
 
 internal sealed class DebugExpressionInfo
@@ -650,7 +652,7 @@ internal sealed class WatchListRequest
 
 internal sealed class WatchOperationResult
 {
-    public WatchOperationResult(bool supported, bool success, string? message, DebugExpressionInfo? watch, NetVsMcp.Contracts.DebugInspectionContext? context = null)
+    public WatchOperationResult(bool supported, bool success, string? message, DebugExpressionInfo? watch, NetVsMcp.Contracts.Debugging.DebugInspectionContext? context = null)
     {
         Supported = supported;
         Success = success;
@@ -663,12 +665,12 @@ internal sealed class WatchOperationResult
     public bool Success { get; }
     public string? Message { get; }
     public DebugExpressionInfo? Watch { get; }
-    public NetVsMcp.Contracts.DebugInspectionContext? Context { get; }
+    public NetVsMcp.Contracts.Debugging.DebugInspectionContext? Context { get; }
 }
 
 internal sealed class WatchListResult
 {
-    public WatchListResult(bool supported, string? message, IReadOnlyCollection<DebugExpressionInfo> watches, NetVsMcp.Contracts.DebugInspectionContext? context = null)
+    public WatchListResult(bool supported, string? message, IReadOnlyCollection<DebugExpressionInfo> watches, NetVsMcp.Contracts.Debugging.DebugInspectionContext? context = null)
     {
         Supported = supported;
         Message = message;
@@ -679,7 +681,7 @@ internal sealed class WatchListResult
     public bool Supported { get; }
     public string? Message { get; }
     public IReadOnlyCollection<DebugExpressionInfo> Watches { get; }
-    public NetVsMcp.Contracts.DebugInspectionContext? Context { get; }
+    public NetVsMcp.Contracts.Debugging.DebugInspectionContext? Context { get; }
 }
 
 internal sealed class DebugThreadInfo

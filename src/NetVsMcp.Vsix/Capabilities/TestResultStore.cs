@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix;
 
@@ -103,7 +106,7 @@ internal sealed class TestResultStore
             return new(result.RunId!, result.Backend, result.Outcome, result.RunnerExitCode, request.Offset,
                 result.TotalResults ?? result.Results.Count, result.Results.Count,
                 request.Offset + page.Count < result.Results.Count ? request.Offset + page.Count : null, result.ResultsTruncated,
-                entry.Captured, page.Select(r => new NetVsMcp.Contracts.TestResultInfo(r.Name, r.Outcome, r.Duration, r.Message,
+                entry.Captured, page.Select(r => new NetVsMcp.Contracts.Projects.TestResultInfo(r.Name, r.Outcome, r.Duration, r.Message,
                     r.TestId, r.ExecutionId, r.StackTrace, r.CaseId, r.EvidenceTruncated)).ToArray());
         }
     }

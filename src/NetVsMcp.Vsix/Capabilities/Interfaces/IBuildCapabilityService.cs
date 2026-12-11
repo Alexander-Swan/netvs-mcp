@@ -6,6 +6,7 @@ using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Build;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 

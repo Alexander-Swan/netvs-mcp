@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Analytics;
 
 namespace NetVsMcp.Broker.Analytics;
 

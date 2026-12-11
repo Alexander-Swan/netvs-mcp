@@ -10,6 +10,7 @@ using EnvDTE;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix;
 
@@ -223,7 +224,7 @@ internal sealed partial class DebuggerCapabilityService
         return false;
     }
 
-    private NetVsMcp.Contracts.DebuggerStateInfo ReadRunToState(Debugger debugger)
+    private NetVsMcp.Contracts.Debugging.DebuggerStateInfo ReadRunToState(Debugger debugger)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         try

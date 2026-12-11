@@ -2,6 +2,8 @@ using System.Text.Json;
 using ModelContextProtocol.Protocol;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Protocol;
 
 namespace NetVsMcp.Broker.Tests;
 

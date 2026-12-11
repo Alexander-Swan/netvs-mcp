@@ -8,6 +8,9 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Logging;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.ViewModels;
 

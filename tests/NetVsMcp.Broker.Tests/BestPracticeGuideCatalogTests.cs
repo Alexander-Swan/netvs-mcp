@@ -1,5 +1,6 @@
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Routing;
 
 namespace NetVsMcp.Broker.Tests;
 

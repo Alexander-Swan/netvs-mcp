@@ -1,6 +1,9 @@
 using NetVsMcp.Broker.Analytics;
 using NetVsMcp.Contracts;
 using Microsoft.Extensions.DependencyInjection;
+using NetVsMcp.Contracts.Analytics;
+using NetVsMcp.Contracts.Routing;
+using NetVsMcp.Contracts.Tools;
 
 namespace NetVsMcp.Broker.Tests;
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix;
 

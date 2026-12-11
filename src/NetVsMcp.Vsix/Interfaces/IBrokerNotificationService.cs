@@ -6,6 +6,7 @@ using Microsoft.VisualStudio.Imaging;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Vsix.Routing;
 
 namespace NetVsMcp.Vsix.Interfaces;
 

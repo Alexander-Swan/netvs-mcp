@@ -10,6 +10,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Interfaces;
+using NetVsMcp.Contracts.Logging;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Routing;
+using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Contracts.Tools;
 
 namespace NetVsMcp.Broker.Services;
 

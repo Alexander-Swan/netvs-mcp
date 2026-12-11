@@ -3,6 +3,8 @@ using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using NetVsMcp.Broker.Analytics;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Logging;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.Services;
 

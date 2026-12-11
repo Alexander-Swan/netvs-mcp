@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using EnvDTE;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix;
 
@@ -42,7 +44,7 @@ internal sealed partial class SolutionCapabilityService
         var target = ResolveTestTarget(await GetDteAsync(), request.ProjectName);
         return await (await GetExplorerAsync(ct)).RunAsync(request, target.Path, ct);
     }
-    internal async Task<NetVsMcp.Contracts.TestDebugResult> DebugExplorerAsync(TestExplorerRequest request, CancellationToken ct)
+    internal async Task<NetVsMcp.Contracts.Projects.TestDebugResult> DebugExplorerAsync(TestExplorerRequest request, CancellationToken ct)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(ct);
         var dte = await GetDteAsync();

@@ -3,6 +3,9 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using ModelContextProtocol.Server;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Automation;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Tools;
 
 namespace NetVsMcp.Broker.Services;
 

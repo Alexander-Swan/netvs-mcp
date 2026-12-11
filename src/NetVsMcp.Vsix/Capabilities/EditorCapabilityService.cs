@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using EnvDTE;
 using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Editing;
 
 namespace NetVsMcp.Vsix;
 

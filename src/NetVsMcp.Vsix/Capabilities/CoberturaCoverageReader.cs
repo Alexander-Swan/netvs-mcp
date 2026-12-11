@@ -6,6 +6,7 @@ using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Testing;
 
 namespace NetVsMcp.Vsix;
 

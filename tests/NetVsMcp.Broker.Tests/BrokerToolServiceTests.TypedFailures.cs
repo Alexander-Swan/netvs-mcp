@@ -1,5 +1,6 @@
 using NetVsMcp.Contracts;
 using StreamJsonRpc;
+using NetVsMcp.Contracts.Protocol;
 
 namespace NetVsMcp.Broker.Tests;
 

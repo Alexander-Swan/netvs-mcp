@@ -8,7 +8,8 @@ using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.LanguageServices;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts;
-using DocumentDiagnostic = NetVsMcp.Contracts.DocumentDiagnostic;
+using DocumentDiagnostic = NetVsMcp.Contracts.Editing.DocumentDiagnostic;
+using NetVsMcp.Contracts.Editing;
 
 namespace NetVsMcp.Vsix;
 

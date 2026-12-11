@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Linq;
+using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix;
 

@@ -1,4 +1,5 @@
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Protocol;
 
 namespace NetVsMcp.Broker.Tests;
 

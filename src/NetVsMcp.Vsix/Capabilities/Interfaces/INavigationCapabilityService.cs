@@ -13,6 +13,7 @@ using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.LanguageServices;
 using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Navigation;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 

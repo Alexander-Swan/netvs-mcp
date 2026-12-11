@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Automation;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Automation;
 
 namespace NetVsMcp.Broker.Services;
 

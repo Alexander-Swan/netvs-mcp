@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Pipes;
 using NetVsMcp.Contracts;
 using StreamJsonRpc;
+using NetVsMcp.Contracts.Interfaces;
 
 namespace NetVsMcp.Broker.Services;
 

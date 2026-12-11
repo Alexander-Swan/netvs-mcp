@@ -15,6 +15,7 @@ using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.LanguageServices;
 using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Navigation;
 
 namespace NetVsMcp.Vsix;
 
@@ -193,7 +194,7 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
     private static bool ExceedsEvidenceBudget(IReadOnlyCollection<RenameSymbolChangeInfo> changes) =>
         changes.Count > 1000 || changes.Sum(c => (long)c.NewText.Length + (c.OldText?.Length ?? 0)) > 262144;
 
-    public async Task<CodeActionsApplyResult> RevertCodeActionAsync(NetVsMcp.Contracts.CodeActionRecoveryRequest request, CancellationToken cancellationToken)
+    public async Task<CodeActionsApplyResult> RevertCodeActionAsync(NetVsMcp.Contracts.Navigation.CodeActionRecoveryRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.RecoveryId)) throw new ArgumentException("recoveryId is required.");
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -216,7 +217,7 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
         return await VerifyApplicationAsync(before, recovery, observed, "Revert code action", accepted, failure);
     }
 
-    private async Task<(IReadOnlyList<(CodeAction Action, string Kind, string? DiagnosticId)> Actions, NetVsMcp.Contracts.CodeActionDiscoveryInfo Discovery)> ComputeActionsAsync(
+    private async Task<(IReadOnlyList<(CodeAction Action, string Kind, string? DiagnosticId)> Actions, NetVsMcp.Contracts.Navigation.CodeActionDiscoveryInfo Discovery)> ComputeActionsAsync(
         Microsoft.CodeAnalysis.Document document,
         TextSpan span,
         CancellationToken cancellationToken)

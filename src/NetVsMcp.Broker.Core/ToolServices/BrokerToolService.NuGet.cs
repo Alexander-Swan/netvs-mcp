@@ -6,6 +6,10 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using NetVsMcp.Contracts.Interfaces;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Tools;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Broker.Services;
 

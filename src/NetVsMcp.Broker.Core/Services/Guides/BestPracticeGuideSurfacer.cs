@@ -3,6 +3,7 @@ using System.Text.Json;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Guides;
 
 namespace NetVsMcp.Broker.Services;
 

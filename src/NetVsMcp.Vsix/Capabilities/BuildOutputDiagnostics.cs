@@ -5,7 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NetVsMcp.Contracts;
-using Diagnostic = NetVsMcp.Contracts.ErrorListItemInfo;
+using Diagnostic = NetVsMcp.Contracts.Build.ErrorListItemInfo;
+using NetVsMcp.Contracts.Build;
 
 namespace NetVsMcp.Vsix;
 

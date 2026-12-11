@@ -15,12 +15,13 @@ using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.LanguageServices;
 using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Navigation;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 
 internal interface ICodeActionsCapabilityService
 {
-    Task<CodeActionsApplyResult> RevertCodeActionAsync(NetVsMcp.Contracts.CodeActionRecoveryRequest request, CancellationToken cancellationToken);
+    Task<CodeActionsApplyResult> RevertCodeActionAsync(NetVsMcp.Contracts.Navigation.CodeActionRecoveryRequest request, CancellationToken cancellationToken);
     Task<CodeActionsListResult> ListCodeActionsAsync(CodeActionsListRequest request, CancellationToken cancellationToken);
     Task<CodeActionsApplyResult> ApplyCodeActionAsync(CodeActionsApplyRequest request, CancellationToken cancellationToken);
 }

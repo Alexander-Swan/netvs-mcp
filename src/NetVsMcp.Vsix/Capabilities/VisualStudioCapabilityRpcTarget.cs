@@ -5,6 +5,18 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using StreamJsonRpc;
+using NetVsMcp.Vsix.Sessions;
+using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Automation;
+using NetVsMcp.Contracts.Build;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Contracts.Ide;
+using NetVsMcp.Contracts.Navigation;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix;
 
@@ -12,29 +24,29 @@ namespace NetVsMcp.Vsix;
 // server errors per the JSON-RPC 2.0 spec; StreamJsonRpc's own reserved codes stay outside it.
 internal static class VsCapabilityRpcErrorCodes
 {
-    public const int UnhandledCapabilityException = NetVsMcp.Contracts.VsRpcErrorCodes.UnhandledCapability;
+    public const int UnhandledCapabilityException = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.UnhandledCapability;
 }
 
 internal sealed class VisualStudioCapabilityRpcTarget
 {
     private readonly NetVsMcp.Broker.Services.SessionMutationCoordinator mutations = new();
-    public Task<NetVsMcp.Contracts.SessionAutomationControl> SessionAutomationControlAsync(bool? paused, CancellationToken token)
+    public Task<NetVsMcp.Contracts.Sessions.SessionAutomationControl> SessionAutomationControlAsync(bool? paused, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var state = mutations.Inspect("local", paused);
-        return Task.FromResult(new NetVsMcp.Contracts.SessionAutomationControl(SessionIdentity.CurrentProcessSessionId(), state.Paused, state.Active));
+        return Task.FromResult(new NetVsMcp.Contracts.Sessions.SessionAutomationControl(SessionIdentity.CurrentProcessSessionId(), state.Paused, state.Active));
     }
-    public Task<NetVsMcp.Contracts.BreakpointGroupOperationResult> BreakpointGroupMutateAsync(NetVsMcp.Contracts.BreakpointGroupMutationRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.BreakpointGroupOperationResult> BreakpointGroupMutateAsync(NetVsMcp.Contracts.Debugging.BreakpointGroupMutationRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.BreakpointGroupMutateAsync(request, cancellationToken), nameof(BreakpointGroupMutateAsync));
     private SolutionCapabilityService ExplorerSolution => capabilities.Solution as SolutionCapabilityService
         ?? throw new NotSupportedException("The solution service does not provide Test Explorer.");
-    public Task<TestOperationResult> TestExplorerDiscoverAsync(NetVsMcp.Contracts.TestExplorerRequest request, CancellationToken ct) =>
+    public Task<TestOperationResult> TestExplorerDiscoverAsync(NetVsMcp.Contracts.Testing.TestExplorerRequest request, CancellationToken ct) =>
         InvokeAsync(() => ExplorerSolution.DiscoverExplorerAsync(request, ct), nameof(TestExplorerDiscoverAsync));
-    public Task<TestOperationResult> TestExplorerRunAsync(NetVsMcp.Contracts.TestExplorerRequest request, CancellationToken ct) =>
+    public Task<TestOperationResult> TestExplorerRunAsync(NetVsMcp.Contracts.Testing.TestExplorerRequest request, CancellationToken ct) =>
         InvokeAsync(() => ExplorerSolution.RunExplorerAsync(request, ct), nameof(TestExplorerRunAsync));
-    public Task<bool> TestExplorerCancelAsync(NetVsMcp.Contracts.TestExplorerRequest request, CancellationToken ct) =>
+    public Task<bool> TestExplorerCancelAsync(NetVsMcp.Contracts.Testing.TestExplorerRequest request, CancellationToken ct) =>
         InvokeAsync(() => ExplorerSolution.CancelExplorerAsync(request, ct), nameof(TestExplorerCancelAsync));
-    public Task<NetVsMcp.Contracts.TestDebugResult> TestExplorerDebugAsync(NetVsMcp.Contracts.TestExplorerRequest request, CancellationToken ct) =>
+    public Task<NetVsMcp.Contracts.Projects.TestDebugResult> TestExplorerDebugAsync(NetVsMcp.Contracts.Testing.TestExplorerRequest request, CancellationToken ct) =>
         InvokeAsync(() => ExplorerSolution.DebugExplorerAsync(request, ct), nameof(TestExplorerDebugAsync));
     private readonly EditorRpcTarget editor;
     private readonly GeneralIdeRpcTarget generalIde;
@@ -63,20 +75,20 @@ internal sealed class VisualStudioCapabilityRpcTarget
         solution = new SolutionRpcTarget(capabilities.Solution);
     }
 
-    public async Task<NetVsMcp.Contracts.ToolResponse<NetVsMcp.Contracts.VsSessionInfo>> GetStatusAsync(CancellationToken cancellationToken)
+    public async Task<NetVsMcp.Contracts.Protocol.ToolResponse<NetVsMcp.Contracts.Sessions.VsSessionInfo>> GetStatusAsync(CancellationToken cancellationToken)
     {
         try
         {
             var snapshot = await snapshotProvider.CaptureAsync(cancellationToken);
-            return NetVsMcp.Contracts.ToolResponse<NetVsMcp.Contracts.VsSessionInfo>.Ok(VsContractMapping.ToSessionInfo(snapshot, capabilities));
+            return NetVsMcp.Contracts.Protocol.ToolResponse<NetVsMcp.Contracts.Sessions.VsSessionInfo>.Ok(VsContractMapping.ToSessionInfo(snapshot, capabilities));
         }
         catch (Exception ex)
         {
-            return NetVsMcp.Contracts.ToolResponse<NetVsMcp.Contracts.VsSessionInfo>.Fail(ex.Message);
+            return NetVsMcp.Contracts.Protocol.ToolResponse<NetVsMcp.Contracts.Sessions.VsSessionInfo>.Fail(ex.Message);
         }
     }
 
-    public async Task<NetVsMcp.Contracts.SessionCapabilityReport> SessionCapabilitiesAsync(CancellationToken cancellationToken)
+    public async Task<NetVsMcp.Contracts.Sessions.SessionCapabilityReport> SessionCapabilitiesAsync(CancellationToken cancellationToken)
     {
         var snapshot = await snapshotProvider.CaptureAsync(cancellationToken);
         await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -86,7 +98,7 @@ internal sealed class VisualStudioCapabilityRpcTarget
         var languages = workspace?.CurrentSolution.Projects.Select(p => p.Language).Distinct().OrderBy(p => p).ToArray() ?? Array.Empty<string>();
         var dte = Microsoft.VisualStudio.Shell.Package.GetGlobalService(typeof(EnvDTE.DTE)) as EnvDTE.DTE;
         var paused = dte?.Debugger?.CurrentMode == EnvDTE.dbgDebugMode.dbgBreakMode;
-        var features = new List<NetVsMcp.Contracts.SessionFeature>
+        var features = new List<NetVsMcp.Contracts.Sessions.SessionFeature>
         {
             new("sessionEvents", "supported", "Ordered events with bounded replay and explicit reconciliation gaps."),
             new("guardedInspection", "supported", "Atomic stop/generation validation is available through the stopped-frame RPC."),
@@ -113,10 +125,10 @@ internal sealed class VisualStudioCapabilityRpcTarget
             new("desktopAutomation", "requiresTarget", "UI Automation requires a compatible Windows debuggee; tools are on /mcp-wu."),
             new("browserAutomation", "requiresBackend", "Browser capabilities depend on the connected CDP/RDP backend; tools are on /mcp-wu.")
         };
-        return new(VsContractMapping.ToSessionInfo(snapshot, capabilities), NetVsMcp.Contracts.VsRpcProtocol.CurrentVersion, languages, features);
+        return new(VsContractMapping.ToSessionInfo(snapshot, capabilities), NetVsMcp.Contracts.Protocol.VsRpcProtocol.CurrentVersion, languages, features);
     }
 
-    public async Task<NetVsMcp.Contracts.VsSessionEventSnapshot> SessionSnapshotAsync(CancellationToken cancellationToken)
+    public async Task<NetVsMcp.Contracts.Sessions.VsSessionEventSnapshot> SessionSnapshotAsync(CancellationToken cancellationToken)
     {
         await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         if (capabilities.Debugger is not DebuggerCapabilityService source)
@@ -124,23 +136,23 @@ internal sealed class VisualStudioCapabilityRpcTarget
         return source.CaptureEventSnapshot();
     }
 
-    public Task<NetVsMcp.Contracts.DocumentDiagnosticsResult> DocumentDiagnosticsAsync(NetVsMcp.Contracts.DocumentDiagnosticsRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Editing.DocumentDiagnosticsResult> DocumentDiagnosticsAsync(NetVsMcp.Contracts.Editing.DocumentDiagnosticsRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => DocumentDiagnosticReader.ReadAsync(request, cancellationToken), nameof(DocumentDiagnosticsAsync));
 
-    public async Task<NetVsMcp.Contracts.ToolResponse<string?>> GetActiveDocumentAsync(CancellationToken cancellationToken)
+    public async Task<NetVsMcp.Contracts.Protocol.ToolResponse<string?>> GetActiveDocumentAsync(CancellationToken cancellationToken)
     {
         try
         {
             var document = await editor.DocumentActiveAsync(cancellationToken);
-            return NetVsMcp.Contracts.ToolResponse<string?>.Ok(document?.Path ?? document?.Name);
+            return NetVsMcp.Contracts.Protocol.ToolResponse<string?>.Ok(document?.Path ?? document?.Name);
         }
         catch (Exception ex)
         {
-            return NetVsMcp.Contracts.ToolResponse<string?>.Fail(ex.Message);
+            return NetVsMcp.Contracts.Protocol.ToolResponse<string?>.Fail(ex.Message);
         }
     }
 
-    public async Task<NetVsMcp.Contracts.ToolResponse<IReadOnlyCollection<string>>> ListDocumentSymbolsAsync(
+    public async Task<NetVsMcp.Contracts.Protocol.ToolResponse<IReadOnlyCollection<string>>> ListDocumentSymbolsAsync(
         string documentPath,
         CancellationToken cancellationToken)
     {
@@ -152,11 +164,11 @@ internal sealed class VisualStudioCapabilityRpcTarget
             };
             var result = await navigation.CodeDocumentSymbolsAsync(request, cancellationToken);
             var symbols = result.Symbols.Select(FormatSymbolLabel).ToArray();
-            return NetVsMcp.Contracts.ToolResponse<IReadOnlyCollection<string>>.Ok(symbols);
+            return NetVsMcp.Contracts.Protocol.ToolResponse<IReadOnlyCollection<string>>.Ok(symbols);
         }
         catch (Exception ex)
         {
-            return NetVsMcp.Contracts.ToolResponse<IReadOnlyCollection<string>>.Fail(ex.Message);
+            return NetVsMcp.Contracts.Protocol.ToolResponse<IReadOnlyCollection<string>>.Fail(ex.Message);
         }
     }
 
@@ -184,7 +196,7 @@ internal sealed class VisualStudioCapabilityRpcTarget
     public Task<ToolWindowResult> ToolWindowHideAsync(ToolWindowRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => generalIde.ToolWindowHideAsync(request, cancellationToken), nameof(ToolWindowHideAsync));
 
-    public Task<NetVsMcp.Contracts.DocumentReadResult> DocumentReadAsync(NetVsMcp.Contracts.DocumentReadRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Editing.DocumentReadResult> DocumentReadAsync(NetVsMcp.Contracts.Editing.DocumentReadRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => editor.DocumentReadAsync(request, cancellationToken), nameof(DocumentReadAsync));
 
     public Task<TextSearchResult> EditorFindAsync(EditorFindRequest request, CancellationToken cancellationToken) =>
@@ -272,7 +284,7 @@ internal sealed class VisualStudioCapabilityRpcTarget
         return InvokeAsync(() => codeActions.CodeActionsApplyAsync(request, cancellationToken), nameof(CodeActionsPreviewAsync));
     }
 
-    public Task<CodeActionsApplyResult> CodeActionsRevertAsync(NetVsMcp.Contracts.CodeActionRecoveryRequest request, CancellationToken cancellationToken) =>
+    public Task<CodeActionsApplyResult> CodeActionsRevertAsync(NetVsMcp.Contracts.Navigation.CodeActionRecoveryRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => codeActions.CodeActionsRevertAsync(request, cancellationToken), nameof(CodeActionsRevertAsync));
 
     public Task<CodeActionsApplyResult> CodeActionsApplyAsync(CodeActionsApplyRequest request, CancellationToken cancellationToken) =>
@@ -332,13 +344,13 @@ internal sealed class VisualStudioCapabilityRpcTarget
     public Task<DebuggerStateInfo> DebugStatusAsync(CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.DebugStatusAsync(cancellationToken), nameof(DebugStatusAsync));
 
-    public Task<NetVsMcp.Contracts.DebugExceptionResult> DebugExceptionAsync(NetVsMcp.Contracts.DebugExceptionRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.DebugExceptionResult> DebugExceptionAsync(NetVsMcp.Contracts.Debugging.DebugExceptionRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.DebugExceptionAsync(request, cancellationToken), nameof(DebugExceptionAsync));
-    public Task<NetVsMcp.Contracts.DebugRunToResult> DebugRunToAsync(NetVsMcp.Contracts.DebugRunToRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.DebugRunToResult> DebugRunToAsync(NetVsMcp.Contracts.Debugging.DebugRunToRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.DebugRunToAsync(request, cancellationToken), nameof(DebugRunToAsync));
-    public Task<NetVsMcp.Contracts.DebugSourceEvidenceResult> DebugSourceEvidenceAsync(NetVsMcp.Contracts.DebugSourceEvidenceRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.DebugSourceEvidenceResult> DebugSourceEvidenceAsync(NetVsMcp.Contracts.Debugging.DebugSourceEvidenceRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.DebugSourceEvidenceAsync(request, cancellationToken), nameof(DebugSourceEvidenceAsync));
-    public Task<NetVsMcp.Contracts.BreakpointDiagnosticsResult> BreakpointDiagnosticsAsync(NetVsMcp.Contracts.BreakpointDiagnosticsRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.BreakpointDiagnosticsResult> BreakpointDiagnosticsAsync(NetVsMcp.Contracts.Debugging.BreakpointDiagnosticsRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.BreakpointDiagnosticsAsync(request, cancellationToken), nameof(BreakpointDiagnosticsAsync));
 
     public Task<HotReloadApplyResult> DebugHotReloadApplyAsync(CancellationToken cancellationToken) =>
@@ -392,20 +404,20 @@ internal sealed class VisualStudioCapabilityRpcTarget
     public Task<DebugSelectFrameResult> DebugSelectFrameAsync(DebugSelectFrameRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.DebugSelectFrameAsync(request, cancellationToken), nameof(DebugSelectFrameAsync));
 
-    public Task<DebugFrameInspectionResult> DebugExpandAsync(NetVsMcp.Contracts.DebugFrameInspectionRequest request, CancellationToken cancellationToken)
+    public Task<DebugFrameInspectionResult> DebugExpandAsync(NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest request, CancellationToken cancellationToken)
     {
         if (request.Expansion is null || string.IsNullOrWhiteSpace(request.ExpectedStopId) || !request.ExpectedGeneration.HasValue)
             throw new ArgumentException("Expansion requires a stopId and generation from the current pause.");
         return InvokeAsync(() => debugger.DebugInspectStoppedFrameAsync(request, cancellationToken), nameof(DebugExpandAsync));
     }
 
-    public Task<DebugFrameInspectionResult> DebugInspectStoppedFrameAsync(NetVsMcp.Contracts.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
+    public Task<DebugFrameInspectionResult> DebugInspectStoppedFrameAsync(NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.DebugInspectStoppedFrameAsync(request, cancellationToken), nameof(DebugInspectStoppedFrameAsync));
 
-    public Task<DebugFrameInspectionResult> DebugInspectThreadFrameAsync(NetVsMcp.Contracts.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
+    public Task<DebugFrameInspectionResult> DebugInspectThreadFrameAsync(NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.DebugInspectThreadFrameAsync(request, cancellationToken), nameof(DebugInspectThreadFrameAsync));
 
-    public Task<DebugFrameInspectionResult> DebugInspectFrameAsync(NetVsMcp.Contracts.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
+    public Task<DebugFrameInspectionResult> DebugInspectFrameAsync(NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.DebugInspectFrameAsync(request, cancellationToken), nameof(DebugInspectFrameAsync));
 
     public Task<EvaluateExpressionResult> DebugEvaluateAsync(EvaluateExpressionRequest request, CancellationToken cancellationToken) =>
@@ -426,7 +438,7 @@ internal sealed class VisualStudioCapabilityRpcTarget
     public Task<DebugThreadListResult> DebugGetThreadsAsync(CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.DebugGetThreadsAsync(cancellationToken), nameof(DebugGetThreadsAsync));
 
-    public Task<NetVsMcp.Contracts.ModuleListResult> ModuleListAsync(NetVsMcp.Contracts.ModuleListRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Debugging.ModuleListResult> ModuleListAsync(NetVsMcp.Contracts.Debugging.ModuleListRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.ModuleListAsync(request, cancellationToken), nameof(ModuleListAsync));
 
     public Task<DebuggedProcessListResult> ProcessListDebuggedAsync(CancellationToken cancellationToken) =>
@@ -635,7 +647,7 @@ internal sealed class VisualStudioCapabilityRpcTarget
 
     public Task<TestOperationResult> TestResultsAsync(TestResultsRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => solution.TestResultsAsync(request, cancellationToken), nameof(TestResultsAsync));
-    public Task<NetVsMcp.Contracts.TestResultPage> TestResultsPageAsync(NetVsMcp.Contracts.TestResultsPageRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Testing.TestResultPage> TestResultsPageAsync(NetVsMcp.Contracts.Testing.TestResultsPageRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => solution.TestResultsPageAsync(request, cancellationToken), nameof(TestResultsPageAsync));
 
     public Task<PackageRestoreResult> PackageRestoreAsync(PackageRestoreRequest request, CancellationToken cancellationToken) =>
@@ -673,23 +685,23 @@ internal sealed class VisualStudioCapabilityRpcTarget
             return await operation().ConfigureAwait(false);
         }
         catch (NetVsMcp.Broker.Services.SessionMutationConflictException ex)
-        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.VsRpcErrorCodes.MutationConflict }; }
+        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.MutationConflict }; }
         catch (OperationCanceledException)
         {
             throw;
         }
         catch (StaleDebugContextException ex)
-        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.VsRpcErrorCodes.StaleDebuggerContext }; }
+        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.StaleDebuggerContext }; }
         catch (StaleActionException ex)
-        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.VsRpcErrorCodes.StaleAction }; }
+        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.StaleAction }; }
         catch (HistoryUnavailableException ex)
-        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.VsRpcErrorCodes.HistoryUnavailable }; }
+        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.HistoryUnavailable }; }
         catch (InspectionUnavailableException ex)
-        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.VsRpcErrorCodes.InspectionUnavailable }; }
+        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.InspectionUnavailable }; }
         catch (ArgumentException ex)
-        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.VsRpcErrorCodes.InvalidRequest }; }
+        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.InvalidRequest }; }
         catch (NotSupportedException ex)
-        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.VsRpcErrorCodes.FeatureUnavailable }; }
+        { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.FeatureUnavailable }; }
         catch (Exception ex)
         {
             Trace.WriteLine($"NetVsMcp: RPC method '{rpcMethodName}' threw {ex.GetType().Name}: {ex.Message}");

@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Logging;
 
 namespace NetVsMcp.Broker.Services;
 

@@ -12,6 +12,9 @@ using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 
@@ -39,6 +42,6 @@ internal interface ISolutionCapabilityService
     Task<TestOperationResult> RunTestsAsync(TestRunRequest request, CancellationToken cancellationToken);
     Task<TestDebugResult> DebugTestAsync(TestDebugRequest request, CancellationToken cancellationToken);
     Task<TestOperationResult> GetTestResultsAsync(TestResultsRequest request, CancellationToken cancellationToken);
-    Task<NetVsMcp.Contracts.TestResultPage> GetTestResultPageAsync(NetVsMcp.Contracts.TestResultsPageRequest request, CancellationToken cancellationToken);
+    Task<NetVsMcp.Contracts.Testing.TestResultPage> GetTestResultPageAsync(NetVsMcp.Contracts.Testing.TestResultsPageRequest request, CancellationToken cancellationToken);
     Task<PackageRestoreResult> RestorePackagesAsync(PackageRestoreRequest request, CancellationToken cancellationToken);
 }

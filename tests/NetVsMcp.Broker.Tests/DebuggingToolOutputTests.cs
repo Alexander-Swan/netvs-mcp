@@ -7,6 +7,14 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using ModelContextProtocol.Server;
+using NetVsMcp.Contracts.Build;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Contracts.Ide;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Broker.Tests;
 

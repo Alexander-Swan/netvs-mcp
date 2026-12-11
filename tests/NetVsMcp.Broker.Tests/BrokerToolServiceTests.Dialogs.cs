@@ -3,6 +3,10 @@ using NetVsMcp.Contracts;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
+using NetVsMcp.Contracts.Automation;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Routing;
 
 namespace NetVsMcp.Broker.Tests;
 

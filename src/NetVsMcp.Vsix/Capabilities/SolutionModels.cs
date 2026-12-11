@@ -1,4 +1,7 @@
 using System.Collections.Generic;
+using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix;
 
@@ -253,8 +256,8 @@ internal sealed class TestOperationResult
     public TestOperationResult(bool supported, string message, IReadOnlyCollection<TestCaseInfo> tests, IReadOnlyCollection<TestResultInfo> results,
         string backend = "dotnet-cli", string? runId = null, string? outcome = null, int? runnerExitCode = null,
         int? totalResults = null, int? retainedResults = null, bool resultsTruncated = false, int? nextOffset = null,
-        NetVsMcp.Contracts.CoverageReport? coverage = null, NetVsMcp.Contracts.TestRunCounts? counts = null,
-        IReadOnlyCollection<NetVsMcp.Contracts.TestFailureSample>? failureSample = null)
+        NetVsMcp.Contracts.Testing.CoverageReport? coverage = null, NetVsMcp.Contracts.Projects.TestRunCounts? counts = null,
+        IReadOnlyCollection<NetVsMcp.Contracts.Projects.TestFailureSample>? failureSample = null)
     {
         Supported = supported;
         Message = message;
@@ -279,9 +282,9 @@ internal sealed class TestOperationResult
     public int? RetainedResults { get; }
     public bool ResultsTruncated { get; }
     public int? NextOffset { get; }
-    public NetVsMcp.Contracts.CoverageReport? Coverage { get; }
-    public NetVsMcp.Contracts.TestRunCounts? Counts { get; }
-    public IReadOnlyCollection<NetVsMcp.Contracts.TestFailureSample>? FailureSample { get; }
+    public NetVsMcp.Contracts.Testing.CoverageReport? Coverage { get; }
+    public NetVsMcp.Contracts.Projects.TestRunCounts? Counts { get; }
+    public IReadOnlyCollection<NetVsMcp.Contracts.Projects.TestFailureSample>? FailureSample { get; }
 
     public static TestOperationResult Unsupported(string message) =>
         new(false, message, [], []);

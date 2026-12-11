@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using NetVsMcp.Contracts.Editing;
 
 namespace NetVsMcp.Vsix;
 
@@ -27,18 +28,18 @@ internal sealed class EditorRpcTarget
         return editor.CloseDocumentAsync(request, cancellationToken);
     }
 
-    public async Task<NetVsMcp.Contracts.DocumentReadResult> DocumentReadAsync(NetVsMcp.Contracts.DocumentReadRequest request, CancellationToken cancellationToken)
+    public async Task<NetVsMcp.Contracts.Editing.DocumentReadResult> DocumentReadAsync(NetVsMcp.Contracts.Editing.DocumentReadRequest request, CancellationToken cancellationToken)
     {
         var result = await editor.ReadDocumentAsync(request.Path, cancellationToken).ConfigureAwait(false);
         var document = result.Document;
-        var response = new NetVsMcp.Contracts.DocumentReadResult(
-            new NetVsMcp.Contracts.EditorDocumentInfo(document.Name, document.Path, document.Language, document.IsOpen, document.IsSaved),
+        var response = new NetVsMcp.Contracts.Editing.DocumentReadResult(
+            new NetVsMcp.Contracts.Editing.EditorDocumentInfo(document.Name, document.Path, document.Language, document.IsOpen, document.IsSaved),
             result.Text, result.Source, result.UsedLiveBuffer);
         if (request.StartLine is not int startLine)
             return response;
 
         cancellationToken.ThrowIfCancellationRequested();
-        return NetVsMcp.Contracts.DocumentReadRange.Select(response, startLine, request.LineCount, request.StartColumn ?? 1);
+        return NetVsMcp.Contracts.Editing.DocumentReadRange.Select(response, startLine, request.LineCount, request.StartColumn ?? 1);
     }
 
     public Task<TextSearchResult> EditorFindAsync(EditorFindRequest request, CancellationToken cancellationToken)

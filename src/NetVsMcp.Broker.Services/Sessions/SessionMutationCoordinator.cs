@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Interfaces;
 
 namespace NetVsMcp.Broker.Services;
 

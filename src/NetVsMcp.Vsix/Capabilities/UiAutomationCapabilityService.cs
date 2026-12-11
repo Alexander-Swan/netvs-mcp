@@ -16,6 +16,7 @@ using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
 using DiagnosticsProcess = System.Diagnostics.Process;
 using VsProcess = EnvDTE.Process;
+using NetVsMcp.Contracts.Automation;
 
 namespace NetVsMcp.Vsix;
 

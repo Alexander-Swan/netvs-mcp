@@ -1,3 +1,6 @@
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Sessions;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts;
 using System.IO.Pipes;

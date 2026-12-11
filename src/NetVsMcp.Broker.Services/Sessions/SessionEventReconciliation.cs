@@ -1,4 +1,6 @@
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Interfaces;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.Services;
 

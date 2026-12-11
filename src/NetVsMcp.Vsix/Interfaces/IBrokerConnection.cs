@@ -6,6 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using NetVsMcp.Contracts;
 using StreamJsonRpc;
+using NetVsMcp.Vsix.Sessions;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Vsix.Interfaces;
 

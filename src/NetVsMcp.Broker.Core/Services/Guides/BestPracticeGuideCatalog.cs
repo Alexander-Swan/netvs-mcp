@@ -4,6 +4,9 @@ using System.Reflection;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Guides;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Routing;
 
 namespace NetVsMcp.Broker.Services;
 

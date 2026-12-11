@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using EnvDTE;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix;
 
@@ -24,7 +25,7 @@ internal sealed partial class DebuggerCapabilityService
             if (string.Equals(BreakpointMetadata.FromBreakpoint(breakpoint).GroupName, group, StringComparison.OrdinalIgnoreCase))
                 handles.Add(breakpoint, BreakpointMetadata.ReadOwnershipTag(breakpoint));
         }
-        var updated = new List<NetVsMcp.Contracts.BreakpointInfo>();
+        var updated = new List<NetVsMcp.Contracts.Debugging.BreakpointInfo>();
         // No awaits or location/name re-query between membership validation and mutation.
         // A colocated caller breakpoint is never selected through an owned handle.
         var count = handles.Mutate(BreakpointMetadata.ReadOwnershipTag, breakpoint =>

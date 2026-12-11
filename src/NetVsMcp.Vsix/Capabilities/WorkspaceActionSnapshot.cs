@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Editing;
 
 namespace NetVsMcp.Vsix;
 

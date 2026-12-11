@@ -13,6 +13,9 @@ using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix;
 
@@ -22,9 +25,9 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
 
     private readonly AsyncPackage package;
     private readonly TestResultStore testResults = new();
-    private readonly NetVsMcp.Contracts.SessionEventBuffer? events;
+    private readonly NetVsMcp.Contracts.Sessions.SessionEventBuffer? events;
 
-    public SolutionCapabilityService(AsyncPackage package, NetVsMcp.Contracts.SessionEventBuffer? events = null)
+    public SolutionCapabilityService(AsyncPackage package, NetVsMcp.Contracts.Sessions.SessionEventBuffer? events = null)
     {
         this.package = package;
         this.events = events;
@@ -661,14 +664,14 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
                 : $"No retained test results were found for runId '{runId}'. Reconcile state rather than rerunning tests merely to recover output."));
     }
 
-    public Task<NetVsMcp.Contracts.TestResultPage> GetTestResultPageAsync(NetVsMcp.Contracts.TestResultsPageRequest request, CancellationToken cancellationToken)
+    public Task<NetVsMcp.Contracts.Testing.TestResultPage> GetTestResultPageAsync(NetVsMcp.Contracts.Testing.TestResultsPageRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (explorerInstance?.Current(request.RunId) is { } active)
         {
             if (request.Offset != 0) throw new ArgumentException("An active test run has no retained pages yet.");
-            return Task.FromResult(new NetVsMcp.Contracts.TestResultPage(request.RunId, active.Backend, active.Outcome,
-                null, 0, 0, 0, null, false, DateTimeOffset.UtcNow, Array.Empty<NetVsMcp.Contracts.TestResultInfo>()));
+            return Task.FromResult(new NetVsMcp.Contracts.Testing.TestResultPage(request.RunId, active.Backend, active.Outcome,
+                null, 0, 0, 0, null, false, DateTimeOffset.UtcNow, Array.Empty<NetVsMcp.Contracts.Projects.TestResultInfo>()));
         }
         return Task.FromResult(testResults.Page(request));
     }

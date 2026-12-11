@@ -9,6 +9,7 @@ using EmbedIO;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Routing;
 
 namespace NetVsMcp.Broker.Services;
 

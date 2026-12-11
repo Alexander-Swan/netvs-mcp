@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
+using NetVsMcp.Contracts.Build;
 
 namespace NetVsMcp.Vsix;
 
@@ -27,7 +28,7 @@ internal sealed class BuildSolutionResult
 {
     public BuildSolutionResult(BuildStatusInfo status, int lastBuildInfo, string? buildId = null, string? outcome = null,
         string? configuration = null, string? platform = null, string? project = null,
-        NetVsMcp.Contracts.BuildDiagnosticsCapture? diagnostics = null)
+        NetVsMcp.Contracts.Build.BuildDiagnosticsCapture? diagnostics = null)
     {
         Status = status;
         LastBuildInfo = lastBuildInfo;
@@ -42,7 +43,7 @@ internal sealed class BuildSolutionResult
     public string? Platform { get; }
     public string? Project { get; }
     public int LastBuildInfo { get; }
-    public NetVsMcp.Contracts.BuildDiagnosticsCapture? Diagnostics { get; }
+    public NetVsMcp.Contracts.Build.BuildDiagnosticsCapture? Diagnostics { get; }
 }
 
 internal sealed class BuildStatusInfo

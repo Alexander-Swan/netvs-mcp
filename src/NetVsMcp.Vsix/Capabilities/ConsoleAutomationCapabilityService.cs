@@ -11,6 +11,7 @@ using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
 using VsProcess = EnvDTE.Process;
+using NetVsMcp.Contracts.Automation;
 
 namespace NetVsMcp.Vsix;
 

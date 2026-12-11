@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.Services;
 

@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using NetVsMcp.Contracts.Ide;
 
 namespace NetVsMcp.Vsix;
 

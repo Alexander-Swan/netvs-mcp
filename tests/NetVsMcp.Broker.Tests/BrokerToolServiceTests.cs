@@ -3,6 +3,17 @@ using NetVsMcp.Broker.Analytics;
 using NetVsMcp.Contracts;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using NetVsMcp.Contracts.Automation;
+using NetVsMcp.Contracts.Build;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Contracts.Ide;
+using NetVsMcp.Contracts.Interfaces;
+using NetVsMcp.Contracts.Navigation;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Broker.Tests;
 

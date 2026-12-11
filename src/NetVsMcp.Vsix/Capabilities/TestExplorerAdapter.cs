@@ -12,6 +12,8 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix;
 

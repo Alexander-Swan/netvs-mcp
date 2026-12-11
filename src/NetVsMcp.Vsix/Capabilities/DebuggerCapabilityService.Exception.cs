@@ -8,6 +8,7 @@ using Microsoft.VisualStudio.Debugger.Symbols;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix;
 
@@ -25,7 +26,7 @@ internal sealed partial class DebuggerCapabilityService
         var debugger = await GetDebuggerAsync();
         execution.Validate(debugger.CurrentMode.ToString(), request.ExpectedStopId, request.ExpectedGeneration);
         var state = GetDebuggerState(debugger);
-        var wireState = new NetVsMcp.Contracts.DebuggerStateInfo(state.Mode, BreakReason: state.BreakReason,
+        var wireState = new NetVsMcp.Contracts.Debugging.DebuggerStateInfo(state.Mode, BreakReason: state.BreakReason,
             Outcome: state.Outcome, Generation: state.Generation, StopId: state.StopId, ExecutionSequence: state.ExecutionSequence);
         if (state.BreakReason != "exception") return new(wireState, "noException", null, null, "The current pause is not an exception stop.");
         var evidence = exceptions.Read(state);

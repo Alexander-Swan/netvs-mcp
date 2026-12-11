@@ -8,16 +8,17 @@ using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 
 internal interface IDebuggerCapabilityService
 {
-    Task<NetVsMcp.Contracts.BreakpointGroupOperationResult> MutateBreakpointGroupAsync(NetVsMcp.Contracts.BreakpointGroupMutationRequest request, CancellationToken cancellationToken);
-    Task<NetVsMcp.Contracts.DebugExceptionResult> GetExceptionAsync(NetVsMcp.Contracts.DebugExceptionRequest request, CancellationToken cancellationToken);
-    Task<NetVsMcp.Contracts.DebugRunToResult> RunToAsync(NetVsMcp.Contracts.DebugRunToRequest request, CancellationToken cancellationToken);
-    Task<NetVsMcp.Contracts.DebugSourceEvidenceResult> GetSourceEvidenceAsync(NetVsMcp.Contracts.DebugSourceEvidenceRequest request, CancellationToken cancellationToken);
-    Task<NetVsMcp.Contracts.BreakpointDiagnosticsResult> GetBreakpointDiagnosticsAsync(NetVsMcp.Contracts.BreakpointDiagnosticsRequest request, CancellationToken cancellationToken);
+    Task<NetVsMcp.Contracts.Debugging.BreakpointGroupOperationResult> MutateBreakpointGroupAsync(NetVsMcp.Contracts.Debugging.BreakpointGroupMutationRequest request, CancellationToken cancellationToken);
+    Task<NetVsMcp.Contracts.Debugging.DebugExceptionResult> GetExceptionAsync(NetVsMcp.Contracts.Debugging.DebugExceptionRequest request, CancellationToken cancellationToken);
+    Task<NetVsMcp.Contracts.Debugging.DebugRunToResult> RunToAsync(NetVsMcp.Contracts.Debugging.DebugRunToRequest request, CancellationToken cancellationToken);
+    Task<NetVsMcp.Contracts.Debugging.DebugSourceEvidenceResult> GetSourceEvidenceAsync(NetVsMcp.Contracts.Debugging.DebugSourceEvidenceRequest request, CancellationToken cancellationToken);
+    Task<NetVsMcp.Contracts.Debugging.BreakpointDiagnosticsResult> GetBreakpointDiagnosticsAsync(NetVsMcp.Contracts.Debugging.BreakpointDiagnosticsRequest request, CancellationToken cancellationToken);
     Task<DebuggerStateInfo> StartAsync(CancellationToken cancellationToken);
     Task<DebuggerStateInfo> StartWithoutDebuggingAsync(CancellationToken cancellationToken);
     Task<DebuggerStateInfo> RestartAsync(CancellationToken cancellationToken);
@@ -33,7 +34,7 @@ internal interface IDebuggerCapabilityService
     Task<BreakpointEnableResult> SetBreakpointEnabledAsync(BreakpointEnableRequest request, CancellationToken cancellationToken);
     Task<CallStackResult> GetCallStackAsync(CallStackRequest request, CancellationToken cancellationToken);
     Task<DebugSelectFrameResult> SelectFrameAsync(DebugSelectFrameRequest request, CancellationToken cancellationToken);
-    Task<DebugFrameInspectionResult> InspectFrameAsync(NetVsMcp.Contracts.DebugFrameInspectionRequest request, CancellationToken cancellationToken);
+    Task<DebugFrameInspectionResult> InspectFrameAsync(NetVsMcp.Contracts.Debugging.DebugFrameInspectionRequest request, CancellationToken cancellationToken);
     Task<LocalsResult> GetLocalsAsync(CancellationToken cancellationToken);
     Task<EvaluateExpressionResult> EvaluateAsync(EvaluateExpressionRequest request, CancellationToken cancellationToken);
     Task<DebugSetVariableResult> SetVariableAsync(DebugSetVariableRequest request, CancellationToken cancellationToken);
@@ -41,7 +42,7 @@ internal interface IDebuggerCapabilityService
     Task<WatchOperationResult> RemoveWatchAsync(WatchRemoveRequest request, CancellationToken cancellationToken);
     Task<WatchListResult> ListWatchesAsync(WatchListRequest request, CancellationToken cancellationToken);
     Task<DebugThreadListResult> GetThreadsAsync(CancellationToken cancellationToken);
-    Task<NetVsMcp.Contracts.ModuleListResult> ListModulesAsync(NetVsMcp.Contracts.ModuleListRequest request, CancellationToken cancellationToken);
+    Task<NetVsMcp.Contracts.Debugging.ModuleListResult> ListModulesAsync(NetVsMcp.Contracts.Debugging.ModuleListRequest request, CancellationToken cancellationToken);
     Task<DebuggedProcessListResult> ListDebuggedProcessesAsync(CancellationToken cancellationToken);
     Task<LocalProcessListResult> ListLocalProcessesAsync(CancellationToken cancellationToken);
     Task<DebugAttachResult> AttachAsync(DebugAttachRequest request, CancellationToken cancellationToken);

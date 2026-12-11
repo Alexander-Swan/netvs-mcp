@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NetVsMcp.Contracts.Ide;
 
 namespace NetVsMcp.Vsix;
 

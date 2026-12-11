@@ -11,6 +11,7 @@ using NetVsMcp.Contracts;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NetVsMcp.Contracts.Routing;
 
 namespace NetVsMcp.Broker.Services;
 

@@ -1,4 +1,5 @@
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Interfaces;
 
 namespace NetVsMcp.Broker.Services.Sessions.Interfaces;
 

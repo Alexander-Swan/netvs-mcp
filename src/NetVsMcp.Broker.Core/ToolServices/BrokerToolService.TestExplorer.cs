@@ -1,5 +1,8 @@
 using System.Runtime.CompilerServices;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Broker.Services;
 

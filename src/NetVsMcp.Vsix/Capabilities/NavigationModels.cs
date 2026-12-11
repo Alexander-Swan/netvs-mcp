@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Microsoft.CodeAnalysis;
+using NetVsMcp.Contracts.Navigation;
 
 namespace NetVsMcp.Vsix;
 

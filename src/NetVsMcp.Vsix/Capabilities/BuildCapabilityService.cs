@@ -10,6 +10,8 @@ using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.TextManager.Interop;
 using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Contracts.Build;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Vsix;
 
@@ -20,12 +22,12 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
     private readonly AsyncPackage package;
     private TaskProvider? taskProvider;
     private readonly BuildExecutionTracker tracker = new();
-    private readonly NetVsMcp.Contracts.SessionEventBuffer? events;
+    private readonly NetVsMcp.Contracts.Sessions.SessionEventBuffer? events;
     private BuildEvents? buildEvents;
     private SolutionBuild? observedBuild;
     private BuildOutputCapture? buildOutputCapture;
 
-    public BuildCapabilityService(AsyncPackage package, NetVsMcp.Contracts.SessionEventBuffer? events = null)
+    public BuildCapabilityService(AsyncPackage package, NetVsMcp.Contracts.Sessions.SessionEventBuffer? events = null)
     {
         this.package = package;
         this.events = events;

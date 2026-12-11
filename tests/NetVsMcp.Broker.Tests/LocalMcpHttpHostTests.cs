@@ -8,6 +8,16 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using StreamJsonRpc;
+using NetVsMcp.Contracts.Automation;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Diagnostics;
+using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Contracts.Guides;
+using NetVsMcp.Contracts.Interfaces;
+using NetVsMcp.Contracts.Logging;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Routing;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.Tests;
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix;
 

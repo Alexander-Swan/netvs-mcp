@@ -6,6 +6,8 @@ using System.Security.Cryptography;
 using System.Threading;
 using Microsoft.CodeAnalysis.Text;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Editing;
 
 namespace NetVsMcp.Vsix;
 

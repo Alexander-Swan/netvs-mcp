@@ -2,6 +2,12 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Automation;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Interfaces;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Routing;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.Services;
 

@@ -1,11 +1,12 @@
 using System.Threading;
 using System.Threading.Tasks;
+using NetVsMcp.Contracts.Navigation;
 
 namespace NetVsMcp.Vsix;
 
 internal sealed class CodeActionsRpcTarget
 {
-    public Task<CodeActionsApplyResult> CodeActionsRevertAsync(NetVsMcp.Contracts.CodeActionRecoveryRequest request, CancellationToken cancellationToken) =>
+    public Task<CodeActionsApplyResult> CodeActionsRevertAsync(NetVsMcp.Contracts.Navigation.CodeActionRecoveryRequest request, CancellationToken cancellationToken) =>
         codeActions.RevertCodeActionAsync(request, cancellationToken);
     private readonly ICodeActionsCapabilityService codeActions;
 

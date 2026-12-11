@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using ModelContextProtocol.Server;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Navigation;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Tools;
 
 namespace NetVsMcp.Broker.Services;
 

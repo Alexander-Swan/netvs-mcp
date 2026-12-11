@@ -4,6 +4,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix;
 
@@ -29,7 +32,7 @@ internal sealed class TestExplorerCoordinator(ITestExplorerAdapter adapter, Test
     internal Task<TestOperationResult> RunAsync(TestExplorerRequest request, string sourceScope, CancellationToken ct) =>
         ExecuteAsync(request, sourceScope, false, Reserve(request, ct));
 
-    internal async Task<NetVsMcp.Contracts.TestDebugResult> DebugAsync(TestExplorerRequest request, string sourceScope, CancellationToken ct)
+    internal async Task<NetVsMcp.Contracts.Projects.TestDebugResult> DebugAsync(TestExplorerRequest request, string sourceScope, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Filter)) throw new ArgumentException("Test Explorer debug requires an exact native test ID or fully qualified name.");
         ct.ThrowIfCancellationRequested();

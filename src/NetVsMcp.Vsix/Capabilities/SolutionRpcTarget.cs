@@ -1,11 +1,14 @@
 using System.Threading;
 using System.Threading.Tasks;
+using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Contracts.Projects;
 
 namespace NetVsMcp.Vsix;
 
 internal sealed class SolutionRpcTarget
 {
-    public Task<NetVsMcp.Contracts.TestResultPage> TestResultsPageAsync(NetVsMcp.Contracts.TestResultsPageRequest request, CancellationToken cancellationToken) =>
+    public Task<NetVsMcp.Contracts.Testing.TestResultPage> TestResultsPageAsync(NetVsMcp.Contracts.Testing.TestResultsPageRequest request, CancellationToken cancellationToken) =>
         solution.GetTestResultPageAsync(request, cancellationToken);
     private readonly ISolutionCapabilityService solution;
 

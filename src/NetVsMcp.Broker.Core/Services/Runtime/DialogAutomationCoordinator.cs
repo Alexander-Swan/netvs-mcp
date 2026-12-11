@@ -1,4 +1,5 @@
 using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Automation;
 
 namespace NetVsMcp.Broker.Services;
 

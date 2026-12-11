@@ -7,6 +7,10 @@ using System.Text.Json;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts;
 using StreamJsonRpc;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Contracts.Interfaces;
+using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.Tests;
 
