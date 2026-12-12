@@ -116,7 +116,6 @@
         <Grid x:Name="pages">
             <DockPanel Tag="Sessions">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-                    <WrapPanel DockPanel.Dock="Right"><Button Content="Copy endpoint" Tag="CopyMain" /></WrapPanel>
                     <StackPanel>
                         <TextBlock Text="Sessions" Style="{StaticResource PageTitle}" />
                         <TextBlock Text="Visual Studio instances available for automation." Style="{StaticResource Hint}" />
