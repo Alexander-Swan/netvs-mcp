@@ -21,6 +21,7 @@
     <ProjectReference Include="..\NetVsMcp.Hosting.TestHost\NetVsMcp.Hosting.TestHost.csproj" ReferenceOutputAssembly="false" />
     <Using Include="Xunit" />
     <Compile Include="..\NetVsMcp.Broker.Tests\LocalMcpHttpHostTests.cs" Link="LocalMcpHttpHostTests.cs" />
+    <Compile Include="..\NetVsMcp.Broker.Tests\LogTailTests.cs" Link="LogTailTests.cs" />
     <Compile Include="..\NetVsMcp.Broker.Tests\ToolUsageAnalyticsServiceTests.cs" Link="ToolUsageAnalyticsServiceTests.cs" />
     <Compile Include="..\NetVsMcp.Broker.Tests\Analytics\BufferedAnalyticsTests.cs" Link="Analytics/BufferedAnalyticsTests.cs" />
     <Content Include="$(PkgSQLite)\runtimes\win-x86\native\e_sqlite3.dll" Link="x86\e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" />

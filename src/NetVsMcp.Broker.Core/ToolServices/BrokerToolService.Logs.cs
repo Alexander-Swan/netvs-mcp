@@ -12,7 +12,7 @@ internal sealed partial class BrokerToolService
 {
     [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "vs_get_logs", Title = "Get Broker Logs", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Returns recent broker log files with bounded tail text. Compact output. Returns log file entries directly without duplicated filename/directory fields; truncation remains explicit.")]
+    [Description("Returns recent broker log files with bounded tail text. Level filtering searches the recent file window; truncated marks omitted older content. Compact output. Returns log file entries directly without duplicated filename/directory fields; truncation remains explicit.")]
     public ToolResponse<BrokerLogResult> VsGetLogs(int maxFiles = 5, int maxCharsPerFile = 8000, string? minLevel = null)
     {
         if (maxFiles <= 0)
@@ -59,14 +59,46 @@ internal sealed partial class BrokerToolService
 
     private static BrokerLogEntry ReadBrokerLogEntry(FileInfo file, int maxChars, BrokerLogLevel? minLevel)
     {
-        var text = File.ReadAllText(file.FullName);
+        // Bound the input too: audit files can exceed the CLR string limit.
+        // Snapshot the length so an actively appended log cannot extend the read.
+        const int maxWindowBytes = 4 * 1024 * 1024;
+        using var input = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var length = input.Length;
+        System.Text.Encoding encoding;
+        using (var probe = new StreamReader(input, System.Text.Encoding.UTF8, true, 128, leaveOpen: true))
+        {
+            probe.Peek();
+            encoding = probe.CurrentEncoding;
+        }
+        var budget = minLevel is null ? Math.Min(maxWindowBytes, (long)maxChars * 4 + 8) : maxWindowBytes;
+        var start = Math.Max(0, length - budget);
+        var alignment = encoding.CodePage is 12000 or 12001 ? 4 : encoding.CodePage is 1200 or 1201 ? 2 : 1;
+        start -= start % alignment;
+        input.Position = start;
+        var bytes = new byte[(int)(length - start)];
+        var read = 0;
+        while (read < bytes.Length)
+        {
+            var count = input.Read(bytes, read, bytes.Length - read);
+            if (count == 0) break;
+            read += count;
+        }
+        using var window = new MemoryStream(bytes, 0, read);
+        using var reader = new StreamReader(window, encoding, detectEncodingFromByteOrderMarks: start == 0);
+        var text = reader.ReadToEnd();
         if (minLevel is not null)
         {
+            // A seek can land inside a JSON record or a UTF-8 sequence.
+            if (start > 0)
+            {
+                var newline = text.IndexOf('\n');
+                text = newline < 0 ? "" : text.Substring(newline + 1);
+            }
             text = FilterLogTextByLevel(text, minLevel.Value);
         }
 
-        var truncated = text.Length > maxChars;
-        if (truncated)
+        var truncated = start > 0 || text.Length > maxChars;
+        if (text.Length > maxChars)
         {
             text = text.Substring(text.Length - maxChars, maxChars);
         }
@@ -75,7 +107,7 @@ internal sealed partial class BrokerToolService
             file.FullName,
             file.Name,
             new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero),
-            file.Length,
+            length,
             text,
             truncated);
     }
