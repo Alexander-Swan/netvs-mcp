@@ -48,6 +48,11 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             endpoint.Scheme != "http" || !(endpoint.Host == "localhost" ||
             IPAddress.TryParse(endpoint.Host, out var address) && IPAddress.IsLoopback(address)))
             throw new InvalidOperationException("The HTTP endpoint must use a loopback HTTP address.");
+        // Reflection and schema generation are cold-start work. Finish them before
+        // advertising a healthy listener so the first client does not pay that cost.
+        CreateOptions(webAutomation: false, profile: null);
+        CreateOptions(webAutomation: true, profile: null);
+        token.ThrowIfCancellationRequested();
         var next = new EmbedIO.Net.HttpListener();
         var port = endpoint.Port;
         if (port == 0)
