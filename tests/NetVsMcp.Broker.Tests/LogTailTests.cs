@@ -1,4 +1,7 @@
 using System.Text;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using NetVsMcp.Broker.Services;
 using Xunit;
 
@@ -13,6 +16,10 @@ public sealed class LogTailTests
         {
             using (var file = File.Create(path))
             {
+                // Keep a multi-gigabyte boundary fixture cheap and avoid zero-filling
+                // the disk while other tests initialize their UI threads.
+                if (!DeviceIoControl(file.SafeFileHandle, 0x000900C4, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
                 file.SetLength((long)int.MaxValue + 4096);
                 file.Seek(-6, SeekOrigin.End);
                 file.Write(Encoding.UTF8.GetBytes("abcdef"), 0, 6);
@@ -76,4 +83,9 @@ public sealed class LogTailTests
         }
         finally { Directory.Delete(root, recursive: true); }
     }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(SafeFileHandle device, uint code, IntPtr input, uint inputSize,
+        IntPtr output, uint outputSize, out uint returned, IntPtr overlapped);
 }
