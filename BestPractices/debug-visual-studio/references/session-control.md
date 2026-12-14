@@ -1,4 +1,4 @@
-﻿# Debug Session Control
+# Debug Session Control
 
 ```json
 debug_status({ "sessionId": "..." })
@@ -16,4 +16,4 @@ debug_stop({ "sessionId": "..." })
 
 Use `debug_wait_for_break` when you need an immediate debugger snapshot such as call stack, locals, or watches.
 
-Confirm before `debug_stop` unless the user explicitly asked to stop debugging.
+Confirm before `debug_stop` unless stopping was explicitly requested.

@@ -1,12 +1,12 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using EnvDTE;
-using EnvDTE80;
-using Microsoft.VisualStudio.Shell;
-using NetVsMcp.Contracts.Ide;
+using ExecuteCommandRequest = NetVsMcp.Vsix.Capabilities.GeneralIde.ExecuteCommandRequest;
+using ExecuteCommandResult = NetVsMcp.Vsix.Capabilities.GeneralIde.ExecuteCommandResult;
+using ToolWindowRequest = NetVsMcp.Vsix.Capabilities.GeneralIde.ToolWindowRequest;
+using ToolWindowResult = NetVsMcp.Vsix.Capabilities.GeneralIde.ToolWindowResult;
+using WindowActivateRequest = NetVsMcp.Vsix.Capabilities.GeneralIde.WindowActivateRequest;
+using WindowActivateResult = NetVsMcp.Vsix.Capabilities.GeneralIde.WindowActivateResult;
+using WindowListResult = NetVsMcp.Vsix.Capabilities.GeneralIde.WindowListResult;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 

@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using NetVsMcp.Vsix.Capabilities.Debugging.Execution;
+using NetVsMcp.Vsix.Capabilities.Shared;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

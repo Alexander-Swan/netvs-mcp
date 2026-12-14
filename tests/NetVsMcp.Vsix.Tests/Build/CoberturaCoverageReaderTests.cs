@@ -1,10 +1,9 @@
 using System;
 using System.IO;
 using System.Linq;
-using NetVsMcp.Vsix;
-using NetVsMcp.Contracts;
-using NetVsMcp.Contracts.Testing;
-using NetVsMcp.Contracts.Projects;
+using NetVsMcp.Vsix.Capabilities.Build;
+using NetVsMcp.Vsix.Capabilities.Testing;
+using TestOperationResult = NetVsMcp.Vsix.Capabilities.Projects.TestOperationResult;
 
 namespace NetVsMcp.Vsix.Tests.Build;
 

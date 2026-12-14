@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using NetVsMcp.Contracts;
 using NetVsMcp.Contracts.Debugging;
 using NetVsMcp.Contracts.Protocol;
 using NetVsMcp.Contracts.Sessions;

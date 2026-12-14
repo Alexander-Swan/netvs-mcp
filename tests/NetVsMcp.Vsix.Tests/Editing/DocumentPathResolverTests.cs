@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.Sdk.TestFramework;
 using Microsoft.VisualStudio.Shell;
+using NetVsMcp.Vsix.Capabilities.Editing;
 
 namespace NetVsMcp.Vsix.Tests.Editing;
 

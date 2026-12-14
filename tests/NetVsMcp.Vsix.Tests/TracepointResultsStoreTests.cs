@@ -1,8 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using NetVsMcp.Contracts.Debugging;
-using Xunit;
+using NetVsMcp.Vsix.Capabilities.Debugging.Tracepoints;
 
 namespace NetVsMcp.Vsix.Tests;
 

@@ -1,4 +1,4 @@
-﻿# Direct Edits
+# Direct Edits
 
 Use direct mutations when the change should apply immediately:
 
@@ -9,4 +9,4 @@ document_write({ "path": "Project/File.cs", "text": "entire file", "createIfMiss
 document_save({ "path": "Project/File.cs", "sessionId": "..." })
 ```
 
-`saveAfterEdit` and `saveAfterWrite` default to `false`; without them the change can remain in the open editor buffer.
+`saveAfterEdit` and `saveAfterWrite` default to `false`; otherwise edits may remain unsaved in the editor.

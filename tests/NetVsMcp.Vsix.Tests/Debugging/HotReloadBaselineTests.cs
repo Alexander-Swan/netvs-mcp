@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using NetVsMcp.Vsix.Capabilities.Debugging.HotReload;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

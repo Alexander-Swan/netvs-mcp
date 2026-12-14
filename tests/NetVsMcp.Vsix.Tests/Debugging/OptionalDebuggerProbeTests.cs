@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using NetVsMcp.Vsix.Capabilities.Debugging.Inspection;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

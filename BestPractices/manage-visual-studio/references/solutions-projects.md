@@ -1,6 +1,6 @@
-﻿# Solutions, Projects, Files, And References
+# Solutions, Projects, Files, And References
 
-Use `solution_info` for basic state and `solution_overview` when you need solution info, projects, startup project, and heuristic test-project detection in one call.
+Use `solution_info` for basic state and `solution_overview` for solution info, projects, startup project and heuristic test-project detection together.
 
 ```json
 solution_info({ "sessionId": "..." })
@@ -13,8 +13,8 @@ startup_project_get({ "sessionId": "..." })
 startup_project_set({ "projectName": "App.Web", "sessionId": "..." })
 ```
 
-Use the project display name from Solution Explorer, or the unique name from `project_list` if matching is ambiguous.
+Use the Solution Explorer display name; if ambiguous, use `project_list`'s unique name.
 
 `project_add_file` requires an existing file. `project_remove_file` removes the project item but does not delete the file from disk.
 
-`project_add_reference` and `project_remove_reference` accept `referenceType: "assembly"` or `"project"`. Confirm before changing references unless the user explicitly requested it.
+`project_add_reference` and `project_remove_reference` accept `referenceType: "assembly"` or `"project"`. Confirm before changing references unless explicitly requested.

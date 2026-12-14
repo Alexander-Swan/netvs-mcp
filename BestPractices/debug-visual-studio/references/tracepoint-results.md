@@ -8,13 +8,13 @@ tracepoint_data(documentPath: "Order.cs", line: 42, session: "...")
 tracepoint_data(session: "...")
 ```
 
-Choose one selector: group, source file with optional line, or exact breakpoint name. Omit selectors to read the session. Group matching is case-insensitive; an empty group selects ungrouped points. Records include captured group/location, process/thread, debugger generation, sequence and collection time. Historical records remain readable after breakpoint removal. `evaluationError` explains failures to evaluate a message expression; errors are also included in the message text.
+Select one group, file (optional line), or exact breakpoint name; omit selectors for the session. Groups match case-insensitively; an empty group selects ungrouped points. Records retain group/location, process/thread, debugger generation, sequence and collection time after breakpoint removal. `evaluationError` and message text explain expression failures.
 
 Pass `nextSequence` as `afterSequence` for the next page or later hits. `hasMore` means a retained backlog. Default page size is 100; maximum is 500. Reads do not consume records. Sequences persist across debug restarts but reset when VS closes.
 
-`collectionStatus` describes collection readiness; `collectionError` explains unavailable locations. Empty results never prove no hits. Keep one enabled breakpoint at each collected source line; overlapping locations are reported instead of guessing which message/group was hit. Stopping breakpoints retain normal VS behavior.
+`collectionStatus` reports readiness; `collectionError` explains unavailable locations. Empty results never prove no hits. Keep one enabled breakpoint per collected source line; overlaps are reported without guessing message/group identity. Stopping breakpoints behave normally.
 
-The volatile session buffer retains records until explicit cleanup or VS closes, without an additional count or message-length limit. `retainedRecords` and `matchingRecords` expose usage; `truncated` conservatively reports session-wide cleanup after the cursor. Clearing the native Debug pane does not clear retained records.
+The volatile buffer retains records until cleanup or VS closes, without an additional count/message-length limit. `retainedRecords`/`matchingRecords` report usage; `truncated` conservatively marks session-wide cleanup after the cursor. Clearing the Debug pane preserves these records.
 
 ```text
 tracepoint_data_clear(groupName: "pricing", session: "...")
@@ -22,7 +22,7 @@ tracepoint_data_clear(documentPath: "Order.cs", line: 42, session: "...")
 tracepoint_data_clear(all: true, session: "...")
 ```
 
-Clear requires one selector or explicit `all: true`. It deletes stored messages and preserves tracepoints, active collection and sequence cursors. `breakpoint_group_remove` removes tracepoints instead; it does not delete their stored messages.
+Clear requires one selector or `all: true`; it deletes messages while preserving tracepoints, collection and sequence cursors. `breakpoint_group_remove` removes tracepoints but preserves messages.
 
 ## Finish an investigation
 

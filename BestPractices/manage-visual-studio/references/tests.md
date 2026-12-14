@@ -1,6 +1,6 @@
-﻿# Tests
+# Tests
 
-Use test tools when the user wants Visual Studio's test context or a VS-routed test workflow.
+Use test tools for Visual Studio test context or VS-routed workflows.
 
 Existing calls default to the CLI backend. For IDE discovery, execution, owned cancellation, and debugging, explicitly select `backend: "test-explorer"` and follow [Test Explorer backend](test-explorer.md).
 

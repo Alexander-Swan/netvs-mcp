@@ -1,4 +1,4 @@
-﻿# Breakpoints And Tracepoints
+# Breakpoints And Tracepoints
 
 ```json
 breakpoint_set({ "documentPath": "D:\\Work\\App\\Program.cs", "line": 42, "sessionId": "..." })
@@ -10,11 +10,11 @@ breakpoint_group_enable({ "groupName": "scenario-name", "enabled": false, "conti
 breakpoint_group_remove({ "groupName": "scenario-name", "sessionId": "..." })
 ```
 
-Useful `breakpoint_set` options include `condition`, `actionMessage`, `continueAfterAction`, `hitCount`, `hitCountType`, `dependsOnBreakpointName`, and `groupName`.
+`breakpoint_set` options `condition`, `actionMessage`, `continueAfterAction`, `hitCount`, `hitCountType`, `dependsOnBreakpointName`, and `groupName`.
 
-Use `dependsOnBreakpointName` with the exact, unique name of an existing stopping breakpoint to configure Visual Studio's **Only enable when the following breakpoint is hit** relationship. Non-stopping tracepoint prerequisites are currently unsupported. This requires an updated VSIX with native dependency support; unsupported requests fail before creation. `dependencyEnforced: true` confirms the relationship, not whether the prerequisite has fired. Older extensions return a warning when they only retain metadata. Deleting the prerequisite converts native dependents to ordinary breakpoints.
+Use `dependsOnBreakpointName` with the exact, unique name of an existing stopping breakpoint to configure Visual Studio's **Only enable when the following breakpoint is hit** relationship. Non-stopping tracepoint prerequisites are currently unsupported. Requires updated VSIX/native dependency support; unsupported requests fail before creation. `dependencyEnforced: true` confirms the relationship, not whether the prerequisite has fired. Older extensions return a warning when they only retain metadata. Deleting the prerequisite converts native dependents to ordinary breakpoints.
 
-Pass conditions as literal code expressions, not HTML-encoded text: use `count > 3`, `a && b`, and `x => x.Id == id`.
+Pass literal code conditions, not HTML-encoded text: use `count > 3`, `a && b`, and `x => x.Id == id`.
 
 For inspection, prefer a breakpoint on or after the line where the needed values are available. Do not stop before variables are declared and then manually reconstruct their values when stepping or moving the breakpoint would expose the live runtime values.
 
@@ -22,7 +22,7 @@ Group breakpoints created for one investigation. When finished, disable or remov
 
 If a breakpoint does not bind, use `module_list` in break mode to check the loaded binary path and symbol association, then request symbol-search diagnostics if needed. See `modules-symbols.md`; loaded symbols alone do not guarantee a bindable source line.
 
-After breakpoint mutations, re-list breakpoints when you need to confirm the resulting state.
+Re-list after mutations to verify breakpoint state.
 
 Create continuing tracepoints with `tracepoint_set(documentPath: ..., line: ..., message: ..., groupName: ..., filePath: ..., session: ...)`; omit filePath to retain hits in memory. For collected messages, use `tracepoint_data(groupName: ...)` or select a source location. See [tracepoint results](tracepoint-results.md) for collection status, paging and cleanup.
 

@@ -1,18 +1,18 @@
-﻿# Build Visual Studio With NetVsMcp
+# Build Visual Studio With NetVsMcp
 
-Read this entrypoint, then only relevant references. User and project instructions override these defaults.
+Read this entrypoint, then relevant references. User/project instructions take precedence.
 
 ## First Rules
 
-- Use explicit routing when multiple Visual Studio sessions may match.
+- Use explicit routing when multiple VS sessions may match.
 - Prefer `build_and_get_errors` when you need post-build diagnostics.
 - For non-waiting builds, use `build_status`, `errors_list`, or output tools to check progress and results.
-- Confirm before package install/update/uninstall unless the user explicitly requested it.
+- Confirm before package install/update/uninstall unless explicitly requested.
 - Report exit codes/messages from package operations instead of retrying blindly.
 
 ## Reference Files
 
-Pass reference paths as `file` to `netvs_get_best_practices` with this guide's name (or the guide named in the row).
+Read references with `netvs_get_best_practices(guide, file)`; use this guide unless the row names another.
 
 | Task | Read |
 | --- | --- |

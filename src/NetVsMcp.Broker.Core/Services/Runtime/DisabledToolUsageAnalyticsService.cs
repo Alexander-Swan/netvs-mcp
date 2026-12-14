@@ -1,5 +1,4 @@
 using NetVsMcp.Broker.Analytics;
-using NetVsMcp.Contracts;
 using NetVsMcp.Contracts.Analytics;
 
 namespace NetVsMcp.Broker.Services;

@@ -1,6 +1,6 @@
-﻿# Manage Visual Studio With NetVsMcp
+# Manage Visual Studio With NetVsMcp
 
-Read this entrypoint, then only relevant references. User and project instructions override these defaults.
+Read this entrypoint, then relevant references. User/project instructions take precedence.
 
 ## First Rules
 
@@ -9,11 +9,11 @@ Read this entrypoint, then only relevant references. User and project instructio
 - Repeat the chosen explicit routing field on later routed calls; NetVsMcp does not persist a global selection.
 - If no Visual Studio session is registered, infer the target solution and launch Visual Studio with `vs_launch_instance` when available.
 - Prefer focused combo tools such as `vs_context_snapshot`, `solution_overview`, and `test_run_and_get_results` when they match the task.
-- Confirm before broad project/reference/test changes unless the user explicitly requested the mutation.
+- Confirm before broad project/reference/test changes unless explicitly requested.
 
 ## Reference Files
 
-Pass reference paths as `file` to `netvs_get_best_practices` with this guide's name (or the guide named in the row).
+Read references with `netvs_get_best_practices(guide, file)`; use this guide unless the row names another.
 
 | Task | Read |
 | --- | --- |

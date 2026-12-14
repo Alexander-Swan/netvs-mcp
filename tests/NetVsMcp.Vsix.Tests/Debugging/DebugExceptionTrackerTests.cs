@@ -1,4 +1,5 @@
-using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Vsix.Capabilities.Debugging.Exceptions;
+using DebuggerStateInfo = NetVsMcp.Vsix.Capabilities.Debugging.Models.DebuggerStateInfo;
 namespace NetVsMcp.Vsix.Tests.Debugging;
 
 public class DebugExceptionTrackerTests

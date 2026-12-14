@@ -1,3 +1,4 @@
+using NetVsMcp.Vsix.Capabilities.Debugging.Breakpoints;
 namespace NetVsMcp.Vsix.Tests.Debugging;
 
 public class ExistingRunToBreakpointPolicyTests

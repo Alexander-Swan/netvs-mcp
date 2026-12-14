@@ -1,0 +1,54 @@
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using NetVsMcp.Contracts.Debugging;
+
+namespace NetVsMcp.Vsix.Capabilities.Debugging.Tracepoints;
+
+// One queue/consumer per destination; callbacks never perform disk I/O.
+// These tasks run entirely on the thread pool and never depend on the VS UI context.
+#pragma warning disable VSTHRD003
+internal sealed class TracepointFileWriter
+{
+    private readonly BlockingCollection<TracepointRecord> queue = new(4096);
+    private readonly Action<string> report;
+    private readonly Task worker;
+    private readonly string path;
+
+    internal TracepointFileWriter(string path, Action<string> report, Task previous)
+    {
+        this.report = report;
+        this.path = path;
+        worker = Task.Run(async () =>
+        {
+            try
+            {
+                await previous.ConfigureAwait(false);
+                using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                using var writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
+                foreach (var record in queue.GetConsumingEnumerable())
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(record)).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                report("File output failed for '" + path + "': " + ex.Message + ". Capture is incomplete.");
+                // Continue draining so producers cannot accumulate records after a write failure.
+                foreach (var record in queue.GetConsumingEnumerable()) { }
+            }
+        });
+    }
+
+    internal void Enqueue(TracepointRecord record)
+    {
+        if (!queue.TryAdd(record)) report("File output queue overflow for '" + path + "': records were dropped. Capture is incomplete.");
+    }
+
+    internal Task CompleteAsync()
+    {
+        queue.CompleteAdding();
+        return worker;
+    }
+}

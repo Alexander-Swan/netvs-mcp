@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using NetVsMcp.Vsix;
+using NetVsMcp.Vsix.Capabilities.Automation;
+using NetVsMcp.Vsix.Capabilities.WebDebugging;
 
 namespace NetVsMcp.Vsix.Tests.Automation;
 

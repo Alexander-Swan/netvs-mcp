@@ -1,6 +1,8 @@
 using System;
 using Microsoft.VisualStudio.Debugger.Interop;
-using NetVsMcp.Vsix;
+using NetVsMcp.Vsix.Capabilities.Debugging.Breakpoints;
+using NetVsMcp.Vsix.Capabilities.Debugging.Exceptions;
+using NetVsMcp.Vsix.Capabilities.Debugging.Execution;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

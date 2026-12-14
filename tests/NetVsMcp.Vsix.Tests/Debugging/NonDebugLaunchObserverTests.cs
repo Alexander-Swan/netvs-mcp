@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
-using NetVsMcp.Vsix;
+using NetVsMcp.Vsix.Capabilities.Debugging.Execution;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

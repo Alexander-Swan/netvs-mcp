@@ -1,4 +1,3 @@
-using NetVsMcp.Contracts;
 using NetVsMcp.Contracts.Debugging;
 using NetVsMcp.Contracts.Navigation;
 using NetVsMcp.Contracts.Protocol;

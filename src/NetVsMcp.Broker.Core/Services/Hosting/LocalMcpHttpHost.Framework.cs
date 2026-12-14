@@ -8,6 +8,7 @@ using System.Text.Json.Serialization;
 using EmbedIO;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using NetVsMcp.Broker.Core.ToolServices;
 using NetVsMcp.Contracts;
 using NetVsMcp.Contracts.Routing;
 
@@ -223,11 +224,12 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
     {
         var selected = new McpServerPrimitiveCollection<McpServerTool>();
         var descriptors = BrokerToolService.DiscoveryDescriptors.ToDictionary(t => t.Name, StringComparer.Ordinal);
-        foreach (var method in typeof(BrokerToolService).GetMethods())
+        foreach (var targetToolService in tools.ToolInstances)
+        foreach (var method in targetToolService.GetType().GetMethods())
         {
             var attribute = method.GetCustomAttribute<McpServerToolAttribute>();
             if (attribute is null) continue;
-            var tool = McpServerTool.Create(method, tools, new McpServerToolCreateOptions { SerializerOptions = Serializer });
+            var tool = McpServerTool.Create(method, targetToolService, new McpServerToolCreateOptions { SerializerOptions = Serializer });
             var name = tool.ProtocolTool.Name;
             if (McpEndpointRouting.IsWebAutomationTool(name) != webAutomation ||
                 (!webAutomation && descriptors.TryGetValue(name, out var descriptor) && !ToolDiscoveryProfile.Includes(profile, descriptor))) continue;
@@ -245,7 +247,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             ToolCollection = selected,
             ResourceCollection = resources,
             ServerInstructions = selected.Any(t => formatter.Handles(t.ProtocolTool.Name))
-                ? "Tools marked Compact output return reduced JSON without success/value wrappers. Source paths are solution-relative when possible and locations use file:line:column. Call failures set isError and retain an error message and any recovery metadata." : null,
+                ? "Tool results use reduced JSON without success/value wrappers. Source paths are solution-relative when possible and locations use file:line:column. Call failures set isError and retain an error message and any recovery metadata." : null,
             Filters = new McpServerFilters
             {
               Request = new McpRequestFilters

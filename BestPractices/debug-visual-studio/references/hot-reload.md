@@ -1,4 +1,4 @@
-﻿# Hot Reload
+# Hot Reload
 
 ```json
 debug_hot_reload_apply({ "sessionId": "..." })
@@ -10,4 +10,4 @@ When apply-completion notifications are available, a new debug start waits for H
 
 `Success` reflects whether the command ran without throwing and whether the routed Error List is free of high-severity errors afterward. On failure, inspect the returned errors.
 
-This does not verify that the runtime is executing the updated code. When applying changes while paused, evaluations at that same pause can still return the old method's value. Step or continue to a fresh debugger stop before checking the expected value. Choose an advance that is safe for the target; the Hot Reload tool does not resume execution automatically.
+This does not verify updated runtime behavior. When applying changes while paused, evaluations at that same pause can still return the old method's value. Step or continue to a fresh debugger stop before checking the expected value. Advance safely; Hot Reload never resumes execution automatically.

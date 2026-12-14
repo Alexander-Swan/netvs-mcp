@@ -1,4 +1,4 @@
-﻿# Processes And Attach
+# Processes And Attach
 
 ```json
 process_list_local({ "sessionId": "..." })
@@ -18,4 +18,4 @@ debug_attach({ "transport": "SSH", "transportQualifier": "dev-box:22", "processI
 
 Transport names are matched against Visual Studio's registered transport list. Availability depends on installed VS workloads.
 
-Remote transport calls can block on native Visual Studio dialogs, especially unfamiliar SSH host-key or credential prompts. If a remote attach appears to hang or times out, ask the user to check that Visual Studio instance rather than retrying the same call repeatedly.
+Remote transport calls can block on native Visual Studio dialogs, especially unfamiliar SSH host-key or credential prompts. If a remote attach appears to hang or times out, ask the user to check that Visual Studio instance instead of repeating the call.

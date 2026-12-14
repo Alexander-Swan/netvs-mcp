@@ -1,7 +1,9 @@
 using System;
 using System.Threading;
-using NetVsMcp.Vsix;
-using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Vsix.Capabilities.Editing;
+using DocumentMutationResult = NetVsMcp.Vsix.Capabilities.Editing.DocumentMutationResult;
+using EditPreviewRequest = NetVsMcp.Vsix.Capabilities.Editing.EditPreviewRequest;
+using PendingEditInfo = NetVsMcp.Vsix.Capabilities.Editing.PendingEditInfo;
 
 namespace NetVsMcp.Vsix.Tests.Editing;
 

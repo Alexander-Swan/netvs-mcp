@@ -1,9 +1,9 @@
 using System;
 using System.Reflection;
 using System.Threading.Tasks;
-using NetVsMcp.Contracts;
-using StreamJsonRpc;
 using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Vsix.Capabilities.Shared;
+using StreamJsonRpc;
 
 // The tested task is completed directly by the RPC boundary, not a joinable UI operation.
 #pragma warning disable VSTHRD003

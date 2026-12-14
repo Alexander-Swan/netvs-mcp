@@ -1,555 +1,41 @@
-using NetVsMcp.Contracts;
-using NetVsMcp.Broker.Analytics;
-using ModelContextProtocol.Server;
 using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
+using ModelContextProtocol.Server;
+using NetVsMcp.Broker.Services;
+using NetVsMcp.Contracts.Analytics;
+using NetVsMcp.Contracts.Automation;
+using NetVsMcp.Contracts.Build;
 using NetVsMcp.Contracts.Debugging;
-using NetVsMcp.Contracts.Interfaces;
+using NetVsMcp.Contracts.Diagnostics;
+using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Contracts.Guides;
+using NetVsMcp.Contracts.Ide;
 using NetVsMcp.Contracts.Logging;
+using NetVsMcp.Contracts.Navigation;
+using NetVsMcp.Contracts.Projects;
 using NetVsMcp.Contracts.Protocol;
 using NetVsMcp.Contracts.Routing;
 using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Contracts.Testing;
 using NetVsMcp.Contracts.Tools;
 
-namespace NetVsMcp.Broker.Services;
+namespace NetVsMcp.Broker.Core.ToolServices;
 
-[McpServerToolType]
-internal sealed partial class BrokerToolService
+// Aggregates feature services for internal callers; MCP registers the features directly.
+internal sealed class BrokerToolService : BrokerToolServiceBase
 {
-    private const string DocumentPathParameterDescription = "Solution-relative or absolute path; prefer forward slashes.";
-    private const string PathParameterDescription = "Use the argument name path, not documentPath. Solution-relative or absolute path; prefer forward slashes.";
-    private const string OptionalDocumentPathParameterDescription = "Optional solution-relative or absolute path; prefer forward slashes.";
-    private const string DocumentPathsParameterDescription = "Solution-relative or absolute paths; prefer forward slashes.";
-    private const string LineParameterDescription = "1-based line number.";
-    private const string ColumnParameterDescription = "1-based column number.";
+    internal static IReadOnlyList<Type> ToolTypes { get; } = [typeof(Actions.ActionsToolService), typeof(Automation.AutomationToolService), typeof(Build.BuildToolService), typeof(Debugging.DebuggingToolService), typeof(Diagnostics.DiagnosticsToolService), typeof(Discovery.DiscoveryToolService), typeof(Editing.EditingToolService), typeof(Navigation.NavigationToolService), typeof(Projects.ProjectsToolService), typeof(Sessions.SessionsToolService), typeof(Testing.TestingToolService)];
+    internal static IEnumerable<MethodInfo> ToolMethods => ToolTypes.SelectMany(type => type.GetMethods());
 
     private static readonly BrokerToolDescriptor[] ToolDescriptors = CreateToolDescriptors();
+
     internal static IReadOnlyList<BrokerToolDescriptor> DiscoveryDescriptors => ToolDescriptors;
-    private static readonly JsonSerializerOptions UsageSerializerOptions = new(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter() }
-    };
 
-    private static readonly VsCapability[] VisualStudioCapabilities =
-    [
-        VsCapability.Editor,
-        VsCapability.Navigation,
-        VsCapability.Build,
-        VsCapability.Debugger,
-        VsCapability.Diagnostics,
-        VsCapability.Tests,
-        VsCapability.ProjectSystem
-    ];
-
-    private readonly BrokerRuntime _runtime;
-    private readonly DialogAutomationCoordinator _dialogs;
-    private readonly IInspectionResponseFormatter _inspectionResponseFormatter;
-
-    public BrokerToolService(BrokerRuntime runtime, IInspectionResponseFormatter inspectionResponseFormatter)
-    {
-        _runtime = runtime;
-        _dialogs = runtime.Dialogs;
-        _inspectionResponseFormatter = inspectionResponseFormatter;
-    }
-
-    internal BrokerToolService(BrokerRuntime runtime, IDialogAutomationService dialogs)
-        : this(runtime, new InspectionResponseFormatter())
-    {
-        _dialogs = new DialogAutomationCoordinator(dialogs);
-    }
-
-    private const string SessionSelectorDescription = "Session ID, exact solution name, or full solution path. Omit for normal active/single-session routing. Ambiguous matches require a unique session ID.";
-
-    // Opt-in adapter: tools can migrate independently while legacy routing remains unchanged.
-    private Task<ToolResponse<T>> WithSessionSelector<T>(string? session, Func<string?, Task<ToolResponse<T>>> operation)
-    {
-        if (session is null) return operation(null);
-        if (string.IsNullOrWhiteSpace(session))
-            return Task.FromResult(FailWithCode<T>("session must be a session ID, solution name, or full solution path.", ToolErrorCodes.InvalidRequest));
-        var route = _runtime.Sessions.ResolveSelector(session);
-        if (!route.Success || route.Session is null)
-            return Task.FromResult(FailWithCode<T>((route.Message ?? "Unable to select session.") +
-                " Call vs_list_sessions and pass session with a unique session ID.", ToolErrorCodes.SessionRoutingFailed));
-        return operation(route.Session.SessionId);
-    }
-
-    private static RoutingTarget? CreateTarget(
-        string? sessionId,
-        string? solutionName,
-        string? solutionPath,
-        int? processId = null,
-        string? workspacePath = null,
-        string? rootPath = null)
-    {
-        if (StringGuard.IsNullOrWhiteSpace(sessionId) &&
-            StringGuard.IsNullOrWhiteSpace(solutionName) &&
-            StringGuard.IsNullOrWhiteSpace(solutionPath) &&
-            processId is null &&
-            StringGuard.IsNullOrWhiteSpace(workspacePath) &&
-            StringGuard.IsNullOrWhiteSpace(rootPath))
-        {
-            return null;
-        }
-
-        return new RoutingTarget(
-            NormalizeOptional(sessionId),
-            NormalizeOptional(solutionName),
-            NormalizeOptional(solutionPath),
-            processId,
-            NormalizeOptional(workspacePath),
-            NormalizeOptional(rootPath));
-    }
-    private static string? NormalizeOptional(string? value)
-    {
-        return StringGuard.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    }
-    private static bool PathsEqual(string? left, string right)
-    {
-        if (StringGuard.IsNullOrWhiteSpace(left))
-        {
-            return false;
-        }
-
-        try
-        {
-            if (Path.IsPathRooted(left) && Path.IsPathRooted(right))
-            {
-                return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
-            }
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-        }
-
-        return string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(Path.GetFileName(left), Path.GetFileName(right), StringComparison.OrdinalIgnoreCase);
-    }
-    private static string? GetRoutableWorkspacePath(string? path)
-    {
-        if (StringGuard.IsNullOrWhiteSpace(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            return Path.IsPathRooted(path.Trim()) ? path.Trim() : null;
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return null;
-        }
-    }
-    private static string? GetInferredWorkspacePath(
-        string? path,
-        string? sessionId,
-        string? solutionName,
-        string? solutionPath)
-    {
-        return HasRoutingFields(sessionId, solutionName, solutionPath)
-            ? null
-            : GetRoutableWorkspacePath(path);
-    }
-    private static bool HasRoutingFields(
-        string? sessionId,
-        string? solutionName,
-        string? solutionPath,
-        int? processId = null,
-        string? workspacePath = null,
-        string? rootPath = null)
-    {
-        return !StringGuard.IsNullOrWhiteSpace(sessionId) ||
-            !StringGuard.IsNullOrWhiteSpace(solutionName) ||
-            !StringGuard.IsNullOrWhiteSpace(solutionPath) ||
-            processId is not null ||
-            !StringGuard.IsNullOrWhiteSpace(workspacePath) ||
-            !StringGuard.IsNullOrWhiteSpace(rootPath);
-    }
-    private static string? ValidateRequiredPath(string? path)
-    {
-        if (path is null)
-        {
-            return MissingRequiredParameter("path");
-        }
-
-        return StringGuard.IsNullOrWhiteSpace(path)
-            ? "Path is required."
-            : null;
-    }
-    private static string MissingRequiredParameter(string parameterName) =>
-        $"Mandatory parameter '{parameterName}' was not provided by the agent.";
-    private static string? ValidatePosition(int line, int column)
-    {
-        if (line < 1)
-        {
-            return "Line must be greater than zero.";
-        }
-
-        return column < 1
-            ? "Column must be greater than zero."
-            : null;
-    }
-    private static string? ValidatePosition(int? line, int? column)
-    {
-        if (line is null)
-        {
-            return MissingRequiredParameter("line");
-        }
-
-        if (column is null)
-        {
-            return MissingRequiredParameter("column");
-        }
-
-        return ValidatePosition(line.Value, column.Value);
-    }
-    private static string? ValidateRange(
-        int startLine,
-        int startColumn,
-        int endLine,
-        int endColumn)
-    {
-        if (ValidatePosition(startLine, startColumn) is { } startValidation)
-        {
-            return startValidation;
-        }
-
-        if (ValidatePosition(endLine, endColumn) is { } endValidation)
-        {
-            return endValidation;
-        }
-
-        if (endLine < startLine || (endLine == startLine && endColumn < startColumn))
-        {
-            return "End position must be greater than or equal to start position.";
-        }
-
-        return null;
-    }
-    private static string? ValidateCodePosition(
-        string? documentPath,
-        int line,
-        int column)
-    {
-        if (StringGuard.IsNullOrWhiteSpace(documentPath))
-        {
-            return "Document path is required.";
-        }
-
-        return ValidatePosition(line, column);
-    }
-
-    private static ToolResponse<T> ToToolResponse<T>(
-        VsSessionDispatchResult<ToolResponse<T>> dispatch)
-    {
-        if (!dispatch.Success)
-        {
-            return new ToolResponse<T>(
-                false,
-                default,
-                dispatch.Message,
-                CreateFailureMetadata(dispatch));
-        }
-
-        return dispatch.Value ?? ToolResponse<T>.Fail("Visual Studio session returned no response.");
-    }
-
-    private static ToolResponse<T> FailWithCode<T>(string message, string errorCode)
-    {
-        var metadata = new Dictionary<string, string>
-        {
-            ["error_code"] = errorCode
-        };
-        AddNextActions(metadata, CreateErrorCodeNextActions(errorCode, message));
-        return new ToolResponse<T>(false, default, message, metadata);
-    }
-
-    private ToolResponse<T> ToValueToolResponse<T>(
-        VsSessionDispatchResult<T> dispatch)
-    {
-        if (!dispatch.Success)
-        {
-            if (dispatch.FailureReason == VsSessionDispatchFailureReason.DialogBlocked && dispatch.Session is { } session)
-            {
-                var state = _runtime.DialogOperations.ModalState(session, dispatch.Dialogs!, dispatch.OperationId);
-                object? value = typeof(T) == typeof(DebuggerStateInfo) ? state :
-                    typeof(T) == typeof(DebugSnapshotResult) ? new DebugSnapshotResult(state, null, null, null) : null;
-                if (value is T modal)
-                    return ToolResponse<T>.Ok(modal, dispatch.Message);
-            }
-            return new ToolResponse<T>(
-                false,
-                default,
-                dispatch.Message,
-                CreateFailureMetadata(dispatch));
-        }
-
-        if (dispatch.Value is null)
-        {
-            return ToolResponse<T>.Fail("Visual Studio session returned no response.");
-        }
-
-        return ToolResponse<T>.Ok(dispatch.Value);
-    }
-
-    private async Task<ToolResponse<T>> DispatchValueAsync<T>(
-        string? sessionId,
-        string? solutionName,
-        string? solutionPath,
-        Func<IVisualStudioSessionRpc, CancellationToken, Task<T>> operation,
-        CancellationToken cancellationToken,
-        string? workspacePath = null,
-        string? rootPath = null,
-        object? requestPayload = null,
-        [CallerMemberName] string toolName = "",
-        string? unsupportedByVsixMessage = null,
-        bool includeContext = false)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        var target = CreateTarget(
-            sessionId,
-            solutionName,
-            solutionPath,
-            workspacePath: GetInferredWorkspacePath(workspacePath, sessionId, solutionName, solutionPath),
-            rootPath: rootPath);
-        var dispatch = await _runtime.Dispatcher.DispatchAsync(
-            target,
-            operation,
-            cancellationToken);
-
-        var response = ToValueToolResponse(dispatch);
-        response = _inspectionResponseFormatter.Format(response, includeContext, dispatch.Session?.SolutionPath);
-        if (unsupportedByVsixMessage is not null && dispatch.FailureReason == VsSessionDispatchFailureReason.UnsupportedByVsix)
-        {
-            var metadata = response.Metadata?.ToDictionary(pair => pair.Key, pair => pair.Value) ?? new Dictionary<string, string>();
-            metadata["nextActions"] = unsupportedByVsixMessage;
-            response = response with { Message = unsupportedByVsixMessage, Metadata = metadata };
-        }
-        response = NormalizeActionResponse(response, dispatch.Session?.SessionId, toolName == nameof(CodeActionsRevert));
-        stopwatch.Stop();
-        AuditToolResult(
-            toolName,
-            target,
-            response.Success,
-            dispatch.Session?.SessionId,
-            response.Message,
-            dispatch.FailureReason.ToString(),
-            requestPayload: requestPayload ?? target,
-            responsePayload: response,
-            duration: stopwatch.Elapsed);
-        return response;
-    }
-
-    private void AuditToolResult(
-        string toolName,
-        RoutingTarget? target,
-        bool success,
-        string? selectedSessionId,
-        string? message,
-        string? failureReason = null,
-        BrokerLogLevel? level = null,
-        object? requestPayload = null,
-        object? responsePayload = null,
-        TimeSpan? duration = null)
-    {
-        RecordUsageAnalytics(
-            toolName,
-            success,
-            requestPayload,
-            responsePayload ?? message,
-            duration);
-
-        try
-        {
-            var effectiveLevel = level ?? (success ? BrokerLogLevel.Info : BrokerLogLevel.Error);
-            if (effectiveLevel < _runtime.MinimumLogLevel)
-            {
-                return;
-            }
-
-            _runtime.AuditLog.RecordToolCall(new AuditToolCall(
-                TimestampUtc: DateTimeOffset.UtcNow,
-                ToolName: ToMcpToolName(toolName),
-                Success: success,
-                SessionId: selectedSessionId ?? target?.SessionId,
-                SolutionName: target?.SolutionName,
-                SolutionPath: target?.SolutionPath,
-                FailureReason: success ? null : NormalizeFailureReason(failureReason),
-                Message: TruncateAuditMessage(message),
-                Level: effectiveLevel));
-        }
-        catch (Exception ex)
-        {
-            Trace.WriteLine($"NetVsMcp audit logging failed: {ex}");
-        }
-    }
-
-    private void RecordUsageAnalytics(
-        string methodName,
-        bool success,
-        object? requestPayload,
-        object? responsePayload,
-        TimeSpan? duration)
-    {
-        try
-        {
-            if (!_runtime.UsageAnalyticsEnabled)
-            {
-                return;
-            }
-
-            var toolName = ToMcpToolName(methodName);
-            var descriptor = ToolDescriptors.FirstOrDefault(tool => string.Equals(tool.Name, toolName, StringComparison.Ordinal));
-            var requestChars = EstimateSerializedChars(requestPayload);
-            var responseChars = EstimateSerializedChars(responsePayload);
-            var estimatedRequestTokens = EstimateTokens(requestChars);
-            var estimatedResponseTokens = EstimateTokens(responseChars);
-            _runtime.UsageAnalytics.Record(new ToolUsageRecord(
-                TimestampUtc: DateTimeOffset.UtcNow,
-                AppVersion: _runtime.Version,
-                ToolName: toolName,
-                Category: descriptor?.Category ?? BrokerToolCategory.Broker,
-                Endpoint: descriptor?.McpEndpointPath ?? McpEndpointRouting.ResolveEndpointPath(toolName),
-                Success: success,
-                RequestChars: requestChars,
-                ResponseChars: responseChars,
-                EstimatedRequestTokens: estimatedRequestTokens,
-                EstimatedResponseTokens: estimatedResponseTokens,
-                EstimatedTotalTokens: estimatedRequestTokens + estimatedResponseTokens,
-                DurationMs: duration is null ? 0 : Math.Max(0, (long)Math.Ceiling(duration.Value.TotalMilliseconds))));
-        }
-        catch (Exception ex)
-        {
-            Trace.WriteLine($"NetVsMcp usage analytics recording failed: {ex}");
-        }
-    }
-
-    private static long EstimateSerializedChars(object? payload)
-    {
-        if (payload is null)
-        {
-            return 0;
-        }
-
-        try
-        {
-            return JsonSerializer.Serialize(payload, UsageSerializerOptions).Length;
-        }
-        catch (Exception ex) when (ex is NotSupportedException or JsonException)
-        {
-            return payload.ToString()?.Length ?? 0;
-        }
-    }
-
-    private static long EstimateTokens(long characters) =>
-        characters <= 0 ? 0 : (long)Math.Ceiling(characters / 4.0);
-
-    private ToolResponse<T> AuditLocalFailure<T>(
-        string toolName,
-        string? sessionId,
-        string? solutionName,
-        string? solutionPath,
-        string message)
-    {
-        var target = CreateTarget(sessionId, solutionName, solutionPath);
-        AuditToolResult(
-            toolName,
-            target,
-            success: false,
-            selectedSessionId: null,
-            message,
-            failureReason: "InvalidRequest",
-            level: BrokerLogLevel.Warning);
-        return ToolResponse<T>.Fail(message);
-    }
-
-    private ToolResponse<T> AuditBrokerFailure<T>(
-        string toolName,
-        string message,
-        object? requestPayload = null,
-        BrokerLogLevel? level = null)
-    {
-        var response = FailWithCode<T>(message, ToolErrorCodes.BrokerError);
-        AuditToolResult(
-            toolName,
-            null,
-            success: false,
-            selectedSessionId: null,
-            response.Message,
-            failureReason: "BrokerFailure",
-            level: level,
-            requestPayload: requestPayload,
-            responsePayload: response);
-        return response;
-    }
-
-    private ToolResponse<T> AuditBrokerException<T>(
-        string toolName,
-        Exception exception,
-        object? requestPayload = null,
-        BrokerLogLevel? level = null) =>
-        AuditBrokerFailure<T>(toolName, $"{toolName} failed: {exception.Message}", requestPayload, level: level);
-
-    private static string? NormalizeFailureReason(string? failureReason)
-    {
-        return StringGuard.IsNullOrWhiteSpace(failureReason) || failureReason == "None"
-            ? null
-            : failureReason;
-    }
-
-    private static bool IsDocumentNotFoundFailure(string? message)
-    {
-        return !StringGuard.IsNullOrWhiteSpace(message)
-            && (message.Contains("Document was not found on disk", StringComparison.OrdinalIgnoreCase)
-                || message.Contains("Document was not found in the live Visual Studio workspace", StringComparison.OrdinalIgnoreCase)
-                || message.Contains("E_INVALIDARG", StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static string? TruncateAuditMessage(string? message)
-    {
-        const int maxLength = 500;
-        if (StringGuard.IsNullOrEmpty(message) || message.Length <= maxLength)
-        {
-            return message;
-        }
-
-        return message[..maxLength];
-    }
-
-    private static string ToMcpToolName(string methodName)
-    {
-        if (StringGuard.IsNullOrWhiteSpace(methodName))
-        {
-            return "unknown";
-        }
-
-        var chars = new List<char>(methodName.Length + 8);
-        for (var index = 0; index < methodName.Length; index++)
-        {
-            var character = methodName[index];
-            if (char.IsUpper(character) && index > 0)
-            {
-                chars.Add('_');
-            }
-
-            chars.Add(char.ToLowerInvariant(character));
-        }
-
-        return new string([.. chars]);
-    }
 
     private static BrokerToolDescriptor[] CreateToolDescriptors()
     {
-        return typeof(BrokerToolService)
-            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+        return ToolMethods
             .Select(method => new
             {
                 Method = method,
@@ -586,209 +72,1359 @@ internal sealed partial class BrokerToolService
             .ToArray();
     }
 
-    internal static IReadOnlyDictionary<string, string> CreateRouteFailureMetadata(RouteResult route)
-    {
-        var metadata = new Dictionary<string, string>
-        {
-            ["error_code"] = ToolErrorCodes.SessionRoutingFailed,
-            ["failureReason"] = route.FailureReason.ToString()
-        };
+    internal Actions.ActionsToolService Actions { get; }
+    internal Automation.AutomationToolService Automation { get; }
+    internal Build.BuildToolService Build { get; }
+    internal Debugging.DebuggingToolService Debugging { get; }
+    internal Diagnostics.DiagnosticsToolService Diagnostics { get; }
+    internal Discovery.DiscoveryToolService Discovery { get; }
+    internal Editing.EditingToolService Editing { get; }
+    internal Navigation.NavigationToolService Navigation { get; }
+    internal Projects.ProjectsToolService Projects { get; }
+    internal Sessions.SessionsToolService Sessions { get; }
+    internal Testing.TestingToolService Testing { get; }
+    internal IReadOnlyList<object> ToolInstances => [Actions, Automation, Build, Debugging, Diagnostics, Discovery, Editing, Navigation, Projects, Sessions, Testing];
 
-        AddCandidateMetadata(metadata, route.Candidates);
-        AddNextActions(metadata, CreateRouteFailureNextActions(route.FailureReason));
-        return metadata;
+    public BrokerToolService(BrokerRuntime runtime, IInspectionResponseFormatter inspectionResponseFormatter)
+        : base(runtime, inspectionResponseFormatter)
+    {
+        Actions = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Automation = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Build = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Debugging = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Diagnostics = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Discovery = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Editing = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Navigation = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Projects = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Sessions = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Testing = new(this, runtime, inspectionResponseFormatter, _dialogs);
     }
 
-    internal static IReadOnlyDictionary<string, string> CreateFailureMetadata<T>(
-        VsSessionDispatchResult<T> dispatch)
+    internal BrokerToolService(BrokerRuntime runtime, IDialogAutomationService dialogs)
+        : base(runtime, new InspectionResponseFormatter(), new DialogAutomationCoordinator(dialogs))
     {
-        var metadata = new Dictionary<string, string>
-        {
-            ["error_code"] = MapDispatchFailureToErrorCode(dispatch.FailureReason),
-            ["failureReason"] = dispatch.FailureReason.ToString()
-        };
-
-        if (dispatch.Session is not null)
-        {
-            metadata["sessionId"] = dispatch.Session.SessionId;
-        }
-
-        if (dispatch.OperationId is not null)
-        {
-            metadata["operationId"] = dispatch.OperationId;
-            metadata["originalOperationRunning"] = "true";
-            metadata["dialogs"] = JsonSerializer.Serialize(dispatch.Dialogs, UsageSerializerOptions);
-        }
-
-        if (dispatch.Candidates.Count > 0)
-        {
-            AddCandidateMetadata(metadata, dispatch.Candidates);
-        }
-
-        AddNextActions(metadata, CreateDispatchFailureNextActions(dispatch.FailureReason));
-        return metadata;
+        var inspectionResponseFormatter = _inspectionResponseFormatter;
+        Actions = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Automation = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Build = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Debugging = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Diagnostics = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Discovery = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Editing = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Navigation = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Projects = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Sessions = new(this, runtime, inspectionResponseFormatter, _dialogs);
+        Testing = new(this, runtime, inspectionResponseFormatter, _dialogs);
     }
 
-    internal static string MapDispatchFailureToErrorCode(VsSessionDispatchFailureReason reason)
-    {
-        return reason switch
-        {
-            VsSessionDispatchFailureReason.StaleSession or
-            VsSessionDispatchFailureReason.MissingConnection => ToolErrorCodes.SessionNotConnected,
-            VsSessionDispatchFailureReason.RpcFailure => ToolErrorCodes.RpcFailure,
-            VsSessionDispatchFailureReason.UnsupportedByVsix => ToolErrorCodes.UnsupportedByVsix,
-            VsSessionDispatchFailureReason.OperationTimedOut => ToolErrorCodes.OperationTimedOut,
-            VsSessionDispatchFailureReason.DialogBlocked => ToolErrorCodes.DialogBlocked,
-            VsSessionDispatchFailureReason.MutationConflict => ToolErrorCodes.MutationConflict,
-            VsSessionDispatchFailureReason.InvalidRequest => ToolErrorCodes.InvalidRequest,
-            VsSessionDispatchFailureReason.StaleDebuggerContext => ToolErrorCodes.StaleDebuggerContext,
-            VsSessionDispatchFailureReason.StaleAction => ToolErrorCodes.StaleAction,
-            VsSessionDispatchFailureReason.FeatureUnavailable => ToolErrorCodes.FeatureUnavailable,
-            VsSessionDispatchFailureReason.HistoryUnavailable => ToolErrorCodes.HistoryUnavailable,
-            VsSessionDispatchFailureReason.InspectionUnavailable => ToolErrorCodes.InspectionUnavailable,
-            _ => ToolErrorCodes.SessionRoutingFailed
-        };
-    }
+    public Task<ToolResponse<CodeActionsApplyResult>> CodeActionsPreview(string documentPath, int line, int column,
+        string actionId, int? endLine = null, int? endColumn = null,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Actions.CodeActionsPreview(documentPath, line, column, actionId, endLine, endColumn, sessionId, solutionName, solutionPath, cancellationToken);
 
-    private static string? CreateErrorCodeNextActions(string errorCode, string message)
-    {
-        return errorCode switch
-        {
-            ToolErrorCodes.InvalidRequest when TryExtractMissingParameter(message, out var parameter) =>
-                $"Retry the tool call with the required `{parameter}` parameter.",
-            ToolErrorCodes.InvalidRequest =>
-                "Check the tool schema and retry with valid arguments.",
-            ToolErrorCodes.BrokerError =>
-                "Call `netvs_doctor` and inspect broker logs with `vs_get_logs` if the failure persists.",
-            ToolErrorCodes.ProtocolMismatch =>
-                "Update or reinstall the NetVsMcp Visual Studio extension so the VSIX and broker use compatible RPC versions.",
-            ToolErrorCodes.UnsupportedByVsix =>
-                "Reinstall or update the NetVsMcp Visual Studio extension, then restart Visual Studio.",
-            ToolErrorCodes.OperationTimedOut =>
-                "Check whether Visual Studio is busy or blocked, then retry; use a narrower target or smaller request when possible.",
-            ToolErrorCodes.SessionNotConnected =>
-                "Call `vs_list_sessions` to confirm the target session is connected, then retry with `sessionId` or reopen Visual Studio.",
-            ToolErrorCodes.SessionRoutingFailed =>
-                "Call `vs_list_sessions`, then retry with `sessionId`, `solutionPath`, or `solutionName`.",
-            ToolErrorCodes.RpcFailure or ToolErrorCodes.VisualStudioError =>
-                "Check Visual Studio for modal dialogs or extension errors; call `vs_get_logs` if the failure persists.",
-            _ => null
-        };
-    }
+    public Task<ToolResponse<CodeActionsApplyResult>> CodeActionsRevert(string recoveryId,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Actions.CodeActionsRevert(recoveryId, sessionId, solutionName, solutionPath, cancellationToken);
 
-    private static string CreateRouteFailureNextActions(RouteFailureReason reason)
-    {
-        return reason switch
-        {
-            RouteFailureReason.NoRegisteredSessions =>
-                "Open Visual Studio with the NetVsMcp extension enabled, then call `vs_list_sessions` or `netvs_doctor`.",
-            RouteFailureReason.Ambiguous =>
-                "Call `vs_list_sessions`, choose the intended session, then retry with `sessionId`, `solutionPath`, or `solutionName`.",
-            RouteFailureReason.SessionNotFound =>
-                "Call `vs_list_sessions` to get current session IDs, then retry with a valid `sessionId`.",
-            RouteFailureReason.ProcessIdNotFound =>
-                "Call `vs_list_sessions` to get current process IDs, then retry with a valid `sessionId`.",
-            RouteFailureReason.SolutionPathNotFound =>
-                "Call `vs_list_sessions` to inspect open solution paths, then retry with the exact `solutionPath`.",
-            RouteFailureReason.SolutionNameNotFound =>
-                "Call `vs_list_sessions` to inspect open solution names, then retry with the exact `solutionName` or `sessionId`.",
-            RouteFailureReason.WorkspacePathNotFound =>
-                "Call `vs_list_sessions` to inspect open solutions, then retry with an explicit `solutionPath`, `sessionId`, or `solutionName`.",
-            _ =>
-                "Call `vs_list_sessions`, then retry with explicit routing fields."
-        };
-    }
+    public Task<ToolResponse<EditPreviewResult>> EditPreview(
 
-    private static string CreateDispatchFailureNextActions(VsSessionDispatchFailureReason reason)
-    {
-        return reason switch
-        {
-            VsSessionDispatchFailureReason.StaleDebuggerContext =>
-                "Read debug_status or debug_snapshot for the current generation and stopId, then repeat only the inspection against that context. Do not replay an execution command.",
-            VsSessionDispatchFailureReason.StaleAction =>
-                "List code actions again for the current source, review a fresh preview, and use its new actionId. Do not replay an expired or previously applied action.",
-            VsSessionDispatchFailureReason.FeatureUnavailable =>
-                "Inspect the returned unsupported reason; choose a supported engine/backend alternative rather than retrying the same unsupported query.",
-            VsSessionDispatchFailureReason.HistoryUnavailable =>
-                "The requested result is unknown, expired, evicted, or lost after restart. Reconcile current IDE/test state; do not replay a mutation merely to recover its output.",
-            VsSessionDispatchFailureReason.InspectionUnavailable =>
-                "Read debug_status or use debug_wait_for_break for bounded read-only frame readiness. Use include: [] for state-only inspection. The engine may not expose frames for this pause; do not replay Continue, Step, launch, or attach.",
-            VsSessionDispatchFailureReason.InvalidRequest =>
-                "Correct the invalid arguments described in the message and retry using the tool schema.",
-            VsSessionDispatchFailureReason.MutationConflict =>
-                "Inspect session_automation_control and the original operation status. Wait for active work to finish or resume paused automation before retrying. No new command was sent.",
-            VsSessionDispatchFailureReason.DialogBlocked =>
-                "Read the returned dialogs, choose an enabled button consistent with the user's task, and call dialog_respond with its dialogId, buttonId, and sessionId. Then call debug_status with sessionId and operationId to inspect the original outcome. Do not repeat the original command. Call dialog_list only if the dialog changed or its IDs are rejected.",
-            VsSessionDispatchFailureReason.NoRegisteredSessions =>
-                "Open Visual Studio with the NetVsMcp extension enabled, then call `vs_list_sessions` or `netvs_doctor`.",
-            VsSessionDispatchFailureReason.AmbiguousTarget =>
-                "Call `vs_list_sessions`, choose the intended session, then retry with `sessionId`, `solutionPath`, or `solutionName`.",
-            VsSessionDispatchFailureReason.SessionNotFound =>
-                "Call `vs_list_sessions` to get current sessions, then retry with a valid `sessionId`, `solutionPath`, or `solutionName`.",
-            VsSessionDispatchFailureReason.SolutionPathNotFound =>
-                "Call `vs_list_sessions` to inspect open solution paths, then retry with the exact `solutionPath`.",
-            VsSessionDispatchFailureReason.SolutionNameNotFound =>
-                "Call `vs_list_sessions` to inspect open solution names, then retry with the exact `solutionName` or `sessionId`.",
-            VsSessionDispatchFailureReason.StaleSession =>
-                "Call `vs_list_sessions` to choose a connected session, or reopen Visual Studio if the target session has exited.",
-            VsSessionDispatchFailureReason.MissingConnection =>
-                "Call `vs_list_sessions` to confirm the session is connected; if it remains disconnected, restart Visual Studio or run `netvs_doctor`.",
-            VsSessionDispatchFailureReason.UnsupportedByVsix =>
-                "Reinstall or update the NetVsMcp Visual Studio extension, then restart Visual Studio.",
-            VsSessionDispatchFailureReason.OperationTimedOut =>
-                "Check whether Visual Studio is busy or blocked, then retry; use a narrower target or smaller request when possible.",
-            VsSessionDispatchFailureReason.RpcFailure =>
-                "Check Visual Studio for modal dialogs or extension errors; call `vs_get_logs` if the failure persists.",
-            _ =>
-                "Call `vs_list_sessions`, then retry with explicit routing fields."
-        };
-    }
+        string? operation = null,
 
-    private static void AddNextActions(IDictionary<string, string> metadata, string? nextActions)
-    {
-        if (!StringGuard.IsNullOrWhiteSpace(nextActions))
-        {
-            metadata["nextActions"] = nextActions;
-        }
-    }
+        string? path = null,
 
-    private static bool TryExtractMissingParameter(string message, out string parameter)
-    {
-        var match = Regex.Match(message, @"(?:Mandatory parameter|Parameter) '([^']+)'", RegexOptions.IgnoreCase);
-        if (match.Success)
-        {
-            parameter = match.Groups[1].Value;
-            return true;
-        }
+        string? text = null,
+        bool createIfMissing = false,
+        bool saveAfterEdit = false,
 
-        parameter = string.Empty;
-        return false;
-    }
+        int line = 0,
 
-    private static void AddCandidateMetadata(
-        IDictionary<string, string> metadata,
-        IReadOnlyCollection<VsSessionInfo> candidates)
-    {
-        if (candidates.Count == 0)
-        {
-            return;
-        }
+        int column = 0,
 
-        metadata["candidateCount"] = candidates.Count.ToString();
-        metadata["candidateSessionIds"] = string.Join(",", candidates.Select(candidate => candidate.SessionId));
-        metadata["candidateProcessIds"] = string.Join(",", candidates.Select(candidate => candidate.ProcessId));
-        metadata["candidateSolutionNames"] = string.Join(",", candidates.Select(candidate => candidate.SolutionName ?? string.Empty));
-        metadata["candidateSolutionPaths"] = string.Join("|", candidates.Select(candidate => candidate.SolutionPath ?? string.Empty));
-        metadata["candidateActiveWindow"] = string.Join(",", candidates.Select(candidate => candidate.IsActiveWindow.ToString()));
-        metadata["candidateLastSeenUtc"] = string.Join(",", candidates.Select(candidate => candidate.LastSeenUtc.ToString("O")));
-    }
+        int startLine = 0,
+
+        int startColumn = 0,
+
+        int endLine = 0,
+
+        int endColumn = 0,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Actions.EditPreview(operation, path, text, createIfMissing, saveAfterEdit, line, column, startLine, startColumn, endLine, endColumn, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<EditDecisionResult>> EditApprove(
+        string? editId = null,
+        bool saveAfterApply = false,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Actions.EditApprove(editId, saveAfterApply, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<EditDecisionResult>> EditReject(
+        string? editId = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Actions.EditReject(editId, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<PendingEditListResult>> EditListPending(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Actions.EditListPending(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> ConsoleRead(string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.ConsoleRead(target, timeoutMilliseconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> ConsoleSend(string text, string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.ConsoleSend(text, target, timeoutMilliseconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> ConsoleGetInfo(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.ConsoleGetInfo(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiCaptureWindow(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiCaptureWindow(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiCaptureRegion(int x, int y, int width, int height, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiCaptureRegion(x, y, width, height, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiSnapshot(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiSnapshot(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiGetTree(string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiGetTree(target, timeoutMilliseconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiFindElements( string? selector = null, string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiFindElements(selector, target, timeoutMilliseconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiGetElement( string? selector = null, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiGetElement(selector, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiClick( string selector, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiClick(selector, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiDoubleClick( string selector, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiDoubleClick(selector, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiRightClick( string selector, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiRightClick(selector, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiDrag( string selector, int x, int y, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiDrag(selector, x, y, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiSetValue( string selector, string text, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiSetValue(selector, text, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiInvoke( string selector, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiInvoke(selector, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiSendKeys(string text, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiSendKeys(text, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiWaitForElement( string? selector = null, string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiWaitForElement(selector, target, timeoutMilliseconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> UiWaitIdle(string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Automation.UiWaitIdle(target, timeoutMilliseconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public ToolResponse<SessionAutomationControl> SessionAutomationControl(string sessionId, bool? paused = null) => Automation.SessionAutomationControl(sessionId, paused);
+
+    public Task<ToolResponse<IReadOnlyList<DialogInfo>>> DialogList(
+         string? sessionId = null,
+         string? solutionName = null,
+         string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Automation.DialogList(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<bool>> DialogRespond(
+         string dialogId,
+         string buttonId,
+         string? sessionId = null,
+         string? solutionName = null,
+         string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Automation.DialogRespond(dialogId, buttonId, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<IReadOnlyList<WindowListEntry>>> WindowList(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default,
+        bool includeObjectKind = false) => Automation.WindowList(sessionId, solutionName, solutionPath, cancellationToken, includeObjectKind);
+
+    public Task<ToolResponse<WindowActivateResult>> WindowActivate(
+        string? caption = null,
+        string? objectKind = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Automation.WindowActivate(caption, objectKind, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ToolWindowResult>> ToolwindowShow(
+
+        string? caption = null,
+
+        string? objectKind = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Automation.ToolwindowShow(caption, objectKind, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ToolWindowResult>> ToolwindowHide(
+
+        string? caption = null,
+
+        string? objectKind = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Automation.ToolwindowHide(caption, objectKind, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BuildSolutionResult>> BuildSolution(
+        bool waitForBuildToFinish = false,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Build.BuildSolution(waitForBuildToFinish, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BuildStatusInfo>> BuildStatus(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Build.BuildStatus(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BuildAndGetErrorsResult>> BuildAndGetErrors(
+        bool includeWarnings = true,
+        int maxItems = 100,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Build.BuildAndGetErrors(includeWarnings, maxItems, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<OutputReadResult>> OutputRead(
+        string? paneName = null,
+        int maxChars = 8000,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Build.OutputRead(paneName, maxChars, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BuildSolutionResult>> BuildProject(string projectName, bool waitForBuildToFinish = true, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.BuildProject(projectName, waitForBuildToFinish, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BuildStatusInfo>> BuildCancel(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.BuildCancel(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BuildSolutionResult>> CleanSolution(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.CleanSolution(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BuildSolutionResult>> RebuildSolution(bool waitForBuildToFinish = true, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.RebuildSolution(waitForBuildToFinish, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BuildConfigurationInfo>> BuildConfigurationGet(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.BuildConfigurationGet(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BuildConfigurationInfo>> BuildConfigurationSet(
+         string configuration,
+         string? platform = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.BuildConfigurationSet(configuration, platform, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<OutputPaneListResult>> OutputListPanes(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.OutputListPanes(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<OutputReadResult>> OutputWrite(string text, string? paneName = null, bool activate = false, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.OutputWrite(text, paneName, activate, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<OutputReadResult>> OutputClear(string? paneName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.OutputClear(paneName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<CoverageResultPage>> TestCoverageRun(string projectName, string? filter = null,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.TestCoverageRun(projectName, filter, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<CoverageResultPage>> TestCoverageResults(string runId, int offset = 0, int maxFiles = 10,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.TestCoverageResults(runId, offset, maxFiles, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<CoverageLinePage>> TestCoverageFile(string runId, string path, int offset = 0, int maxLines = 100,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Build.TestCoverageFile(runId, path, offset, maxLines, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<TaskListResult>> TaskListGet(
+        bool includeCommentTasks = true,
+        bool includeUserTasks = true,
+        int maxItems = 100,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Build.TaskListGet(includeCommentTasks, includeUserTasks, maxItems, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<TaskListMutationResult>> TaskListAdd(
+
+        string description,
+
+        string priority = "Medium",
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Build.TaskListAdd(description, priority, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<TaskListMutationResult>> TaskListRemove(
+
+        int index,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Build.TaskListRemove(index, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<TaskListMutationResult>> TaskListSetChecked(
+
+        int index,
+        bool @checked,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Build.TaskListSetChecked(index, @checked, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BreakpointDiagnosticsOutput>> BreakpointDiagnostics(int offset = 0, int maxItems = 50,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.BreakpointDiagnostics(offset, maxItems, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebuggerStateInfo>> DebugStatus(
+         string? sessionId = null,
+         string? solutionName = null,
+         string? solutionPath = null,
+         string? operationId = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugStatus(sessionId, solutionName, solutionPath, operationId, cancellationToken);
+
+    public Task<ToolResponse<HotReloadApplyResult>> DebugHotReloadApply(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugHotReloadApply(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebuggerStateInfo>> DebugGetMode(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugGetMode(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebuggerStateInfo>> DebugStart(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugStart(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebuggerStateInfo>> DebugStop(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugStop(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebuggerStateInfo>> DebugContinue(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugContinue(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebuggerStateInfo>> DebugBreak(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugBreak(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebuggerStateInfo>> DebugStep(
+        DebugStepKind stepKind = DebugStepKind.Over,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugStep(stepKind, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BreakpointInfo>> BreakpointSet(
+
+        string documentPath,
+
+        int line,
+
+        int column = 1,
+
+        string? condition = null,
+
+        string? action = null,
+
+        string? actionMessage = null,
+
+        bool continueAfterAction = false,
+
+        int? hitCount = null,
+
+        string? hitCountType = null,
+
+        string? dependsOnBreakpointName = null,
+
+        string? groupName = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.BreakpointSet(documentPath, line, column, condition, action, actionMessage, continueAfterAction, hitCount, hitCountType, dependsOnBreakpointName, groupName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BreakpointListResult>> BreakpointList(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.BreakpointList(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BreakpointInfo>> TracepointSet(
+        string documentPath, int line, string message, string? filePath = null, string? groupName = null,
+        string? condition = null, int column = 1, int? hitCount = null, string? hitCountType = null,
+        string? session = null, CancellationToken cancellationToken = default) =>
+        Debugging.TracepointSet(documentPath, line, message, filePath, groupName, condition, column,
+            hitCount, hitCountType, session, cancellationToken);
+
+    public Task<ToolResponse<TracepointRemoveResult>> TracepointRemove(
+        string? name = null, string? groupName = null, string? filePath = null,
+        string? session = null, CancellationToken cancellationToken = default) =>
+        Debugging.TracepointRemove(name, groupName, filePath, session, cancellationToken);
+
+    public Task<ToolResponse<TracepointResultsResult>> TracepointResults(
+         string? name = null,
+         long afterSequence = 0,
+         int maxRecords = 100,
+        string? session = null,
+        CancellationToken cancellationToken = default,
+         string? groupName = null,
+         string? documentPath = null,
+         int? line = null) => Debugging.TracepointResults(name, afterSequence, maxRecords, session, cancellationToken, groupName, documentPath, line);
+
+    public Task<ToolResponse<TracepointResultsClearResult>> TracepointResultsClear(
+         string? name = null,
+         bool all = false,
+        string? session = null,
+        CancellationToken cancellationToken = default,
+         string? groupName = null,
+         string? documentPath = null,
+         int? line = null) => Debugging.TracepointResultsClear(name, all, session, cancellationToken, groupName, documentPath, line);
+
+    public Task<ToolResponse<BreakpointGroupListResult>> BreakpointGroupList(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default,
+        string? groupName = null) => Debugging.BreakpointGroupList(sessionId, solutionName, solutionPath, cancellationToken, groupName);
+
+    public Task<ToolResponse<BreakpointRemoveResult>> BreakpointRemove(
+        string? name = null,
+
+        string? documentPath = null,
+
+        int line = 0,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.BreakpointRemove(name, documentPath, line, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BreakpointEnableResult>> BreakpointEnable(
+        bool enabled,
+        string? name = null,
+
+        string? documentPath = null,
+
+        int line = 0,
+
+        bool continueExecution = false,
+        int settleTimeoutMilliseconds = 300,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.BreakpointEnable(enabled, name, documentPath, line, continueExecution, settleTimeoutMilliseconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BreakpointGroupOperationResult>> BreakpointGroupEnable(
+        string groupName,
+        bool enabled,
+
+        bool continueExecution = false,
+        int settleTimeoutMilliseconds = 300,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.BreakpointGroupEnable(groupName, enabled, continueExecution, settleTimeoutMilliseconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<BreakpointGroupOperationResult>> BreakpointGroupRemove(
+        string groupName,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.BreakpointGroupRemove(groupName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<CallStackResult>> DebugGetCallstack(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+
+        int maxFrames = global::NetVsMcp.Broker.Core.ToolServices.Debugging.DebuggingToolService.DefaultCallStackFrameLimit,
+        CancellationToken cancellationToken = default,
+        string? expectedStopId = null, long? expectedGeneration = null, int? threadId = null) => Debugging.DebugGetCallstack(sessionId, solutionName, solutionPath, maxFrames, cancellationToken, expectedStopId, expectedGeneration, threadId);
+
+    public Task<ToolResponse<DebugSelectFrameResult>> DebugSelectFrame(
+         int frameIndex,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugSelectFrame(frameIndex, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<LocalsResult>> DebugGetLocals(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+
+        int? stackFrame = null,
+
+        int? threadId = null,
+        CancellationToken cancellationToken = default,
+
+        string? expectedStopId = null,
+
+        long? expectedGeneration = null) => Debugging.DebugGetLocals(sessionId, solutionName, solutionPath, stackFrame, threadId, cancellationToken, expectedStopId, expectedGeneration);
+
+    public Task<ToolResponse<EvaluateExpressionResult>> DebugEvaluate(
+        string expression,
+        int timeoutMilliseconds = 5000,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+
+        int? stackFrame = null,
+
+        int? threadId = null,
+        CancellationToken cancellationToken = default,
+
+        string? expectedStopId = null,
+
+        long? expectedGeneration = null, bool includeContext = false) => Debugging.DebugEvaluate(expression, timeoutMilliseconds, sessionId, solutionName, solutionPath, stackFrame, threadId, cancellationToken, expectedStopId, expectedGeneration, includeContext);
+
+    public Task<ToolResponse<DebugSnapshotResult>> DebugSnapshot(
+
+        DebugAdvanceAction? action = null,
+
+        string[]? include = null,
+
+        int settleTimeoutMilliseconds = 300,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+
+        string[]? watchExpressions = null,
+
+        int maxFrames = global::NetVsMcp.Broker.Core.ToolServices.Debugging.DebuggingToolService.DefaultCallStackFrameLimit,
+
+        int? stackFrame = null,
+
+        int? threadId = null,
+
+        ModuleListRequest? moduleOptions = null,
+        CancellationToken cancellationToken = default,
+
+        string? expectedStopId = null,
+
+        long? expectedGeneration = null,
+         bool includeContext = false) => Debugging.DebugSnapshot(action, include, settleTimeoutMilliseconds, sessionId, solutionName, solutionPath, watchExpressions, maxFrames, stackFrame, threadId, moduleOptions, cancellationToken, expectedStopId, expectedGeneration, includeContext);
+
+    public Task<ToolResponse<DebugSnapshotResult>> DebugWaitForBreak(
+
+        int timeoutSeconds = 30,
+
+        string[]? include = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+
+        string[]? watchExpressions = null,
+
+        int maxFrames = global::NetVsMcp.Broker.Core.ToolServices.Debugging.DebuggingToolService.DefaultCallStackFrameLimit,
+
+        int? stackFrame = null,
+
+        int? threadId = null,
+
+        ModuleListRequest? moduleOptions = null,
+        CancellationToken cancellationToken = default,
+
+        string? expectedStopId = null,
+
+        long? expectedGeneration = null,
+         bool includeContext = false) => Debugging.DebugWaitForBreak(timeoutSeconds, include, sessionId, solutionName, solutionPath, watchExpressions, maxFrames, stackFrame, threadId, moduleOptions, cancellationToken, expectedStopId, expectedGeneration, includeContext);
+
+    public Task<ToolResponse<DebugEvalManyResult>> DebugEvalMany(
+
+        string[] expressions,
+        int timeoutMilliseconds = 5000,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+
+        int? stackFrame = null,
+
+        int? threadId = null,
+        CancellationToken cancellationToken = default,
+
+        string? expectedStopId = null,
+
+        long? expectedGeneration = null) => Debugging.DebugEvalMany(expressions, timeoutMilliseconds, sessionId, solutionName, solutionPath, stackFrame, threadId, cancellationToken, expectedStopId, expectedGeneration);
+
+    public Task<ToolResponse<DebuggerStateInfo>> DebugStartWithoutDebugging(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.DebugStartWithoutDebugging(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebuggerStateInfo>> DebugRestart(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.DebugRestart(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebugAttachResult>> DebugAttach(
+        int? processId = null,
+        string? processName = null,
+        string? transport = null,
+        string? transportQualifier = null,
+        string? engine = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.DebugAttach(processId, processName, transport, transportQualifier, engine, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebugThreadListResult>> DebugGetThreads(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.DebugGetThreads(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebugSetVariableResult>> DebugSetVariable(string name, string value, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, int? stackFrame = null, int? threadId = null, CancellationToken cancellationToken = default) => Debugging.DebugSetVariable(name, value, timeoutMilliseconds, sessionId, solutionName, solutionPath, stackFrame, threadId, cancellationToken);
+
+    public Task<ToolResponse<WatchOperationResult>> WatchAdd(string expression, string? sessionId = null, string? solutionName = null, string? solutionPath = null, int? stackFrame = null, int? threadId = null, CancellationToken cancellationToken = default,
+        string? expectedStopId = null, long? expectedGeneration = null, bool includeContext = false) => Debugging.WatchAdd(expression, sessionId, solutionName, solutionPath, stackFrame, threadId, cancellationToken, expectedStopId, expectedGeneration, includeContext);
+
+    public Task<ToolResponse<WatchOperationResult>> WatchRemove(
+
+        string expression,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.WatchRemove(expression, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<WatchListResult>> WatchList(string? sessionId = null, string? solutionName = null, string? solutionPath = null, int? stackFrame = null, int? threadId = null, CancellationToken cancellationToken = default,
+        string? expectedStopId = null, long? expectedGeneration = null, bool includeContext = false) => Debugging.WatchList(sessionId, solutionName, solutionPath, stackFrame, threadId, cancellationToken, expectedStopId, expectedGeneration, includeContext);
+
+    public Task<ToolResponse<ThreadSwitchResult>> ThreadSwitch(int threadId, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ThreadSwitch(threadId, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ThreadSetFrozenResult>> ThreadSetFrozen(int threadId, bool frozen, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ThreadSetFrozen(threadId, frozen, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ThreadCallStackResult>> ThreadGetCallstack(int threadId, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ThreadGetCallstack(threadId, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<IReadOnlyList<ProcessListEntry>>> ProcessListDebugged(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ProcessListDebugged(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<IReadOnlyList<ProcessListEntry>>> ProcessListLocal(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ProcessListLocal(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProcessDetachResult>> ProcessDetach(int? processId = null, string? processName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ProcessDetach(processId, processName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProcessTerminateResult>> ProcessTerminate(int? processId = null, string? processName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ProcessTerminate(processId, processName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ImmediateExecuteResult>> ImmediateExecute(
+
+        string? statement = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        int? stackFrame = null,
+
+        int? threadId = null,
+        CancellationToken cancellationToken = default) => Debugging.ImmediateExecute(statement, sessionId, solutionName, solutionPath, stackFrame, threadId, cancellationToken);
+
+    public Task<ToolResponse<ExceptionSettingsResult>> ExceptionSettingsGet(string? exceptionName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ExceptionSettingsGet(exceptionName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ExceptionSettingsResult>> ExceptionSettingsSet(
+        string exceptionName,
+
+        bool breakOnThrown,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Debugging.ExceptionSettingsSet(exceptionName, breakOnThrown, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ParallelStacksResult>> ParallelStacks(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ParallelStacks(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ParallelWatchResult>> ParallelWatch(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.ParallelWatch(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<TestDebugResult>> TestDebug(
+
+        string? projectName = null,
+
+        string? filter = null,
+
+        int attachTimeoutSeconds = 30,
+
+        bool noBuild = false,
+
+        string? configuration = null,
+
+        string? framework = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default,
+         string? backend = null) => Debugging.TestDebug(projectName, filter, attachTimeoutSeconds, noBuild, configuration, framework, sessionId, solutionName, solutionPath, cancellationToken, backend);
+
+    public Task<ToolResponse<DebugExceptionResult>> DebugException(string expectedStopId, long expectedGeneration,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.DebugException(expectedStopId, expectedGeneration, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DebugFrameInspectionResult>> DebugExpand(
+         string expression,
+         string expectedStopId,
+         long expectedGeneration,
+         int[]? memberPath = null,
+         int childOffset = 0,
+         int maxChildren = 20,
+         int maxDepth = 1,
+         int maxNodes = 100,
+         int maxValueCharacters = 1024,
+         int budgetMilliseconds = 1000,
+         bool allowFunctionEvaluation = false,
+         int stackFrame = 0,
+         int? threadId = null,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null,
+        CancellationToken cancellationToken = default,  bool includeContext = false) => Debugging.DebugExpand(expression, expectedStopId, expectedGeneration, memberPath, childOffset, maxChildren, maxDepth, maxNodes, maxValueCharacters, budgetMilliseconds, allowFunctionEvaluation, stackFrame, threadId, sessionId, solutionName, solutionPath, cancellationToken, includeContext);
+
+    public Task<ToolResponse<DebugRunToResult>> DebugRunTo(string documentPath, int line, string expectedStopId,
+        long expectedGeneration, int expectedProcessId, int column = 1, int timeoutSeconds = 30,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.DebugRunTo(documentPath, line, expectedStopId, expectedGeneration, expectedProcessId, column, timeoutSeconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ModuleListResult>> ModuleList(
+         int? processId = null,
+         string? name = null,
+        bool includeSymbolLoadInformation = false,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default, int offset = 0, int maxItems = 100) => Debugging.ModuleList(processId, name, includeSymbolLoadInformation, sessionId, solutionName, solutionPath, cancellationToken, offset, maxItems);
+
+    public Task<ToolResponse<DebugSourceEvidenceResult>> DebugSourceEvidence(string expectedStopId, long expectedGeneration,
+        int expectedProcessId, int? threadId = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null,
+        CancellationToken cancellationToken = default, bool includeChecksums = false) => Debugging.DebugSourceEvidence(expectedStopId, expectedGeneration, expectedProcessId, threadId, sessionId, solutionName, solutionPath, cancellationToken, includeChecksums);
+
+    public Task<ToolResponse<AutomationResult>> WebConnect(string? url = null, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebConnect(url, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebDisconnect(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebDisconnect(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebStatus(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebStatus(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebNavigate(string? url = null, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebNavigate(url, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebScreenshot(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebScreenshot(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebDomGet(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebDomGet(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebDomQuery(string selector, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebDomQuery(selector, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebConsole(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebConsole(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebJsExecute(string? text = null, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebJsExecute(text, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebBlazorInspect(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebBlazorInspect(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebBlazorWaitReady(int timeoutMilliseconds = 10000, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebBlazorWaitReady(timeoutMilliseconds, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebBlazorGetComponents(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebBlazorGetComponents(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebBlazorGetState(string? selector = null, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebBlazorGetState(selector, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebBlazorTriggerEvent(string selector, string eventName, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebBlazorTriggerEvent(selector, eventName, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebBlazorInspectCircuit(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebBlazorInspectCircuit(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebBlazorInspectWasm(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebBlazorInspectWasm(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebNetwork(string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebNetwork(target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebElementClick(string selector, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebElementClick(selector, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> WebElementSetValue(string selector, string text, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Debugging.WebElementSetValue(selector, text, target, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ErrorListResult>> ErrorsList(
+        bool includeWarnings = true,
+        int maxItems = 100,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Diagnostics.ErrorsList(includeWarnings, maxItems, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DiagnosticsForDocumentResult>> DiagnosticsForDocument(
+
+        string? documentPath = null,
+        bool includeWarnings = true,
+        int maxItems = 100,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Diagnostics.DiagnosticsForDocument(documentPath, includeWarnings, maxItems, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<AutomationResult>> DiagnosticsBindingErrors(string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Diagnostics.DiagnosticsBindingErrors(target, timeoutMilliseconds, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public ToolResponse<BrokerLogResult> VsGetLogs(int maxFiles = 5, int maxCharsPerFile = 8000, string? minLevel = null) => Diagnostics.VsGetLogs(maxFiles, maxCharsPerFile, minLevel);
+
+    internal Task<ToolResponse<SessionCapabilityReport>> SessionCapabilities(string? sessionId = null,
+        string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Discovery.SessionCapabilities(sessionId, solutionName, solutionPath, cancellationToken);
+
+    internal string? GetResponseSolutionPath(IEnumerable<KeyValuePair<string, JsonElement>>? arguments) => Discovery.GetResponseSolutionPath(arguments);
+
+    public Task<ToolResponse<DocumentDiagnosticsResult>> DocumentDiagnostics(
+         string path,
+         string? expectedTextVersion = null,
+         string? projectName = null,
+         bool includeWarnings = true,
+         int offset = 0,
+         int maxItems = 100,
+        string? sessionId = null, string? solutionName = null,
+        string? solutionPath = null, CancellationToken cancellationToken = default) => Editing.DocumentDiagnostics(path, expectedTextVersion, projectName, includeWarnings, offset, maxItems, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<string?>> DocumentActive(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.DocumentActive(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DocumentOutlineResult>> DocumentOutline(
+
+        string documentPath,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.DocumentOutline(documentPath, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DocumentReadOutput>> DocumentRead(
+
+        string? path = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+
+        int startLine = 1,
+
+        int? lineCount = null,
+        CancellationToken cancellationToken = default,
+
+        int startColumn = 1) => Editing.DocumentRead(path, sessionId, solutionName, solutionPath, startLine, lineCount, cancellationToken, startColumn);
+
+    public Task<ToolResponse<EditorDocumentInfo>> DocumentOpen(
+
+        string? path = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.DocumentOpen(path, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<OpenRelevantFilesResult>> OpenRelevantFiles(
+
+        string[]? paths = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.OpenRelevantFiles(paths, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DocumentListResult>> DocumentList(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Editing.DocumentList(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DocumentCloseResult>> DocumentClose(
+
+        string path = "",
+        DocumentClosePolicy policy = DocumentClosePolicy.NoSave,
+        bool allowDirtyDiscard = false,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.DocumentClose(path, policy, allowDirtyDiscard, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<SelectionInfo?>> SelectionGet(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.SelectionGet(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DocumentMutationResult>> DocumentWrite(
+
+        string? path = null,
+
+        string? text = null,
+        bool createIfMissing = false,
+        bool saveAfterWrite = false,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.DocumentWrite(path, text, createIfMissing, saveAfterWrite, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DocumentMutationResult>> DocumentSave(
+
+        string? path = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.DocumentSave(path, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DocumentMutationResult>> EditorInsert(
+
+        string? path = null,
+
+        int? line = null,
+
+        int? column = null,
+
+        string? text = null,
+        bool saveAfterEdit = false,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.EditorInsert(path, line, column, text, saveAfterEdit, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DocumentMutationResult>> EditorReplace(
+
+        string? path = null,
+
+        int? startLine = null,
+
+        int? startColumn = null,
+
+        int? endLine = null,
+
+        int? endColumn = null,
+
+        string? text = null,
+        bool saveAfterEdit = false,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.EditorReplace(path, startLine, startColumn, endLine, endColumn, text, saveAfterEdit, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<EditorDocumentInfo>> EditorGotoLine(
+
+        string? path = null,
+
+        int? line = null,
+
+        int? column = 1,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.EditorGotoLine(path, line, column, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<SelectionInfo>> SelectionSet(
+
+        string? path = null,
+
+        int? startLine = null,
+
+        int? startColumn = null,
+
+        int? endLine = null,
+
+        int? endColumn = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.SelectionSet(path, startLine, startColumn, endLine, endColumn, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<DocumentCleanupResult>> DocumentCleanup(
+
+        string? path = null,
+        bool saveAfterCleanup = false,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.DocumentCleanup(path, saveAfterCleanup, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<FormatAndOrganizeResult>> FormatAndOrganize(
+
+        string? path = null,
+        bool saveAfterCleanup = false,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.FormatAndOrganize(path, saveAfterCleanup, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<RenameSymbolPreviewResult>> RenameSymbolPreview(
+
+        string documentPath,
+
+        int line,
+
+        int column,
+        string newName,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.RenameSymbolPreview(documentPath, line, column, newName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<RenameSymbolApplyResult>> RenameSymbolApply(
+
+        string documentPath,
+
+        int line,
+
+        int column,
+        string newName,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.RenameSymbolApply(documentPath, line, column, newName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<CodeActionsListResult>> CodeActionsList(
+
+        string documentPath,
+
+        int line,
+
+        int column,
+
+        int? endLine = null,
+
+        int? endColumn = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Editing.CodeActionsList(documentPath, line, column, endLine, endColumn, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<CodeActionsApplyResult>> CodeActionsApply(
+
+        string documentPath,
+
+        int line,
+
+        int column,
+
+        int? index = null,
+
+        int? endLine = null,
+
+        int? endColumn = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default,
+        string? actionId = null) => Editing.CodeActionsApply(documentPath, line, column, index, endLine, endColumn, sessionId, solutionName, solutionPath, cancellationToken, actionId);
+
+    public Task<ToolResponse<IReadOnlyCollection<string>>> CodeDocumentSymbols(
+
+        string documentPath,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Navigation.CodeDocumentSymbols(documentPath, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<GoToDefinitionResult>> CodeGoToDefinition(
+
+        string documentPath,
+
+        int line,
+
+        int column,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Navigation.CodeGoToDefinition(documentPath, line, column, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<FindReferencesResult>> CodeFindReferences(
+
+        string documentPath,
+
+        int line,
+
+        int column,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Navigation.CodeFindReferences(documentPath, line, column, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<SymbolContextResult>> SymbolContext(
+
+        string documentPath,
+
+        int line,
+
+        int column,
+        int contextLines = 4,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Navigation.SymbolContext(documentPath, line, column, contextLines, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<FindImplementationsResult>> FindImplementations(
+
+        string documentPath,
+
+        int line,
+
+        int column,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Navigation.FindImplementations(documentPath, line, column, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<CallHierarchyResult>> CallHierarchyGet(
+
+        string documentPath,
+
+        int line,
+
+        int column,
+
+        string direction = "incoming",
+
+        int maxDepth = 3,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Navigation.CallHierarchyGet(documentPath, line, column, direction, maxDepth, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<TextSearchResult>> EditorFind(
+        string query,
+
+        string path = "",
+        bool matchCase = false,
+        bool wholeWord = false,
+        bool useRegex = false,
+        int maxResults = 50,
+        int contextLines = 0,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Navigation.EditorFind(query, path, matchCase, wholeWord, useRegex, maxResults, contextLines, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<TextSearchResult>> FindInFiles(
+        string query,
+
+        string? rootPath = null,
+        string? filePattern = null,
+        bool matchCase = false,
+        bool wholeWord = false,
+        bool useRegex = false,
+        int maxResults = 50,
+        int contextLines = 0,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Navigation.FindInFiles(query, rootPath, filePattern, matchCase, wholeWord, useRegex, maxResults, contextLines, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<FindImplementationsResult>> CodeGoToImplementation(
+
+        string documentPath,
+        int line,
+        int column,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Navigation.CodeGoToImplementation(documentPath, line, column, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<CodeWorkspaceSymbolsResult>> CodeWorkspaceSymbols(string query, int maxResults = 50, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Navigation.CodeWorkspaceSymbols(query, maxResults, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<GitContextResult>> GitContext(
+        string? rootPath = null,
+        int maxFiles = 100,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.GitContext(rootPath, maxFiles, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<PackageRestoreResult>> PackageRestore(
+        string? projectName = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.PackageRestore(projectName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProjectReferenceResult>> ProjectAddReference(
+        string projectName,
+        string reference,
+        string referenceType = "assembly",
+        string? hintPath = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.ProjectAddReference(projectName, reference, referenceType, hintPath, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProjectReferenceResult>> ProjectRemoveReference(
+        string projectName,
+        string reference,
+        string referenceType = "assembly",
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.ProjectRemoveReference(projectName, reference, referenceType, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<NugetListResult>> NugetList(string? projectName = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Projects.NugetList(projectName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<NugetSearchResult>> NugetSearch(string query, int maxResults = 20, bool includePrerelease = false, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Projects.NugetSearch(query, maxResults, includePrerelease, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<NugetMutationResult>> NugetInstall(string projectName, string packageId, string? version = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Projects.NugetInstall(projectName, packageId, version, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<NugetMutationResult>> NugetUpdate(string projectName, string packageId, string? version = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Projects.NugetUpdate(projectName, packageId, version, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<NugetMutationResult>> NugetUninstall(string projectName, string packageId, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Projects.NugetUninstall(projectName, packageId, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<SolutionInfoResult>> SolutionInfo(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.SolutionInfo(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<SolutionInfoResult>> SolutionOpen(
+        string path,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.SolutionOpen(path, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<SolutionInfoResult>> SolutionClose(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.SolutionClose(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProjectListResult>> ProjectList(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.ProjectList(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProjectInfo>> SolutionAddProject(
+        string projectPath,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.SolutionAddProject(projectPath, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProjectInfo>> SolutionRemoveProject(
+        string projectName,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.SolutionRemoveProject(projectName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProjectInfo?>> ProjectInfo(
+        string projectName,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.ProjectInfo(projectName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProjectInfo>> ProjectAddFile(
+        string projectName,
+        string filePath,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.ProjectAddFile(projectName, filePath, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<StartupProjectResult>> StartupProjectGet(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.StartupProjectGet(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<SolutionOverviewResult>> SolutionOverview(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.SolutionOverview(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProjectDependenciesResult>> ProjectDependencies(
+        string projectName,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.ProjectDependencies(projectName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<StartupProjectResult>> StartupProjectSet(
+        string projectName,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Projects.StartupProjectSet(projectName, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ProjectFileResult>> ProjectRemoveFile(string projectName, string filePath, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Projects.ProjectRemoveFile(projectName, filePath, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<VsEventBatch>> VsEvents(
+         string? epoch = null,
+         long? afterSequence = null,
+         int timeoutSeconds = 0,
+         int maxItems = 100,
+        string? sessionId = null,
+        string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) => Sessions.VsEvents(epoch, afterSequence, timeoutSeconds, maxItems, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<VsCloseInstanceResult>> VsCloseInstance(string? ownershipToken = null, int timeoutSeconds = 10,
+        CancellationToken cancellationToken = default, string? sessionId = null) => Sessions.VsCloseInstance(ownershipToken, timeoutSeconds, cancellationToken, sessionId);
+
+    public ToolResponse<IReadOnlyCollection<VsSessionInfo>> VsListSessions() => Sessions.VsListSessions();
+
+    public ToolResponse<BrokerStatus> VsGetStatus() => Sessions.VsGetStatus();
+
+    public ToolResponse<BrokerDoctorResult> NetVsDoctor(string? sessionId = null) => Sessions.NetVsDoctor(sessionId);
+
+    public ToolResponse<BrokerCapabilities> GetHelp(bool? requiresVisualStudioSession = null, string? profile = null, string? query = null, bool compact = false) => Sessions.GetHelp(requiresVisualStudioSession, profile, query, compact);
+
+    public ToolResponse<BestPracticeGuideToolResult> NetVsGetBestPractices(
+        string? guide = null,
+        string? file = null) => Sessions.NetVsGetBestPractices(guide, file);
+
+    public ToolResponse<ToolUsageSummaryResult> VsGetUsageSummary(
+        string? fromDate = null,
+        string? toDate = null,
+        string groupBy = "day",
+        string? toolName = null,
+        string? category = null,
+        string? appVersion = null,
+        bool includeFailures = true) => Sessions.VsGetUsageSummary(fromDate, toDate, groupBy, toolName, category, appVersion, includeFailures);
+
+    public ToolResponse<VsSessionStatus> VsGetSession(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null) => Sessions.VsGetSession(sessionId, solutionName, solutionPath);
+
+    public ToolResponse<VsSessionInfo> VsSelectSession(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null) => Sessions.VsSelectSession(sessionId, solutionName, solutionPath);
+
+    public ToolResponse<BrokerPing> VsPing(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null) => Sessions.VsPing(sessionId, solutionName, solutionPath);
+
+    public Task<ToolResponse<VsLaunchInstanceResult>> VsLaunchInstance(
+        string? solutionPath = null,
+        bool experimental = false,
+        string? edition = null,
+        int timeoutSeconds = 60,
+        CancellationToken cancellationToken = default) => Sessions.VsLaunchInstance(solutionPath, experimental, edition, timeoutSeconds, cancellationToken);
+
+    public Task<ToolResponse<VsContextSnapshotResult>> VsContextSnapshot(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Sessions.VsContextSnapshot(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<ExecuteCommandResult>> ExecuteCommand(
+        string commandName,
+        string? arguments = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Sessions.ExecuteCommand(commandName, arguments, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<VsSessionInfo>> GetStatus(
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Sessions.GetStatus(sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<TestOperationResult>> TestDiscover(
+
+        string? projectName = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default,
+         string? backend = null) => Testing.TestDiscover(projectName, sessionId, solutionName, solutionPath, cancellationToken, backend);
+
+    public Task<ToolResponse<TestOperationResult>> TestRun(
+
+        string? projectName = null,
+
+        string? filter = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default,
+         string? backend = null) => Testing.TestRun(projectName, filter, sessionId, solutionName, solutionPath, cancellationToken, backend);
+
+    internal Task<ToolResponse<TestOperationResult>> TestResults(
+        string? runId = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Testing.TestResults(runId, sessionId, solutionName, solutionPath, cancellationToken);
+
+    public Task<ToolResponse<TestRunAndGetResultsResult>> TestRunAndGetResults(
+
+        string? projectName = null,
+
+        string? filter = null,
+
+        string? runId = null,
+        string? sessionId = null,
+        string? solutionName = null,
+        string? solutionPath = null,
+        CancellationToken cancellationToken = default,
+         string? backend = null) => Testing.TestRunAndGetResults(projectName, filter, runId, sessionId, solutionName, solutionPath, cancellationToken, backend);
+
+    public Task<ToolResponse<TestResultPageOutput>> TestResultsPage(
+         string runId,
+         int offset = 0,
+         int maxItems = 25,
+        string? sessionId = null, string? solutionName = null, string? solutionPath = null,
+        CancellationToken cancellationToken = default) => Testing.TestResultsPage(runId, offset, maxItems, sessionId, solutionName, solutionPath, cancellationToken);
+
 }
-
-public sealed record BrokerPing(
-    DateTimeOffset ServerTimeUtc,
-    bool IsRunning,
-    string McpEndpoint,
-    string PipeName,
-    TimeSpan Uptime,
-    int RegisteredSessionCount,
-    VsSessionStatus? TargetSession);

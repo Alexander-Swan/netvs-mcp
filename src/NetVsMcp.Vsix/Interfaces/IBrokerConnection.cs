@@ -1,13 +1,8 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.IO.Pipes;
 using System.Threading;
 using System.Threading.Tasks;
-using NetVsMcp.Contracts;
-using StreamJsonRpc;
-using NetVsMcp.Vsix.Sessions;
 using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Vsix.Sessions;
 
 namespace NetVsMcp.Vsix.Interfaces;
 

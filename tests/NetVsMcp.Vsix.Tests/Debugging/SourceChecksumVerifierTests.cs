@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis.Text;
-using NetVsMcp.Vsix;
+using NetVsMcp.Vsix.Capabilities.Debugging.Source;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

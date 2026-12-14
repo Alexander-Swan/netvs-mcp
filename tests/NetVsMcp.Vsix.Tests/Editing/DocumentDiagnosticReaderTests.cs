@@ -1,8 +1,8 @@
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
-using NetVsMcp.Contracts;
 using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Vsix.Capabilities.Editing;
 
 namespace NetVsMcp.Vsix.Tests.Editing;
 

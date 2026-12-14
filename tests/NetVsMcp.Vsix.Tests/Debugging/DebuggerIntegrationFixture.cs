@@ -1,4 +1,3 @@
-using NetVsMcp.Contracts.Debugging;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -10,9 +9,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
-using Microsoft.VisualStudio.Sdk.TestFramework;
-using Microsoft.VisualStudio.Shell;
-using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Vsix.Capabilities.Debugging.HotReload;
+using NetVsMcp.Vsix.Capabilities.Debugging.Services;
 using Task = System.Threading.Tasks.Task;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;

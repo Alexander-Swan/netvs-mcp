@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using NetVsMcp.Vsix.Capabilities.Build;
 
 // Pure event-source tests: these tasks have no JoinableTaskFactory dependency.
 #pragma warning disable VSTHRD003

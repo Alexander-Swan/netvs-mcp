@@ -11,11 +11,10 @@ using System.Windows.Threading;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Threading;
 using NetVsMcp.Broker.Services;
-using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Sessions;
 using NetVsMcp.Vsix.Routing;
 using NetVsMcp.Vsix.Sessions;
 using NetVsMcp.Vsix.UI.Notifications;
-using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Vsix.UI.StatusBar;
 

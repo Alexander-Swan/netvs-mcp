@@ -2,7 +2,10 @@ using System;
 using System.Reflection;
 using System.Text.Json;
 using EnvDTE;
-using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Vsix.Capabilities.Debugging.Models;
+using NetVsMcp.Vsix.Capabilities.Debugging.Services;
+using BreakpointSetRequest = NetVsMcp.Vsix.Capabilities.Debugging.Models.BreakpointSetRequest;
+using DebugExpressionInfo = NetVsMcp.Vsix.Capabilities.Debugging.Models.DebugExpressionInfo;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

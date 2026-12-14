@@ -1,8 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.VisualStudio.Shell;
-using Task = System.Threading.Tasks.Task;
-using NetVsMcp.Contracts.Automation;
+using AutomationRequest = NetVsMcp.Vsix.Capabilities.Automation.AutomationRequest;
+using AutomationResult = NetVsMcp.Vsix.Capabilities.Automation.AutomationResult;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 

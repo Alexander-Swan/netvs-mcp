@@ -1,9 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
-using NetVsMcp.Contracts;
+using NetVsMcp.Vsix.Capabilities.Debugging.Inspection;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

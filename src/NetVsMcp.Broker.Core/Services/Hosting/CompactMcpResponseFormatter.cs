@@ -1,15 +1,16 @@
-using ModelContextProtocol.Protocol;
-using ModelContextProtocol.Server;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+using NetVsMcp.Broker.Core.ToolServices;
 
 namespace NetVsMcp.Broker.Services;
 
 /// <summary>Public MCP projections. RPC contracts keep their full execution and inspection evidence.</summary>
 internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
 {
-    private static readonly HashSet<string> CompactTools = typeof(BrokerToolService).GetMethods()
+    private static readonly HashSet<string> CompactTools = BrokerToolService.ToolMethods
         .Where(method => method.GetCustomAttribute<BrokerToolMetadataAttribute>()?.CompactOutput == true)
         .Select(method => method.GetCustomAttribute<McpServerToolAttribute>()?.Name)
         .OfType<string>()

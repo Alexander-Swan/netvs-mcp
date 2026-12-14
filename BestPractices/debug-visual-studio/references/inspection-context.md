@@ -2,15 +2,15 @@
 
 ## Identity
 
-- `includeContext: true` adds identity to individual evaluations, watches, snapshots, and expansion; it defaults to false. Composite results return `context` once at the root. Direct expansion/watch-add values use `$value`/`$context` to separate identity from debuggee members.
-- Context contains `stopId`, `generation`, process/thread IDs, frame index/depth, and available function/source position. Matching pause IDs inherit from enclosing state; missing optional engine fields are omitted. Unresolved selected-frame indices remain null.
-- Identity describes the inspected frame, which may differ from IDE selection. Indices/depth apply only to that thread and pause; distinguish recursion by depth/index, never function name. See [inspection targeting](inspection.md).
+- `includeContext: true` adds identity to evaluations, watches, snapshots and expansion (default false). Composites return root `context`; direct expansion/watch-add values use `$value`/`$context`, separate from debuggee members.
+- Context contains `stopId`/`generation`, process/thread IDs, frame index/depth and available function/source position. Matching pause IDs inherit enclosing state; unavailable optional engine fields are omitted. Unresolved selected-frame indices stay null.
+- Identity describes the inspected frame, potentially different from IDE selection. Index/depth are thread/pause-specific; distinguish recursion by them, never function name. See [inspection targeting](inspection.md).
 
 ## Pause Guards
 
 - Retain `debug_status.stopId`/`generation` as `expectedStopId`/`expectedGeneration` on stack, locals, evaluations, watch add/list, snapshots, waits, and expansion. Both are required for `debug_expand`.
 - Changed or resumed contexts are rejected. Read current state before retrying; stale inspection never justifies repeating execution.
-- Updated extensions pin batches/watches to one frame and validate the pause after collection. A paused watch addition is saved only after validation. Unguarded `watch_add` outside a pause can save configuration without evaluation/context; `watch_list` reports unavailable.
+- Updated extensions pin batches/watches to one frame and validate after collection; paused watch additions save only after validation. Unguarded `watch_add` outside a pause saves configuration without evaluation/context; `watch_list` reports unavailable.
 
 ## Compatibility And Side Effects
 

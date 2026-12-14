@@ -1,4 +1,5 @@
 using System.Threading;
+using NetVsMcp.Vsix.Capabilities.Debugging.Breakpoints;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

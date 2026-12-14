@@ -1,19 +1,26 @@
 using System;
+using System.ComponentModel.Design;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
-using Task = System.Threading.Tasks.Task;
 using NetVsMcp.Broker.Services;
-using System.ComponentModel.Design;
+using NetVsMcp.Vsix.Capabilities.Automation;
+using NetVsMcp.Vsix.Capabilities.Build;
+using NetVsMcp.Vsix.Capabilities.Debugging.Services;
+using NetVsMcp.Vsix.Capabilities.Editing;
+using NetVsMcp.Vsix.Capabilities.GeneralIde;
+using NetVsMcp.Vsix.Capabilities.Navigation;
+using NetVsMcp.Vsix.Capabilities.Projects;
+using NetVsMcp.Vsix.Capabilities.Shared;
 using NetVsMcp.Vsix.Migration;
 using NetVsMcp.Vsix.Routing;
 using NetVsMcp.Vsix.Sessions;
 using NetVsMcp.Vsix.UI.Management;
 using NetVsMcp.Vsix.UI.Notifications;
 using NetVsMcp.Vsix.UI.StatusBar;
+using Task = System.Threading.Tasks.Task;
 
 namespace NetVsMcp.Vsix;
 

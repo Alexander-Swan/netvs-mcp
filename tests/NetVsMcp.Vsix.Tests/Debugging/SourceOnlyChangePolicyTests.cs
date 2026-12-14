@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
+using NetVsMcp.Vsix.Capabilities.Debugging.Source;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

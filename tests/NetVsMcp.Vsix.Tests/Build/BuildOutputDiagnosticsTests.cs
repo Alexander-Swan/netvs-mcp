@@ -1,4 +1,4 @@
-using NetVsMcp.Vsix;
+using NetVsMcp.Vsix.Capabilities.Build;
 
 namespace NetVsMcp.Vsix.Tests.Build;
 

@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using NetVsMcp.Contracts;
-using NetVsMcp.Contracts.Projects;
+using NetVsMcp.Vsix.Capabilities.Projects;
+using TestCaseInfo = NetVsMcp.Vsix.Capabilities.Projects.TestCaseInfo;
+using TestResultInfo = NetVsMcp.Vsix.Capabilities.Projects.TestResultInfo;
 
 namespace NetVsMcp.Vsix.Tests.Projects;
 

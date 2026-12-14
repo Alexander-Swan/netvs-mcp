@@ -2,7 +2,8 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using EnvDTE;
-using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Vsix.Capabilities.Debugging.Models;
+using DebuggerStateInfo = NetVsMcp.Vsix.Capabilities.Debugging.Models.DebuggerStateInfo;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

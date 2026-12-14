@@ -1,5 +1,5 @@
-using NetVsMcp.Vsix;
-using NetVsMcp.Contracts.Editing;
+using NetVsMcp.Vsix.Capabilities.Editing;
+using EditorDocumentInfo = NetVsMcp.Vsix.Capabilities.Editing.EditorDocumentInfo;
 
 namespace NetVsMcp.Vsix.Tests.Editing;
 

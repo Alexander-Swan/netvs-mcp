@@ -1,7 +1,10 @@
 using System;
 using System.Linq;
-using NetVsMcp.Contracts;
-using NetVsMcp.Contracts.Projects;
+using NetVsMcp.Vsix.Capabilities.Shared;
+using NetVsMcp.Vsix.Capabilities.Testing;
+using TestCaseInfo = NetVsMcp.Vsix.Capabilities.Projects.TestCaseInfo;
+using TestOperationResult = NetVsMcp.Vsix.Capabilities.Projects.TestOperationResult;
+using TestResultInfo = NetVsMcp.Vsix.Capabilities.Projects.TestResultInfo;
 
 namespace NetVsMcp.Vsix.Tests.Testing;
 

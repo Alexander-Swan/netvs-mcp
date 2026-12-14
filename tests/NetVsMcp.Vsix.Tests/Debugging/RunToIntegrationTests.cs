@@ -1,19 +1,10 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.IO;
 using System.Runtime.InteropServices;
-using System.Runtime.Remoting.Messaging;
-using System.Runtime.Remoting.Proxies;
 using System.Threading;
-using System.Threading.Tasks;
-using EnvDTE;
-using EnvDTE80;
 using Microsoft.VisualStudio.Sdk.TestFramework;
 using Microsoft.VisualStudio.Shell;
-using NetVsMcp.Contracts;
-using Task = System.Threading.Tasks.Task;
+using NetVsMcp.Vsix.Capabilities.Debugging.Execution;
 using Fixture = NetVsMcp.Vsix.Tests.Debugging.DebuggerIntegrationFixture;
+using Task = System.Threading.Tasks.Task;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

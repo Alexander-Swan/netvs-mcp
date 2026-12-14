@@ -1,12 +1,12 @@
+using System.IO.Pipes;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
-using System.IO.Pipes;
 using NetVsMcp.Broker.Services;
-using StreamJsonRpc;
 using NetVsMcp.Contracts.Debugging;
 using NetVsMcp.Contracts.Protocol;
 using NetVsMcp.Contracts.Sessions;
+using StreamJsonRpc;
 
 namespace NetVsMcp.Hosting.Tests;
 

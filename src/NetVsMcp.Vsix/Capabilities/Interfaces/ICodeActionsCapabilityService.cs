@@ -1,21 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.ComponentModel.Composition.Hosting;
-using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using EnvDTE;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CodeActions;
-using Microsoft.CodeAnalysis.CodeFixes;
-using Microsoft.CodeAnalysis.CodeRefactorings;
-using Microsoft.CodeAnalysis.Text;
-using Microsoft.VisualStudio.ComponentModelHost;
-using Microsoft.VisualStudio.LanguageServices;
-using Microsoft.VisualStudio.Shell;
-using Task = System.Threading.Tasks.Task;
-using NetVsMcp.Contracts.Navigation;
+using CodeActionsApplyRequest = NetVsMcp.Vsix.Capabilities.Editing.CodeActionsApplyRequest;
+using CodeActionsApplyResult = NetVsMcp.Vsix.Capabilities.Editing.CodeActionsApplyResult;
+using CodeActionsListRequest = NetVsMcp.Vsix.Capabilities.Editing.CodeActionsListRequest;
+using CodeActionsListResult = NetVsMcp.Vsix.Capabilities.Editing.CodeActionsListResult;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 

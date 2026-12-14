@@ -1,16 +1,14 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Server;
-using NetVsMcp.Contracts;
-using System.Net;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using NetVsMcp.Broker.Core.ToolServices;
 using NetVsMcp.Contracts.Routing;
 
 namespace NetVsMcp.Broker.Services;
@@ -75,7 +73,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
                 options.Stateless = true;
                 options.ConfigureSessionOptions = ConfigureSessionOptionsForEndpoint;
             })
-            .WithTools<BrokerToolService>(_tools, McpToolSerializerOptions)
+            .AddBrokerTools(_tools, McpToolSerializerOptions)
             .WithResources(new BestPracticeGuideResources(_bestPracticeGuides))
             .WithRequestFilters(filters =>
             {
@@ -184,7 +182,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
         if (toolCollection.Any(tool => _responseFormatter.Handles(tool.ProtocolTool.Name)))
         {
             options.ServerInstructions =
-                "Tools marked Compact output return reduced JSON without success/value wrappers. " +
+                "Tool results use reduced JSON without success/value wrappers. " +
                 "Source paths are solution-relative when possible and locations use file:line:column. " +
                 "Call failures set isError and retain an error message and any recovery metadata.";
         }

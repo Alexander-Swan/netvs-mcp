@@ -6,8 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using EnvDTE;
 using Microsoft.VisualStudio.Shell;
-using Task = System.Threading.Tasks.Task;
-using NetVsMcp.Vsix.Routing;
 
 namespace NetVsMcp.Vsix.Sessions;
 

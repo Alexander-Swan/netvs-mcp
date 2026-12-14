@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using NetVsMcp.Vsix.Capabilities.Debugging.Breakpoints;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

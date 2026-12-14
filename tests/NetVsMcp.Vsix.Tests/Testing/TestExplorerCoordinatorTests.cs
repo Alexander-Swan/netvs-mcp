@@ -2,10 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using NetVsMcp.Contracts;
-using NetVsMcp.Vsix;
 using NetVsMcp.Contracts.Testing;
-using NetVsMcp.Contracts.Projects;
+using NetVsMcp.Vsix.Capabilities.Testing;
 
 namespace NetVsMcp.Vsix.Tests.Testing;
 
@@ -17,7 +15,7 @@ public sealed class TestExplorerCoordinatorTests
         public string Phase => "fixture";
         internal int Calls;
         internal Func<CancellationToken, Task<ExplorerExecution>> Execute = _ => Task.FromResult(new ExplorerExecution(true, false,
-            new[] { new NetVsMcp.Vsix.TestResultInfo(Case.Name, "Passed", null, null, Case.Id) }));
+            new[] { new NetVsMcp.Vsix.Capabilities.Projects.TestResultInfo(Case.Name, "Passed", null, null, Case.Id) }));
         public Task<IReadOnlyList<ExplorerCase>> DiscoverAsync(string project, CancellationToken ct) => Task.FromResult<IReadOnlyList<ExplorerCase>>(new[] { Case });
         public Task<ExplorerExecution> ExecuteAsync(IReadOnlyList<ExplorerCase> tests, bool debug, CancellationToken ct) { Calls++; return Execute(ct); }
     }
@@ -42,7 +40,7 @@ public sealed class TestExplorerCoordinatorTests
     public async Task CancellationTargetsOnlyTheOwnedRunAndWaitsForConfirmedCompletion()
     {
         var started = new TaskCompletionSource<bool>();
-        var adapter = new Adapter { Execute = async ct => { started.SetResult(true); try { await Task.Delay(-1, ct); } catch (OperationCanceledException) { } return new(false, true, Array.Empty<NetVsMcp.Vsix.TestResultInfo>()); } };
+        var adapter = new Adapter { Execute = async ct => { started.SetResult(true); try { await Task.Delay(-1, ct); } catch (OperationCanceledException) { } return new(false, true, Array.Empty<NetVsMcp.Vsix.Capabilities.Projects.TestResultInfo>()); } };
         var service = new TestExplorerCoordinator(adapter, new(), null);
         var request = Request(); var running = service.RunAsync(request, "Fixture", default);
         await started.Task;
@@ -71,7 +69,7 @@ public sealed class TestExplorerCoordinatorTests
         caller.Cancel(); // The accepted operation must survive its original RPC lifetime.
         Assert.Equal("running", service.Current(receipt.RunId)!.Outcome);
         Assert.Null(service.Current("unrelated-run"));
-        completion.SetResult(new(false, false, Array.Empty<NetVsMcp.Vsix.TestResultInfo>()));
+        completion.SetResult(new(false, false, Array.Empty<NetVsMcp.Vsix.Capabilities.Projects.TestResultInfo>()));
         for (var i = 0; i < 100 && service.IsActive; i++) await Task.Delay(10);
         Assert.Equal("outcomeUnknown", store.Get(receipt.RunId)!.Outcome);
     }

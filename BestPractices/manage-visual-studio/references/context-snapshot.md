@@ -1,6 +1,6 @@
-﻿# Context Snapshot
+# Context Snapshot
 
-Use `vs_context_snapshot` when you need a broad picture of a routed session before deciding what to do next:
+Use `vs_context_snapshot` for a broad routed-session view before choosing the next action:
 
 ```json
 vs_context_snapshot({ "sessionId": "..." })

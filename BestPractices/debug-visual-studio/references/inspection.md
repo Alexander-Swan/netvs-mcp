@@ -1,10 +1,10 @@
 # Paused-State Inspection
 
-Inspect only in `dbgBreakMode`. Prefer stepping or moving a breakpoint to expose live values before manual evaluation; missing locals may not yet be declared or initialized. For targeted values, use `debug_eval_many` or snapshot watches rather than all locals.
+Inspect in `dbgBreakMode`. Prefer stepping/moving breakpoints to expose live values before manual evaluation; missing locals may be undeclared/uninitialized. Use `debug_eval_many` or snapshot watches for targeted values.
 
 ## Target A Frame
 
-Get thread IDs from `debug_get_threads` and 1-based frame indices from `thread_get_callstack` or `debug_get_callstack`. Call stacks default to two frames; use `maxFrames` and check `hasMore` for deeper callers. Returned frames expose `index` and `isCurrent` on updated extensions.
+Get thread IDs from `debug_get_threads` and 1-based frame indices from `thread_get_callstack`/`debug_get_callstack`. Stacks default to two frames; use `maxFrames`/`hasMore` for deeper callers. Updated frames expose `index`/`isCurrent`.
 
 | Arguments | Inspection target |
 | --- | --- |
@@ -13,7 +13,7 @@ Get thread IDs from `debug_get_threads` and 1-based frame indices from `thread_g
 | `stackFrame` only | Supplied frame of the current thread |
 | Both | Supplied frame of that thread |
 
-Inspection preserves selection and does not move the instruction pointer. Invalid or unavailable targets fail without fallback. Refresh indices after execution or switching threads. Explicit targeting requires an updated VSIX; older versions report update/omit-selector guidance rather than another frame's values.
+Inspection preserves selection/instruction position. Invalid/unavailable targets fail without fallback. Refresh indices after execution/thread switches. Explicit targeting requires updated VSIX; older versions return update/omit-selector guidance, never another frame's values.
 
 ```json
 debug_get_locals({ "threadId": 42, "stackFrame": 2, "sessionId": "..." })
@@ -24,7 +24,7 @@ Locals, evaluations, variable writes, watches, and snapshots accept frame target
 
 Use `debug_select_frame(frameIndex: ...)` only to deliberately change the selection for later calls; it persists until another debugger action changes it. Use `debug_set_variable(name: ..., value: ...)` only when the user wants runtime state changed. Expression evaluation can execute debuggee code; avoid side effects unless authorized.
 
-A valid frame, especially in framework/native code, can lack an evaluation context. Named values use debugger-formatted strings, `$preview` summaries, or `{ "$error": "explanation" }`. An invalid value does not imply the enclosing inspection failed. Duplicate/unnamed expressions retain arrays with explicit validity flags. Read that thread's stack and retry in an explicit user-code frame; evaluation never silently switches frames.
+A valid framework/native frame may lack evaluation context. Named values use debugger strings, `$preview`, or `{ "$error": "explanation" }`; an invalid value does not imply inspection failure. Duplicate/unnamed arrays retain validity flags. Retry in an explicit user-code frame from that thread's stack; evaluation never silently switches frames.
 
 ## Bounded Object Expansion
 

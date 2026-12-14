@@ -2,11 +2,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
-using NetVsMcp.Vsix;
-using NetVsMcp.Contracts;
-using NetVsMcp.Contracts.Projects;
+using NetVsMcp.Vsix.Capabilities.Navigation;
 
 namespace NetVsMcp.Vsix.Tests.Navigation;
 

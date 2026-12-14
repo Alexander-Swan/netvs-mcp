@@ -1,6 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
-using NetVsMcp.Vsix;
+using NetVsMcp.Vsix.Capabilities.Automation;
 
 namespace NetVsMcp.Vsix.Tests.Automation;
 

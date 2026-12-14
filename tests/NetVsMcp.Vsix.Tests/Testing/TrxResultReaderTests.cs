@@ -1,8 +1,8 @@
 using System;
 using System.Linq;
 using System.Xml.Linq;
-using NetVsMcp.Contracts;
-using NetVsMcp.Contracts.Projects;
+using NetVsMcp.Vsix.Capabilities.Testing;
+using TestResultInfo = NetVsMcp.Vsix.Capabilities.Projects.TestResultInfo;
 
 namespace NetVsMcp.Vsix.Tests.Testing;
 

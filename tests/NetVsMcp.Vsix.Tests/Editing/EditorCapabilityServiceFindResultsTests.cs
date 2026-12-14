@@ -1,6 +1,6 @@
 using System.Linq;
 using System.Threading;
-using NetVsMcp.Vsix;
+using NetVsMcp.Vsix.Capabilities.Editing;
 
 namespace NetVsMcp.Vsix.Tests.Editing;
 

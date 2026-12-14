@@ -1,19 +1,16 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using EnvDTE;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.FindSymbols;
-using Microsoft.CodeAnalysis.Rename;
-using Microsoft.VisualStudio.ComponentModelHost;
-using Microsoft.VisualStudio.LanguageServices;
-using Microsoft.VisualStudio.Shell;
-using Task = System.Threading.Tasks.Task;
-using NetVsMcp.Contracts.Navigation;
+using NetVsMcp.Vsix.Capabilities.Navigation;
+using CallHierarchyRequest = NetVsMcp.Vsix.Capabilities.Navigation.CallHierarchyRequest;
+using CallHierarchyResult = NetVsMcp.Vsix.Capabilities.Navigation.CallHierarchyResult;
+using CodeWorkspaceSymbolsRequest = NetVsMcp.Vsix.Capabilities.Navigation.CodeWorkspaceSymbolsRequest;
+using CodeWorkspaceSymbolsResult = NetVsMcp.Vsix.Capabilities.Navigation.CodeWorkspaceSymbolsResult;
+using FindImplementationsResult = NetVsMcp.Vsix.Capabilities.Navigation.FindImplementationsResult;
+using FindReferencesResult = NetVsMcp.Vsix.Capabilities.Navigation.FindReferencesResult;
+using GoToDefinitionResult = NetVsMcp.Vsix.Capabilities.Navigation.GoToDefinitionResult;
+using RenameSymbolApplyResult = NetVsMcp.Vsix.Capabilities.Navigation.RenameSymbolApplyResult;
+using RenameSymbolPreviewResult = NetVsMcp.Vsix.Capabilities.Navigation.RenameSymbolPreviewResult;
+using RenameSymbolRequest = NetVsMcp.Vsix.Capabilities.Navigation.RenameSymbolRequest;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 

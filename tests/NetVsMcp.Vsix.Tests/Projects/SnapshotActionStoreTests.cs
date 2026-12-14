@@ -1,4 +1,6 @@
 using System;
+using NetVsMcp.Vsix.Capabilities.Projects;
+using NetVsMcp.Vsix.Capabilities.Shared;
 
 namespace NetVsMcp.Vsix.Tests.Projects;
 

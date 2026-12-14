@@ -1,6 +1,6 @@
 using System;
 using System.Windows.Automation;
-using NetVsMcp.Vsix;
+using NetVsMcp.Vsix.Capabilities.Automation;
 
 namespace NetVsMcp.Vsix.Tests.Automation;
 

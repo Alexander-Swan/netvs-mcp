@@ -1,4 +1,4 @@
-using NetVsMcp.Vsix;
+using NetVsMcp.Vsix.Capabilities.Debugging.Attach;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

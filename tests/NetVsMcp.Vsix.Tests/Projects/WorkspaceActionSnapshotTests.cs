@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
+using NetVsMcp.Vsix.Capabilities.Editing;
 
 namespace NetVsMcp.Vsix.Tests.Projects;
 

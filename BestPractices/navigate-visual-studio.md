@@ -1,10 +1,10 @@
-﻿# Navigate Visual Studio With NetVsMcp
+# Navigate Visual Studio With NetVsMcp
 
-Read this entrypoint, then only relevant references. User and project instructions override these defaults.
+Read this entrypoint, then relevant references. User/project instructions take precedence.
 
 ## First Rules
 
-- Use explicit solution routing (`solutionPath`, then `solutionName`) when more than one Visual Studio window may match; use `sessionId` only to target a specific running instance.
+- Use explicit solution routing (`solutionPath`, then `solutionName`) when multiple VS windows may match; use `sessionId` only to target a specific running instance.
 - Navigation, `diagnostics_*`, and breakpoint tools use `documentPath`; document/editor tools, including `document_diagnostics`, use `path`.
 - `line` and `column` are 1-based.
 - Prefer agent-native filesystem search for ordinary repo text search; use Visual Studio search when its loaded-solution behavior matters.
@@ -12,7 +12,7 @@ Read this entrypoint, then only relevant references. User and project instructio
 
 ## Reference Files
 
-Pass reference paths as `file` to `netvs_get_best_practices` with this guide's name (or the guide named in the row).
+Read references with `netvs_get_best_practices(guide, file)`; use this guide unless the row names another.
 
 | Task | Read |
 | --- | --- |

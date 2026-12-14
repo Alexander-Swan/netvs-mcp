@@ -1,6 +1,5 @@
 using System;
 using NetVsMcp.Broker.Services;
-using NetVsMcp.Contracts;
 using NetVsMcp.Contracts.Debugging;
 using NetVsMcp.Contracts.Sessions;
 using NetVsMcp.Vsix.UI.Notifications;

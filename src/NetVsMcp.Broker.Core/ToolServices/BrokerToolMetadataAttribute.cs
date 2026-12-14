@@ -1,7 +1,6 @@
-using NetVsMcp.Contracts;
 using NetVsMcp.Contracts.Tools;
 
-namespace NetVsMcp.Broker.Services;
+namespace NetVsMcp.Broker.Core.ToolServices;
 
 [AttributeUsage(AttributeTargets.Method, Inherited = false, AllowMultiple = false)]
 internal sealed class BrokerToolMetadataAttribute : Attribute

@@ -1,5 +1,5 @@
-using ModelContextProtocol.Protocol;
 using System.Text.Json;
+using ModelContextProtocol.Protocol;
 
 namespace NetVsMcp.Broker.Services;
 

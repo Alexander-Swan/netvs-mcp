@@ -10,11 +10,9 @@ using System.Windows.Threading;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Threading;
 using NetVsMcp.Broker.Services;
-using NetVsMcp.Contracts;
+using NetVsMcp.Contracts.Logging;
 using NetVsMcp.Vsix.Routing;
 using NetVsMcp.Vsix.Sessions;
-using NetVsMcp.Contracts.Analytics;
-using NetVsMcp.Contracts.Logging;
 
 namespace NetVsMcp.Vsix.UI.Management;
 

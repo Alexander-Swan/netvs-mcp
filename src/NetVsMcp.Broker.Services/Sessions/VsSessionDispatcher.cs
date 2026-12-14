@@ -137,7 +137,7 @@ internal sealed class VsSessionDispatcher : IVsSessionDispatcher
         {
             return VsSessionDispatchResult<T>.Failed(
                 VsSessionDispatchFailureReason.UnsupportedByVsix,
-                $"Your VSIX doesn't support this tool yet, reinstall the extension. (Visual Studio session '{route.Session.SessionId}' has no matching RPC method.)",
+                $"This tool is unavailable in the selected Visual Studio session. (Visual Studio session '{route.Session.SessionId}' has no matching RPC method.)",
                 route.Session);
         }
         catch (Exception ex)

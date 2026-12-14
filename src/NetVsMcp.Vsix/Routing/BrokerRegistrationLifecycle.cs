@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Vsix.Sessions;
-using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Vsix.Routing;
 

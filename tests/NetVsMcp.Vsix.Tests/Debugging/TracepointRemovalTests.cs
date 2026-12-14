@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.Sdk.TestFramework;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Vsix.Capabilities.Debugging.Services;
+using NetVsMcp.Vsix.Capabilities.Debugging.Tracepoints;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

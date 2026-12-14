@@ -1,12 +1,24 @@
-using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using EnvDTE;
-using EnvDTE80;
-using Microsoft.VisualStudio.Shell;
-using Task = System.Threading.Tasks.Task;
-using NetVsMcp.Contracts.Build;
+using BuildConfigurationInfo = NetVsMcp.Vsix.Capabilities.Build.BuildConfigurationInfo;
+using BuildConfigurationSetRequest = NetVsMcp.Vsix.Capabilities.Build.BuildConfigurationSetRequest;
+using BuildProjectRequest = NetVsMcp.Vsix.Capabilities.Build.BuildProjectRequest;
+using BuildSolutionRequest = NetVsMcp.Vsix.Capabilities.Build.BuildSolutionRequest;
+using BuildSolutionResult = NetVsMcp.Vsix.Capabilities.Build.BuildSolutionResult;
+using BuildStatusInfo = NetVsMcp.Vsix.Capabilities.Build.BuildStatusInfo;
+using ErrorListRequest = NetVsMcp.Vsix.Capabilities.Build.ErrorListRequest;
+using ErrorListResult = NetVsMcp.Vsix.Capabilities.Build.ErrorListResult;
+using OutputPaneListResult = NetVsMcp.Vsix.Capabilities.Build.OutputPaneListResult;
+using OutputPaneRequest = NetVsMcp.Vsix.Capabilities.Build.OutputPaneRequest;
+using OutputReadRequest = NetVsMcp.Vsix.Capabilities.Build.OutputReadRequest;
+using OutputReadResult = NetVsMcp.Vsix.Capabilities.Build.OutputReadResult;
+using OutputWriteRequest = NetVsMcp.Vsix.Capabilities.Build.OutputWriteRequest;
+using TaskListAddRequest = NetVsMcp.Vsix.Capabilities.Build.TaskListAddRequest;
+using TaskListMutationRequest = NetVsMcp.Vsix.Capabilities.Build.TaskListMutationRequest;
+using TaskListMutationResult = NetVsMcp.Vsix.Capabilities.Build.TaskListMutationResult;
+using TaskListRequest = NetVsMcp.Vsix.Capabilities.Build.TaskListRequest;
+using TaskListResult = NetVsMcp.Vsix.Capabilities.Build.TaskListResult;
+using TaskListSetCheckedRequest = NetVsMcp.Vsix.Capabilities.Build.TaskListSetCheckedRequest;
 
 namespace NetVsMcp.Vsix.Capabilities.Interfaces;
 

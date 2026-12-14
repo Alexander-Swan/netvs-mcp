@@ -1,6 +1,6 @@
-﻿# Debug Visual Studio With NetVsMcp
+# Debug Visual Studio With NetVsMcp
 
-Read this entrypoint, then only relevant references. User and project instructions override these defaults.
+Read this entrypoint, then relevant references. User/project instructions take precedence.
 
 ## First Rules
 
@@ -16,7 +16,7 @@ Read this entrypoint, then only relevant references. User and project instructio
 
 ## Reference Files
 
-Pass reference paths as `file` to `netvs_get_best_practices` with this guide's name (or the guide named in the row).
+Read references with `netvs_get_best_practices(guide, file)`; use this guide unless the row names another.
 
 | Task | Read |
 | --- | --- |

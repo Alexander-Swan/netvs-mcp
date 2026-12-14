@@ -8,8 +8,10 @@ using System.Threading.Tasks;
 using EnvDTE;
 using Microsoft.VisualStudio.Sdk.TestFramework;
 using Microsoft.VisualStudio.Shell;
-using Point = NetVsMcp.Vsix.Tests.NativeBreakpointDependenciesTests.Point;
+using NetVsMcp.Vsix.Capabilities.Debugging.Breakpoints;
+using NetVsMcp.Vsix.Capabilities.Debugging.Services;
 using Manager = NetVsMcp.Vsix.Tests.NativeBreakpointDependenciesTests.Manager;
+using Point = NetVsMcp.Vsix.Tests.NativeBreakpointDependenciesTests.Point;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

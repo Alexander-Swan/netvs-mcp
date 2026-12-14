@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
-using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Vsix.Capabilities.Debugging.Inspection;
+using NetVsMcp.Vsix.Capabilities.Shared;
+using CallStackFrameInfo = NetVsMcp.Vsix.Capabilities.Debugging.Models.CallStackFrameInfo;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 

@@ -2,7 +2,9 @@ using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using NetVsMcp.Contracts.Debugging;
+using NetVsMcp.Vsix.Capabilities.Debugging.Breakpoints;
+using NetVsMcp.Vsix.Capabilities.Debugging.Execution;
+using DebuggerStateInfo = NetVsMcp.Vsix.Capabilities.Debugging.Models.DebuggerStateInfo;
 
 namespace NetVsMcp.Vsix.Tests.Debugging;
 
