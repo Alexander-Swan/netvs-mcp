@@ -36,7 +36,7 @@ internal sealed partial class DebuggerCapabilityService
                 breakpoint.Enabled = enabled;
                 var row = BreakpointInfo.FromBreakpoint(breakpoint);
                 updated.Add(new(row.Name, row.File, row.Line, row.Column, row.FunctionName, row.Condition, row.Enabled,
-                    row.Action, row.ActionMessage, row.ContinueAfterAction, row.HitCount, row.HitCountType, row.DependsOnBreakpointName, row.GroupName));
+                    row.Action, row.ActionMessage, row.ContinueAfterAction, row.HitCount, row.HitCountType, row.DependsOnBreakpointName, row.GroupName, row.DependencyEnforced));
             }
             else breakpoint.Delete();
         }, cancellationToken);

@@ -345,6 +345,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var column = request.Column <= 0 ? 1 : request.Column;
         var hitCount = request.HitCount.GetValueOrDefault();
         var hitCountType = ResolveHitCountType(request.HitCountType, hitCount);
+        var dependency = PrepareBreakpointDependency(debugger, request.DependsOnBreakpointName);
 
         try
         {
@@ -364,6 +365,21 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
 
             var breakpoint = breakpoints.Item(1);
             var metadata = BreakpointMetadata.FromRequest(request);
+            if (dependency is { } nativeDependency)
+            {
+                BreakpointInfo? result = null;
+                ConfigureBreakpointDependency(breakpoints, nativeDependency, () =>
+                {
+                    metadata.ApplyTo(breakpoint);
+                    if (BreakpointMetadata.FromBreakpoint(breakpoint).DependsOnBreakpointName != metadata.DependsOnBreakpointName)
+                        throw new InvalidOperationException("Visual Studio could not retain the breakpoint dependency metadata.");
+                    RefreshTracepointSources(debugger);
+                    result = BreakpointInfo.FromBreakpoint(breakpoint);
+                    if (result.DependencyEnforced != true)
+                        throw new InvalidOperationException("Visual Studio could not confirm the native breakpoint dependency.");
+                });
+                return result!;
+            }
             metadata.ApplyTo(breakpoint);
             RefreshTracepointSources(debugger);
             return BreakpointInfo.FromBreakpoint(breakpoint);

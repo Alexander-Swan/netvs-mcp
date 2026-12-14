@@ -10,7 +10,9 @@ breakpoint_group_enable({ "groupName": "scenario-name", "enabled": false, "conti
 breakpoint_group_remove({ "groupName": "scenario-name", "sessionId": "..." })
 ```
 
-Useful `breakpoint_set` options include `condition`, `actionMessage`, `continueAfterAction`, `hitCount`, `hitCountType`, and `groupName`.
+Useful `breakpoint_set` options include `condition`, `actionMessage`, `continueAfterAction`, `hitCount`, `hitCountType`, `dependsOnBreakpointName`, and `groupName`.
+
+Use `dependsOnBreakpointName` with the exact, unique name of an existing stopping breakpoint to configure Visual Studio's **Only enable when the following breakpoint is hit** relationship. Non-stopping tracepoint prerequisites are currently unsupported. This requires an updated VSIX with native dependency support; unsupported requests fail before creation. `dependencyEnforced: true` confirms the relationship, not whether the prerequisite has fired. Older extensions return a warning when they only retain metadata. Deleting the prerequisite converts native dependents to ordinary breakpoints.
 
 Pass conditions as literal code expressions, not HTML-encoded text: use `count > 3`, `a && b`, and `x => x.Id == id`.
 

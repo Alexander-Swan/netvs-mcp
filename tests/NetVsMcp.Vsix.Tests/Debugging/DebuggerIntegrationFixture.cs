@@ -52,6 +52,7 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
             "set_FilterBy" => Set(() => filter = (string)call.Args[0]),
             "get_Enabled" => TargetEnabled,
             "get_BreakWhenHit" => true,
+            "get_Message" => string.Empty,
             "get_Condition" => string.Empty,
             "get_HitCountType" => dbgHitCountType.dbgHitCountTypeNone,
             "Delete" => Set(() => breakpoints.Clear()),

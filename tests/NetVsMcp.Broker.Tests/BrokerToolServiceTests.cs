@@ -1144,12 +1144,14 @@ public sealed partial class BrokerToolServiceTests
             return Task.FromResult(new DebuggerStateInfo(DebugStatusMode));
         }
 
+        public bool? BreakpointDependencyEnforced { get; set; }
+
         public Task<BreakpointInfo> BreakpointSetAsync(
             BreakpointSetRequest request,
             CancellationToken cancellationToken)
         {
             LastBreakpointSetRequest = request;
-            return Task.FromResult(CreateBreakpoint(request.Condition, request));
+            return Task.FromResult(CreateBreakpoint(request.Condition, request) with { DependencyEnforced = BreakpointDependencyEnforced });
         }
 
         public TracepointResultsRequest? LastTracepointRequest { get; private set; }

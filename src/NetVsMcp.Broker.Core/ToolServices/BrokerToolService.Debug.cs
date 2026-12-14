@@ -178,11 +178,7 @@ internal sealed partial class BrokerToolService
             cancellationToken);
     }
     private const string BreakpointActionMetadataWarning =
-        "'dependsOnBreakpointName' is stored as informational metadata only. Visual Studio's EnvDTE automation API " +
-        "does not expose breakpoint dependencies, so this breakpoint will not actually wait for another breakpoint " +
-        "to be hit first. 'actionMessage' + 'continueAfterAction' are real: when this breakpoint is hit, the broker's " +
-        "VSIX extension logs the (expression-interpolated, e.g. \"value={x}\") message to the Debug output pane and, " +
-        "if requested, resumes execution automatically instead of breaking.";
+        "This extension did not confirm enforcement of 'dependsOnBreakpointName'. The breakpoint may stop before its prerequisite is hit. Update the VSIX for native dependent-breakpoint support.";
     private static bool HasUnsupportedBreakpointActionMetadata(BreakpointSetRequest request) =>
         !StringGuard.IsNullOrWhiteSpace(request.DependsOnBreakpointName);
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
@@ -207,7 +203,7 @@ internal sealed partial class BrokerToolService
         int? hitCount = null,
         [Description("Hit-count comparison: equals (default), multiple, or greaterThanOrEqual.")]
         string? hitCountType = null,
-        [Description("Informational metadata only. Does not make this breakpoint wait for another breakpoint.")]
+        [Description("Only enable after this exact, uniquely named stopping prerequisite breakpoint is hit. Requires native dependency support in the VSIX; unsupported requests fail before creation. Non-stopping tracepoint prerequisites are unsupported. Does not change the prerequisite's stopping behavior.")]
         string? dependsOnBreakpointName = null,
         [Description("Optional group label for breakpoint_group_list, breakpoint_group_enable, and breakpoint_group_remove.")]
         string? groupName = null,
@@ -299,7 +295,7 @@ internal sealed partial class BrokerToolService
             (connection, ct) => connection.BreakpointSetAsync(request, ct),
             cancellationToken);
 
-        if (response.Success && HasUnsupportedBreakpointActionMetadata(request))
+        if (response.Success && HasUnsupportedBreakpointActionMetadata(request) && response.Value?.DependencyEnforced != true)
         {
             return response with { Message = BreakpointActionMetadataWarning };
         }

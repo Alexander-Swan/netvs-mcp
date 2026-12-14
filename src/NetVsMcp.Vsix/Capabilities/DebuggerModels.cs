@@ -310,7 +310,8 @@ internal sealed class BreakpointInfo
         int? hitCount = null,
         string? hitCountType = null,
         string? dependsOnBreakpointName = null,
-        string? groupName = null)
+        string? groupName = null,
+        bool? dependencyEnforced = null)
     {
         Name = name;
         File = file;
@@ -326,6 +327,7 @@ internal sealed class BreakpointInfo
         HitCountType = hitCountType;
         DependsOnBreakpointName = dependsOnBreakpointName;
         GroupName = groupName;
+        DependencyEnforced = dependencyEnforced;
     }
 
     public string? Name { get; }
@@ -342,12 +344,14 @@ internal sealed class BreakpointInfo
     public string? HitCountType { get; }
     public string? DependsOnBreakpointName { get; }
     public string? GroupName { get; }
+    public bool? DependencyEnforced { get; }
 
     public static BreakpointInfo FromBreakpoint(Breakpoint breakpoint)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
         var metadata = BreakpointMetadata.FromBreakpoint(breakpoint);
+        var dependency = DebuggerCapabilityService.ReadBreakpointDependency(breakpoint, metadata.DependsOnBreakpointName);
         return new BreakpointInfo(
             breakpoint.Name,
             breakpoint.File,
@@ -361,8 +365,9 @@ internal sealed class BreakpointInfo
             metadata.ContinueAfterAction,
             metadata.HitCount,
             metadata.HitCountType,
-            metadata.DependsOnBreakpointName,
-            metadata.GroupName);
+            dependency.Name,
+            metadata.GroupName,
+            dependency.Enforced);
     }
 }
 

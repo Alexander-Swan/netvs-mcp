@@ -226,7 +226,7 @@ public sealed class LocalMcpHttpHostTests
             Assert.Contains("tracepoint", catalogTools["breakpoint_set"].GetProperty("description").GetString());
             var breakpointProperties = catalogTools["breakpoint_set"].GetProperty("inputSchema").GetProperty("properties");
             Assert.Contains("greaterThanOrEqual", breakpointProperties.GetProperty("hitCountType").GetProperty("description").GetString());
-            Assert.Contains("Does not", breakpointProperties.GetProperty("dependsOnBreakpointName").GetProperty("description").GetString());
+            Assert.Contains("Only enable", breakpointProperties.GetProperty("dependsOnBreakpointName").GetProperty("description").GetString());
             var editProperties = catalogTools["edit_preview"].GetProperty("inputSchema").GetProperty("properties");
             foreach (var operation in new[] { "write", "insert", "replace" })
                 Assert.Contains(operation, editProperties.GetProperty("operation").GetProperty("description").GetString());
