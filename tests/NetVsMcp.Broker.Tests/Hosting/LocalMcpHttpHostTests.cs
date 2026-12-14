@@ -234,8 +234,8 @@ public sealed class LocalMcpHttpHostTests
                 var backendDescription = properties.GetProperty("backend").GetProperty("description").GetString();
                 Assert.Contains("cli (default", backendDescription);
                 Assert.Contains("test-explorer", backendDescription);
-                Assert.Contains("never falls back", backendDescription);
-                Assert.Contains("Required", properties.GetProperty("projectName").GetProperty("description").GetString());
+                Assert.Contains("never fall back to CLI", backendDescription);
+                Assert.Contains("required", properties.GetProperty("projectName").GetProperty("description").GetString(), StringComparison.OrdinalIgnoreCase);
                 if (name == "test_discover") Assert.False(properties.TryGetProperty("filter", out _));
                 else
                 {
@@ -401,12 +401,12 @@ public sealed class LocalMcpHttpHostTests
             Assert.Equal("string", selector.GetProperty("type").EnumerateArray().First().GetString());
 
             var description = selector.GetProperty("description").GetString();
-            Assert.Contains("selector mini-language string", description);
+            Assert.Contains("selector string", description);
             Assert.Contains("type=window", description);
-            Assert.Contains("Pass a string, not a structured object.", description);
+            Assert.Contains("Not a structured object.", description);
 
             var webConnectDescription = webConnect.GetProperty("description").GetString();
-            Assert.Contains("Use web_* tools only when no dedicated browser automation tool is installed or available", webConnectDescription);
+            Assert.Contains("only without dedicated browser tooling", webConnectDescription);
             Assert.Contains("Playwright", webConnectDescription);
             Assert.Contains("Chrome DevTools", webConnectDescription);
         }
@@ -543,7 +543,7 @@ public sealed class LocalMcpHttpHostTests
             var immediateExecute = tools
                 .EnumerateArray()
                 .Single(tool => tool.GetProperty("name").GetString() == "immediate_execute");
-            Assert.Contains("statement, not expression", immediateExecute.GetProperty("description").GetString());
+            Assert.Contains("statement (not expression)", immediateExecute.GetProperty("description").GetString());
             var statement = immediateExecute
                 .GetProperty("inputSchema")
                 .GetProperty("properties")
@@ -580,7 +580,7 @@ public sealed class LocalMcpHttpHostTests
             foreach (var toolName in new[] { "debug_snapshot", "debug_wait_for_break" })
             {
                 var tool = tools.EnumerateArray().Single(candidate => candidate.GetProperty("name").GetString() == toolName);
-                Assert.Contains("symbol status once paused", tool.GetProperty("description").GetString());
+                Assert.Contains("Modules report symbol", tool.GetProperty("description").GetString());
                 var schema = tool.GetProperty("inputSchema");
                 Assert.True(schema.GetProperty("properties").TryGetProperty("moduleOptions", out _));
                 Assert.Contains("\"processId\"", schema.GetRawText());
@@ -986,7 +986,7 @@ public sealed class LocalMcpHttpHostTests
     [Theory]
     [InlineData("debug_get_locals")]
     [InlineData("debug_evaluate")]
-    public async Task LegacyDebugClient_OmittedOrNullFrameWorksWithOlderVsix(string tool)
+    public async Task DebugClient_OmittedNullAndExplicitSelectorsUseCurrentFrameRpc(string tool)
     {
         var port = GetAvailablePort();
         var pipeName = $"netvs-mcp-test-{Guid.NewGuid():N}";
@@ -996,7 +996,7 @@ public sealed class LocalMcpHttpHostTests
         using var clientPipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         await clientPipe.ConnectAsync(5000);
         using var jsonRpc = new JsonRpc(clientPipe);
-        // This target deliberately has only legacy RPC methods: no frame inspection or selection.
+        // Exercise the current frame-inspection contract through the full HTTP/pipe boundary.
         jsonRpc.AddLocalRpcTarget(new FakeVisualStudioSessionRpc("Program.cs"));
         var registration = jsonRpc.Attach<IBrokerRegistrationRpc>();
         jsonRpc.StartListening();
@@ -1004,14 +1004,14 @@ public sealed class LocalMcpHttpHostTests
 
         try
         {
-            Assert.True((await registration.RegisterAsync(CreateRegistration("vs-legacy", "NetVsMcp"), CancellationToken.None)).Success);
+            Assert.True((await registration.RegisterAsync(CreateRegistration("vs-frames", "NetVsMcp"), CancellationToken.None)).Success);
             using var initialize = await InitializeMcpAsync(http, "/mcp", 1);
             initialize.EnsureSuccessStatusCode();
 
-            // Retry the unchanged legacy request after an unsupported explicit-frame request, too.
+            // Explicit selectors must not change subsequent selected-frame requests.
             for (var attempt = 0; attempt < 6; attempt++)
             {
-                var arguments = new Dictionary<string, object?> { ["sessionId"] = "vs-legacy" };
+                var arguments = new Dictionary<string, object?> { ["sessionId"] = "vs-frames" };
                 if (tool == "debug_evaluate")
                     arguments["expression"] = "currentLocal";
                 if (attempt == 1)
@@ -1031,20 +1031,13 @@ public sealed class LocalMcpHttpHostTests
                 });
                 call.EnsureSuccessStatusCode();
                 var response = await ReadMcpToolResponseAsync<JsonElement>(call);
-                if (attempt is 2 or 4)
-                {
-                    Assert.False(response.Success);
-                    Assert.Equal(ToolErrorCodes.UnsupportedByVsix, response.Metadata!["error_code"]);
-                    Assert.Contains(attempt == 4 ? "Omit threadId" : "Omit stackFrame", response.Message);
-                    continue;
-                }
-
                 Assert.True(response.Success, response.Message);
                 var value = response.Value;
                 var expression = tool == "debug_get_locals"
                     ? value
                     : value.GetProperty("expression");
-                Assert.Equal("selected-frame-3", expression.GetProperty("currentLocal").GetString());
+                var expected = attempt switch { 2 => "frame-2", 4 => "thread-42-frame-1", _ => "selected-frame-3" };
+                Assert.Equal(expected, expression.GetProperty("currentLocal").GetString());
             }
         }
         finally
@@ -1252,6 +1245,22 @@ public sealed class LocalMcpHttpHostTests
         public Task<LocalsResult> DebugGetLocalsAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new LocalsResult(new DebuggerStateInfo("dbgBreakMode"),
                 [new DebugExpressionInfo("currentLocal", "selected-frame-3", "string", true)]));
+
+        public Task<DebugFrameInspectionResult> DebugInspectFrameAsync(DebugFrameInspectionRequest request, CancellationToken cancellationToken)
+        {
+            var state = new DebuggerStateInfo("dbgBreakMode");
+            var value = request.ThreadId is { } thread ? $"thread-{thread}-frame-{request.StackFrame}"
+                : request.StackFrame > 0 ? $"frame-{request.StackFrame}" : "selected-frame-3";
+            return Task.FromResult(new DebugFrameInspectionResult(state,
+                request.IncludeLocals ? new LocalsResult(state, [new("currentLocal", value, "string", true)]) : null,
+                request.Expressions.Select(expression => new EvaluateExpressionResult(state, new(expression, value, "string", true))).ToArray(), null));
+        }
+
+        public Task<DebugFrameInspectionResult> DebugInspectThreadFrameAsync(DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
+            DebugInspectFrameAsync(request, cancellationToken);
+
+        public Task<DebugFrameInspectionResult> DebugInspectStoppedFrameAsync(DebugFrameInspectionRequest request, CancellationToken cancellationToken) =>
+            DebugInspectFrameAsync(request, cancellationToken);
 
         public Task<DebuggerStateInfo> DebugStatusAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new DebuggerStateInfo("dbgBreakMode"));
