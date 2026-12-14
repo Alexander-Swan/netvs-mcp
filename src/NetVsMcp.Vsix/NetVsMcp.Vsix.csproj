@@ -52,8 +52,19 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" ExcludeAssets="runtime" />
     <PackageReference Include="Microsoft.VisualStudio.SDK" Version="17.14.40265" ExcludeAssets="runtime" />
     <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="18.5.40034" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.VSSDK.Debugger.VSDConfigTool" Version="17.8.1101801" PrivateAssets="all" />
     <PackageReference Include="StreamJsonRpc" Version="2.25.29" />
     <PackageReference Include="SQLite" Version="3.53.4" ExcludeAssets="build;buildTransitive" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <Target Name="CompileTracepointConfig" AfterTargets="CopyFilesToOutputDirectory" BeforeTargets="GetVsixSourceItems"
+          Inputs="Tracepoints.vsdconfigxml;$(TargetPath)" Outputs="$(TargetDir)NetVsMcp.Vsix.vsdconfig">
+    <Exec Command="&quot;$(NuGetPackageRoot)microsoft.vssdk.debugger.vsdconfigtool/17.8.1101801/build/VsdConfigTool.exe&quot; &quot;$(MSBuildProjectDirectory)/Tracepoints.vsdconfigxml&quot; &quot;$(TargetPath)&quot; &quot;$(TargetDir)NetVsMcp.Vsix.vsdconfig&quot;" />
+  </Target>
+  <ItemGroup>
+    <Content Include="bin/$(Configuration)/$(TargetFramework)/NetVsMcp.Vsix.vsdconfig" Link="NetVsMcp.Vsix.vsdconfig">
+      <IncludeInVSIX>true</IncludeInVSIX>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

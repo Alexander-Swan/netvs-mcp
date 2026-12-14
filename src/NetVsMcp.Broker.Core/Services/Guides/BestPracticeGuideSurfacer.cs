@@ -90,6 +90,7 @@ internal sealed class BestPracticeGuideSurfacer
 
         if (toolName.StartsWith("debug_", StringComparison.Ordinal) ||
             toolName.StartsWith("breakpoint_", StringComparison.Ordinal) ||
+            toolName.StartsWith("tracepoint_", StringComparison.Ordinal) ||
             toolName.StartsWith("watch_", StringComparison.Ordinal) ||
             toolName.StartsWith("thread_", StringComparison.Ordinal) ||
             toolName.StartsWith("process_", StringComparison.Ordinal) ||

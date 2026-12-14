@@ -9,6 +9,22 @@ namespace NetVsMcp.Broker.Tests;
 public sealed class SessionRegistryTests
 {
     [Fact]
+    public void SelectorMatchesIdsNamesPathsAndRejectsAmbiguity()
+    {
+        var registry = new SessionRegistry();
+        registry.Register(CreateRegistration("vs-1", "Shared", @"C:\Code\One\Shared.sln", isActive: true));
+        registry.Register(CreateRegistration("vs-2", "Shared", @"C:\Code\Two\Shared.sln", isActive: false));
+        Assert.Equal("vs-2", registry.ResolveSelector("VS-2").Session!.SessionId);
+        Assert.Equal("vs-1", registry.ResolveSelector("C:/Code/One/Shared.sln").Session!.SessionId);
+        Assert.Equal(RouteFailureReason.Ambiguous, registry.ResolveSelector("Shared").FailureReason);
+        Assert.False(registry.ResolveSelector("missing").Success);
+        Assert.False(registry.ResolveSelector(" ").Success);
+        Assert.Equal("vs-1", registry.ResolveSelector(null).Session!.SessionId);
+        registry.Register(CreateRegistration("vs-3", "vs-2", @"C:\Code\Three\App.sln", isActive: false));
+        Assert.Equal(RouteFailureReason.Ambiguous, registry.ResolveSelector("vs-2").FailureReason);
+    }
+
+    [Fact]
     public void Resolve_ReturnsNoRegisteredSessions_WhenRegistryIsEmpty()
     {
         var registry = new SessionRegistry();

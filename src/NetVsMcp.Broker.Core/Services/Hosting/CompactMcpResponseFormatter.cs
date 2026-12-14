@@ -170,7 +170,7 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
             "debug_get_threads" => Collection(obj, "threads", false),
             "debug_attach" => ShapeDebugAttach(obj),
             "parallel_stacks" => ParallelStacks(obj),
-            "breakpoint_set" => Copy(obj["name"]) ?? obj,
+            "breakpoint_set" or "tracepoint_set" => Copy(obj["name"]) ?? obj,
             "breakpoint_list" => ShapeBreakpointList(obj),
             "breakpoint_group_list" => BreakpointGroups(obj),
             "breakpoint_remove" => JsonValue.Create((obj["removed"]?.GetValue<int>() ?? 0) > 0),

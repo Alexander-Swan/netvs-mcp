@@ -383,6 +383,15 @@ internal sealed class VisualStudioCapabilityRpcTarget
     public Task<BreakpointInfo> BreakpointSetAsync(BreakpointSetRequest request, CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.BreakpointSetAsync(request, cancellationToken), nameof(BreakpointSetAsync));
 
+    public Task<TracepointRemoveResult> TracepointRemoveAsync(TracepointRemoveRequest request, CancellationToken cancellationToken) =>
+        InvokeAsync(() => debugger.TracepointRemoveAsync(request, cancellationToken), nameof(TracepointRemoveAsync));
+
+    public Task<TracepointResultsClearResult> TracepointResultsClearAsync(TracepointResultsClearRequest request, CancellationToken cancellationToken) =>
+        InvokeAsync(() => debugger.TracepointResultsClearAsync(request, cancellationToken), nameof(TracepointResultsClearAsync));
+
+    public Task<TracepointResultsResult> TracepointResultsAsync(TracepointResultsRequest request, CancellationToken cancellationToken) =>
+        InvokeAsync(() => debugger.TracepointResultsAsync(request, cancellationToken), nameof(TracepointResultsAsync));
+
     public Task<BreakpointListResult> BreakpointListAsync(CancellationToken cancellationToken) =>
         InvokeAsync(() => debugger.BreakpointListAsync(cancellationToken), nameof(BreakpointListAsync));
 

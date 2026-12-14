@@ -233,6 +233,7 @@ internal sealed class ProcessTerminateResult
 
 internal sealed class BreakpointSetRequest
 {
+    public string? TracepointFilePath { get; set; }
     public string DocumentPath { get; set; } = string.Empty;
     public int Line { get; set; }
     public int Column { get; set; } = 1;
@@ -367,9 +368,14 @@ internal sealed class BreakpointInfo
 
 internal sealed class BreakpointMetadata
 {
-    internal static string? ReadOwnershipTag(Breakpoint breakpoint) => TryGetProperty(breakpoint, "Tag")?.ToString();
+    internal static string? ReadOwnershipTag(Breakpoint breakpoint)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return TryGetProperty(breakpoint, "Tag")?.ToString();
+    }
     private const string TagPrefix = "NetVsMcp:";
 
+    public string? TracepointId { get; set; }
     public string? Action { get; set; }
     public string? ActionMessage { get; set; }
     public bool ContinueAfterAction { get; set; }
@@ -377,6 +383,7 @@ internal sealed class BreakpointMetadata
     public string? HitCountType { get; set; }
     public string? DependsOnBreakpointName { get; set; }
     public string? GroupName { get; set; }
+    public string? TracepointFilePath { get; set; }
 
     public static BreakpointMetadata FromRequest(BreakpointSetRequest request) =>
         new()
@@ -387,7 +394,8 @@ internal sealed class BreakpointMetadata
             HitCount = request.HitCount,
             HitCountType = EmptyToNull(request.HitCountType),
             DependsOnBreakpointName = EmptyToNull(request.DependsOnBreakpointName),
-            GroupName = EmptyToNull(request.GroupName)
+            GroupName = EmptyToNull(request.GroupName),
+            TracepointFilePath = request.TracepointFilePath
         };
 
     public static BreakpointMetadata FromBreakpoint(Breakpoint breakpoint)
@@ -397,7 +405,26 @@ internal sealed class BreakpointMetadata
         var metadata = TryReadTag(breakpoint);
         metadata.HitCount ??= TryGetIntProperty(breakpoint, "HitCountTarget") ?? TryGetIntProperty(breakpoint, "HitCount");
         metadata.HitCountType ??= TryGetProperty(breakpoint, "HitCountType")?.ToString();
-        metadata.ActionMessage ??= TryGetProperty(breakpoint, "Message")?.ToString();
+        var message = breakpoint is EnvDTE80.Breakpoint2 native ? native.Message : TryGetProperty(breakpoint, "Message")?.ToString();
+        if (message is not null && message.StartsWith("[NetVsMcp.Trace:", StringComparison.Ordinal) &&
+            message.Length >= "[NetVsMcp.Trace:".Length + 33 + "[/NetVsMcp.Trace]".Length &&
+            message.EndsWith("[/NetVsMcp.Trace]", StringComparison.Ordinal))
+        {
+            var id = message.Substring("[NetVsMcp.Trace:".Length, 32);
+            var body = "[NetVsMcp.Trace:".Length + 33;
+            if (message[body - 1] == ']' && Guid.TryParseExact(id, "N", out _))
+            {
+                metadata.TracepointId = id;
+                if (breakpoint is EnvDTE80.Breakpoint2 settings)
+                    metadata.ContinueAfterAction = !settings.BreakWhenHit;
+                metadata.ActionMessage = message.Substring(body, message.Length - body - "[/NetVsMcp.Trace]".Length);
+                if (metadata.ActionMessage.StartsWith("[NetVsMcp.Context:$PID:$TID]", StringComparison.Ordinal))
+                    metadata.ActionMessage = metadata.ActionMessage.Substring("[NetVsMcp.Context:$PID:$TID]".Length);
+            }
+        }
+        if (message is not null && !message.StartsWith("[NetVsMcp.Trace:", StringComparison.Ordinal)) metadata.ActionMessage = message;
+        else metadata.ActionMessage ??= message;
+        if (breakpoint is EnvDTE80.Breakpoint2 current) metadata.ContinueAfterAction = !current.BreakWhenHit;
         return metadata;
     }
 
@@ -409,7 +436,7 @@ internal sealed class BreakpointMetadata
         // "Print a Message" tracepoint (Message text, BreakWhenHit=false means "and continue").
         if (!string.IsNullOrWhiteSpace(ActionMessage) && breakpoint is EnvDTE80.Breakpoint2 breakpoint2)
         {
-            breakpoint2.Message = ActionMessage;
+            breakpoint2.Message = ActionMessage!;
             breakpoint2.BreakWhenHit = !ContinueAfterAction;
         }
 
@@ -418,6 +445,7 @@ internal sealed class BreakpointMetadata
 
     private static BreakpointMetadata TryReadTag(Breakpoint breakpoint)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         var tag = TryGetProperty(breakpoint, "Tag")?.ToString();
         if (tag is not { Length: > 0 } nonEmptyTag ||
             !nonEmptyTag.StartsWith(TagPrefix, System.StringComparison.Ordinal))
@@ -441,14 +469,19 @@ internal sealed class BreakpointMetadata
 
     private static int? TryGetIntProperty(Breakpoint breakpoint, string propertyName)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         var value = TryGetProperty(breakpoint, propertyName);
         return value is int integer ? integer : null;
     }
 
     private static object? TryGetProperty(Breakpoint breakpoint, string propertyName)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         try
         {
+            // Prefer the native interface for ownership/output metadata; reflection over a
+            // base interface or COM proxy need not expose Breakpoint2 members.
+            if (propertyName == "Tag" && breakpoint is EnvDTE80.Breakpoint2 native) return native.Tag;
             return breakpoint.GetType().InvokeMember(
                 propertyName,
                 System.Reflection.BindingFlags.GetProperty,
@@ -464,8 +497,14 @@ internal sealed class BreakpointMetadata
 
     private static void TrySetProperty(Breakpoint breakpoint, string propertyName, object? value)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         try
         {
+            if (propertyName == "Tag" && breakpoint is EnvDTE80.Breakpoint2 native)
+            {
+                native.Tag = value?.ToString();
+                return;
+            }
             breakpoint.GetType().InvokeMember(
                 propertyName,
                 System.Reflection.BindingFlags.SetProperty,

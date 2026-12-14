@@ -99,6 +99,28 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
         Service = new DebuggerCapabilityService(() => Task.FromResult<DTE?>(dte), _ => Task.FromResult(notification));
     }
 
+    internal int AddTracepoint(string name, string group, bool stopping = false, string? filePath = null, Action? onDelete = null)
+    {
+        var line = breakpoints.Count + 10;
+        var pointTag = "NetVsMcp:" + System.Text.Json.JsonSerializer.Serialize(new { GroupName = group, TracepointFilePath = filePath });
+        Breakpoint? point = null;
+        point = (Breakpoint)Proxy<Breakpoint2>.Create(call => call.MethodName switch
+        {
+            "get_Name" => name,
+            "get_File" => Source,
+            "get_FileLine" => line,
+            "get_Tag" => pointTag,
+            "get_Message" => "message",
+            "get_BreakWhenHit" => stopping,
+            "get_Enabled" => true,
+            "get_HitCountType" => dbgHitCountType.dbgHitCountTypeNone,
+            "Delete" => Set(() => { onDelete?.Invoke(); breakpoints.RemoveAll(candidate => ReferenceEquals(candidate, point)); }),
+            _ => throw new NotSupportedException(call.MethodName)
+        });
+        breakpoints.Add(point);
+        return line;
+    }
+
     internal async Task<DebugRunToRequest> RequestAsync()
     {
         var state = await Service.GetStatusAsync(CancellationToken.None);

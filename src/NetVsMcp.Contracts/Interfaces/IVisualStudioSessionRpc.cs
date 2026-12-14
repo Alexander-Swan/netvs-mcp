@@ -336,6 +336,12 @@ public interface IVisualStudioSessionRpc
         BreakpointSetRequest request,
         CancellationToken cancellationToken);
 
+    Task<TracepointRemoveResult> TracepointRemoveAsync(TracepointRemoveRequest request, CancellationToken cancellationToken);
+
+    Task<TracepointResultsClearResult> TracepointResultsClearAsync(TracepointResultsClearRequest request, CancellationToken cancellationToken);
+
+    Task<TracepointResultsResult> TracepointResultsAsync(TracepointResultsRequest request, CancellationToken cancellationToken);
+
     Task<BreakpointListResult> BreakpointListAsync(CancellationToken cancellationToken);
 
     Task<BreakpointRemoveResult> BreakpointRemoveAsync(

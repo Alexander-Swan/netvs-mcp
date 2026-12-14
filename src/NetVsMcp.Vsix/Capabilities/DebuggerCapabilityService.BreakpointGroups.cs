@@ -40,6 +40,7 @@ internal sealed partial class DebuggerCapabilityService
             }
             else breakpoint.Delete();
         }, cancellationToken);
+        RefreshTracepointSources(debugger);
         return new(group, handles.Count, count, updated);
     }
 }

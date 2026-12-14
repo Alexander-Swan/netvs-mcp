@@ -297,6 +297,8 @@ public sealed class DebugStepRequest
 
 public sealed class BreakpointSetRequest
 {
+    public string? TracepointFilePath { get; set; }
+
     public string DocumentPath { get; set; } = string.Empty;
 
     public int Line { get; set; }
@@ -502,3 +504,23 @@ public sealed record DebugEvalManyResult(
     DebuggerStateInfo State,
     IReadOnlyCollection<EvaluateExpressionResult> Results,
     DebugInspectionContext? Context = null);
+
+/// <summary>Reads retained tracepoint messages; omitted selectors read the whole session.</summary>
+public sealed record TracepointResultsRequest(string? Name = null, long AfterSequence = 0, int MaxRecords = 100,
+    string? GroupName = null, string? DocumentPath = null, int? Line = null);
+public sealed record TracepointRecord(long Sequence, long? Generation, string Message, bool MessageTruncated,
+    string? Name = null, string? GroupName = null, string? File = null, int? Line = null, DateTimeOffset? ReceivedAt = null,
+    int? ProcessId = null, uint? ThreadId = null, string? EvaluationError = null);
+public sealed record TracepointResultsResult(string? Name, string CollectionStatus,
+    IReadOnlyCollection<TracepointRecord> Records, long NextSequence, bool HasMore, bool Truncated,
+    string CollectionNote, string? GroupName = null, int RetainedRecords = 0,
+    int MatchingRecords = 0, long InputResets = 0, string? CollectionError = null);
+
+public sealed record TracepointResultsClearRequest(string? Name = null, bool All = false,
+    string? GroupName = null, string? DocumentPath = null, int? Line = null);
+public sealed record TracepointResultsClearResult(int Removed, int RemainingRecords, long NextSequence);
+
+/// <summary>Remove one exact tracepoint or all continuing tracepoints in a group; optionally dump retained memory data first.</summary>
+public sealed record TracepointRemoveRequest(string? Name = null, string? GroupName = null, string? FilePath = null);
+public sealed record TracepointRemoveResult(int Matched, int Removed, string? FilePath = null,
+    int DumpedRecords = 0, long? ThroughSequence = null);

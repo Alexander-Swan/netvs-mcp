@@ -25,6 +25,7 @@ Pass reference paths as `file` to `netvs_get_best_practices` with this guide's n
 | Debug a specific test | `references/test-debugging.md` |
 | Apply hot reload | `references/hot-reload.md` |
 | Set, disable, group, remove, or clean up breakpoints/tracepoints | `references/breakpoints.md` |
+| Read or clear collected tracepoint messages by group, location or session | `references/tracepoint-results.md` |
 | Inspect breakpoint binding, bound locations, and engine warning history | `references/breakpoint-diagnostics.md` |
 | Verify loaded modules, symbol status, or symbol-search diagnostics | `references/modules-symbols.md` |
 | Compare loaded source checksums with disk and unsaved editor text | `references/source-evidence.md` |
@@ -40,4 +41,4 @@ Pass reference paths as `file` to `netvs_get_best_practices` with this guide's n
 
 ## Covered Tools
 
-`debug_*`, `breakpoint_*`, `watch_*`, `thread_*`, `process_*`, `exception_settings_*`, `parallel_*`, `module_list`, `immediate_execute`, and `test_debug`.
+`debug_*`, `breakpoint_*`, `tracepoint_*`, `watch_*`, `thread_*`, `process_*`, `exception_settings_*`, `parallel_*`, `module_list`, `immediate_execute`, and `test_debug`.

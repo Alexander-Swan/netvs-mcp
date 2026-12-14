@@ -78,6 +78,15 @@ internal sealed class DebuggerRpcTarget
         return debugger.SetBreakpointAsync(request, cancellationToken);
     }
 
+    public Task<TracepointRemoveResult> TracepointRemoveAsync(TracepointRemoveRequest request, CancellationToken cancellationToken) =>
+        debugger.RemoveTracepointsAsync(request, cancellationToken);
+
+    public Task<TracepointResultsClearResult> TracepointResultsClearAsync(TracepointResultsClearRequest request, CancellationToken cancellationToken) =>
+        debugger.ClearTracepointResultsAsync(request, cancellationToken);
+
+    public Task<TracepointResultsResult> TracepointResultsAsync(TracepointResultsRequest request, CancellationToken cancellationToken) =>
+        debugger.GetTracepointResultsAsync(request, cancellationToken);
+
     public Task<BreakpointListResult> BreakpointListAsync(CancellationToken cancellationToken)
     {
         return debugger.ListBreakpointsAsync(cancellationToken);

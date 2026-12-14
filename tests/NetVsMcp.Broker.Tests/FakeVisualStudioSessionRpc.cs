@@ -273,6 +273,15 @@ internal sealed class FakeVisualStudioSessionRpc : IVisualStudioSessionRpc
         throw new NotSupportedException();
     }
 
+    public Task<TracepointRemoveResult> TracepointRemoveAsync(TracepointRemoveRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new TracepointRemoveResult(0, 0));
+
+    public Task<TracepointResultsClearResult> TracepointResultsClearAsync(TracepointResultsClearRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new TracepointResultsClearResult(0, 0, 0));
+
+    public Task<TracepointResultsResult> TracepointResultsAsync(TracepointResultsRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new TracepointResultsResult(request.Name, "notCollected", Array.Empty<TracepointRecord>(), 0, false, false, "Test session"));
+
     public Task<BreakpointListResult> BreakpointListAsync(CancellationToken cancellationToken)
     {
         throw new NotSupportedException();

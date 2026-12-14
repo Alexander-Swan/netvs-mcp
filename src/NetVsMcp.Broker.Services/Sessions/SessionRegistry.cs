@@ -155,6 +155,22 @@ public sealed class SessionRegistry
         return ToolResponse.Fail($"Visual Studio session '{sessionId}' is not registered.");
     }
 
+    /// <summary>Matches one selector across IDs, exact solution names and normalized full paths.</summary>
+    public RouteResult ResolveSelector(string? selector)
+    {
+        if (selector is null) return Resolve(null);
+        var value = selector.Trim();
+        var sessions = ListSessions();
+        var path = value.IndexOfAny(new[] { '/', '\\' }) >= 0
+            ? SolutionPathNormalizer.Normalize(value) : null;
+        var matches = sessions.Where(session => value.Length > 0 &&
+            (string.Equals(session.SessionId, value, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(session.SolutionName, value, StringComparison.OrdinalIgnoreCase) ||
+             path is not null && string.Equals(session.SolutionPath, path, StringComparison.OrdinalIgnoreCase))).ToArray();
+        return ResolveMatches(matches, RouteFailureReason.SessionNotFound,
+            "No Visual Studio session matches the session selector.", sessions);
+    }
+
     public RouteResult Resolve(RoutingTarget? target)
     {
         var sessions = ListSessions();

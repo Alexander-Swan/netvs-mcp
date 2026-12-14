@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Configuration xmlns="http://schemas.microsoft.com/vstudio/vsdconfig/2008">
+  <ManagedComponent ComponentId="43CF43F8-7FA9-4D92-AEDB-9B242B49F96A" ComponentLevel="9995000" AssemblyName="NetVsMcp.Vsix">
+    <Class Name="NetVsMcp.Vsix.TracepointConcordObserver">
+      <Implements>
+        <InterfaceGroup>
+          <NoFilter />
+          <Interface Name="IDkmBoundBreakpointHitNotification" />
+          <Interface Name="IDkmProcessCreateNotification" />
+        </InterfaceGroup>
+      </Implements>
+    </Class>
+  </ManagedComponent>
+</Configuration>

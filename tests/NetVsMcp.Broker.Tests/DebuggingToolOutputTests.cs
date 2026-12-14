@@ -23,6 +23,63 @@ public sealed class DebuggingToolOutputTests
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
         { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
+    [Fact]
+    public void TracepointSetReturnsExactNameAndToolsExposeOneSessionSelector()
+    {
+        var (node, _) = Output("tracepoint_set", new BreakpointInfo("exact trace name", "Order.cs", 42, 1, null, null, true));
+        Assert.Equal("exact trace name", node!.GetValue<string>());
+        var expected = new[] { "tracepoint_set", "tracepoint_data", "tracepoint_data_clear", "tracepoint_remove" };
+        var methods = typeof(BrokerToolService).GetMethods().Where(m => expected.Contains(m.GetCustomAttribute<McpServerToolAttribute>()?.Name)).ToArray();
+        Assert.Equal(4, methods.Length);
+        foreach (var method in methods)
+        {
+            Assert.Single(method.GetParameters(), p => p.Name == "session");
+            Assert.DoesNotContain(method.GetParameters(), p => p.Name is "sessionId" or "solutionName" or "solutionPath");
+        }
+    }
+
+    [Fact]
+    public void TracepointResultsPreserveCursorCollectionStatusAndMessageEvidence()
+    {
+        var (node, result) = Output("tracepoint_data", new TracepointResultsResult("exact name", "disabled",
+            [new(42, 3, "file={value}\nsecond line", true)], 42, true, true, "Best effort"));
+        Assert.False(result.IsError == true);
+        Assert.Equal("disabled", node!["collectionStatus"]!.GetValue<string>());
+        Assert.Equal(42, node["nextSequence"]!.GetValue<long>());
+        Assert.True(node["truncated"]!.GetValue<bool>());
+        Assert.True(node["hasMore"]!.GetValue<bool>());
+        Assert.Equal("file={value}\nsecond line", node["records"]![0]!["message"]!.GetValue<string>());
+        Assert.True(node["records"]![0]!["messageTruncated"]!.GetValue<bool>());
+        Assert.Null(node["value"]);
+    }
+
+    [Fact]
+    public void TracepointResultsExposeUsageAttributionAndObservationFailure()
+    {
+        var (node, _) = Output("tracepoint_data", new TracepointResultsResult(null, "unavailable",
+            [new(1, 2, "price=42", false, "point", "pricing", @"C:\Repo\Order.cs", 42)],
+            1, false, false, "Collection note", GroupName: "pricing", RetainedRecords: 1, MatchingRecords: 1,
+            CollectionError: "The Debug pane does not expose text-buffer events."));
+        Assert.Equal("pricing", node!["records"]![0]!["groupName"]!.GetValue<string>());
+        Assert.Contains("Order.cs:42:", node["records"]![0]!["location"]!.GetValue<string>());
+        Assert.Null(node["capacity"]);
+        Assert.Equal(1, node["retainedRecords"]!.GetValue<int>());
+        Assert.Contains("text-buffer events", node["collectionError"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void TracepointResultsPreserveThreadAndEvaluationEvidenceWithoutInternalIds()
+    {
+        var (node, _) = Output("tracepoint_data", new TracepointResultsResult(null, "collecting",
+            [new(1, 2, "<error: unknown variable>", false, ProcessId: 42, ThreadId: 7, EvaluationError: "unknown variable")],
+            1, false, false, "Collection note"));
+        var record = node!["records"]![0]!;
+        Assert.Equal(42, record["processId"]!.GetValue<int>());
+        Assert.Equal(7, record["threadId"]!.GetValue<int>());
+        Assert.Equal("unknown variable", record["evaluationError"]!.GetValue<string>());
+        Assert.Null(record["nativeBinding"]); Assert.Null(record["nativeBindingStatus"]);
+    }
+
     [Theory]
     [InlineData("thread_switch")]
     [InlineData("thread_set_frozen")]
@@ -260,7 +317,7 @@ public sealed class DebuggingToolOutputTests
             var tool = method.GetCustomAttribute<McpServerToolAttribute>();
             if (tool is null || !new CompactMcpResponseFormatter().Handles(tool.Name)) continue;
             var description = method.GetCustomAttribute<DescriptionAttribute>()!.Description;
-            Assert.Contains("Compact output.", description);
+            Assert.Contains("Compact output", description);
             Assert.DoesNotContain(method.GetParameters(), p => p.Name == "compact");
         }
     }

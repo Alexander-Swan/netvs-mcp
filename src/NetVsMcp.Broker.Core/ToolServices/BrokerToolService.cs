@@ -66,6 +66,21 @@ internal sealed partial class BrokerToolService
         _dialogs = new DialogAutomationCoordinator(dialogs);
     }
 
+    private const string SessionSelectorDescription = "Session ID, exact solution name, or full solution path. Omit for normal active/single-session routing. Ambiguous matches require a unique session ID.";
+
+    // Opt-in adapter: tools can migrate independently while legacy routing remains unchanged.
+    private Task<ToolResponse<T>> WithSessionSelector<T>(string? session, Func<string?, Task<ToolResponse<T>>> operation)
+    {
+        if (session is null) return operation(null);
+        if (string.IsNullOrWhiteSpace(session))
+            return Task.FromResult(FailWithCode<T>("session must be a session ID, solution name, or full solution path.", ToolErrorCodes.InvalidRequest));
+        var route = _runtime.Sessions.ResolveSelector(session);
+        if (!route.Success || route.Session is null)
+            return Task.FromResult(FailWithCode<T>((route.Message ?? "Unable to select session.") +
+                " Call vs_list_sessions and pass session with a unique session ID.", ToolErrorCodes.SessionRoutingFailed));
+        return operation(route.Session.SessionId);
+    }
+
     private static RoutingTarget? CreateTarget(
         string? sessionId,
         string? solutionName,

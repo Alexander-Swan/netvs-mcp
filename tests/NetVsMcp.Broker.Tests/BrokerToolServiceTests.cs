@@ -1152,6 +1152,27 @@ public sealed partial class BrokerToolServiceTests
             return Task.FromResult(CreateBreakpoint(request.Condition, request));
         }
 
+        public TracepointResultsRequest? LastTracepointRequest { get; private set; }
+        public TracepointResultsClearRequest? LastTracepointResultsClearRequest { get; private set; }
+        public TracepointRemoveRequest? LastTracepointRemoveRequest { get; private set; }
+        public Task<TracepointRemoveResult> TracepointRemoveAsync(TracepointRemoveRequest request, CancellationToken cancellationToken)
+        {
+            LastTracepointRemoveRequest = request;
+            return Task.FromResult(new TracepointRemoveResult(2, 2, request.FilePath, 10, 42));
+        }
+
+        public Task<TracepointResultsClearResult> TracepointResultsClearAsync(TracepointResultsClearRequest request, CancellationToken cancellationToken)
+        {
+            LastTracepointResultsClearRequest = request;
+            return Task.FromResult(new TracepointResultsClearResult(2, 3, 42));
+        }
+
+        public Task<TracepointResultsResult> TracepointResultsAsync(TracepointResultsRequest request, CancellationToken cancellationToken)
+        {
+            LastTracepointRequest = request;
+            return Task.FromResult(new TracepointResultsResult(request.Name, "notCollected", Array.Empty<TracepointRecord>(), request.AfterSequence, false, false, "Test session"));
+        }
+
         public Task<BreakpointListResult> BreakpointListAsync(CancellationToken cancellationToken)
         {
             IReadOnlyCollection<BreakpointInfo> breakpoints = [CreateBreakpoint(null)];

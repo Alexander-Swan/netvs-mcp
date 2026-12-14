@@ -29,6 +29,12 @@ internal interface IDebuggerCapabilityService
     Task<DebuggerStateInfo> GetStatusAsync(CancellationToken cancellationToken);
     Task<HotReloadApplyResult> ApplyHotReloadAsync(CancellationToken cancellationToken);
     Task<BreakpointInfo> SetBreakpointAsync(BreakpointSetRequest request, CancellationToken cancellationToken);
+    Task<TracepointRemoveResult> RemoveTracepointsAsync(TracepointRemoveRequest request, CancellationToken cancellationToken);
+
+    Task<TracepointResultsClearResult> ClearTracepointResultsAsync(TracepointResultsClearRequest request, CancellationToken cancellationToken);
+
+    Task<TracepointResultsResult> GetTracepointResultsAsync(TracepointResultsRequest request, CancellationToken cancellationToken);
+
     Task<BreakpointListResult> ListBreakpointsAsync(CancellationToken cancellationToken);
     Task<BreakpointRemoveResult> RemoveBreakpointAsync(BreakpointRemoveRequest request, CancellationToken cancellationToken);
     Task<BreakpointEnableResult> SetBreakpointEnabledAsync(BreakpointEnableRequest request, CancellationToken cancellationToken);

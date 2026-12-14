@@ -1,0 +1,213 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using NetVsMcp.Contracts.Debugging;
+using Xunit;
+
+namespace NetVsMcp.Vsix.Tests;
+
+public sealed class TracepointResultsStoreTests
+{
+    private static TracepointSource A => new("a", "pricing", "C:/App/Order.cs", 10, "price={price}");
+    private static TracepointSource B => new("b", "shipping", "C:/App/Order.cs", 20, "same");
+    private static TracepointResultsStore Fixture()
+    {
+        var store = new TracepointResultsStore();
+        store.SetSources(new[] { A, B }, Array.Empty<(string, int)>());
+        return store;
+    }
+
+    [Fact]
+    public void CapturesCompleteMessagesAndOriginalMetadataWithoutMarkers()
+    {
+        var store = Fixture();
+        store.Capture(A, "price=42\nsecond line", 1, 42, 7);
+        var record = Assert.Single(store.Read(new()).Records);
+        Assert.Equal("price=42\nsecond line", record.Message);
+        Assert.Equal("a", record.Name); Assert.Equal("pricing", record.GroupName);
+        Assert.Equal("C:/App/Order.cs", record.File); Assert.Equal(10, record.Line);
+        Assert.Equal(42, record.ProcessId); Assert.Equal(7u, record.ThreadId);
+        Assert.NotNull(record.ReceivedAt); Assert.Equal(1, record.Generation);
+        Assert.False(record.MessageTruncated);
+        store.SetSources(Array.Empty<TracepointSource>(), Array.Empty<(string, int)>());
+        Assert.Equal(record, Assert.Single(store.Read(new()).Records));
+    }
+
+    [Fact]
+    public void IndexedSourceLookupRejectsOverlapsWithoutGuessing()
+    {
+        var store = Fixture();
+        Assert.Equal(A, store.FindSource("c:\\app\\order.cs", 10));
+        store.SetSources(new[] { A, B }, new[] { (A.File, A.Line) });
+        Assert.Null(store.FindSource(A.File, A.Line));
+        Assert.Contains("overlapping", store.Read(new()).CollectionError);
+        Assert.Equal(B, store.FindSource(B.File, B.Line));
+        store.SetSources(new[] { A, A with { Name = "other", GroupName = "other" } }, Array.Empty<(string, int)>());
+        Assert.Null(store.FindSource(A.File, A.Line));
+    }
+
+    [Fact]
+    public void ConcurrentHitsKeepTheirOwnThreadMessageAndGeneration()
+    {
+        var store = Fixture();
+        Parallel.For(0, 1000, i => store.Capture(i % 2 == 0 ? A : B, "thread=" + i, 2, 42, (uint)i));
+        var page = store.Read(new(MaxRecords: 500));
+        Assert.True(page.HasMore); Assert.Equal(1000, page.RetainedRecords);
+        var records = page.Records.Concat(store.Read(new(AfterSequence: page.NextSequence, MaxRecords: 500)).Records).ToArray();
+        Assert.Equal(1000, records.Select(r => r.Sequence).Distinct().Count());
+        Assert.All(records, r => { Assert.Equal("thread=" + r.ThreadId, r.Message); Assert.Equal(2, r.Generation); });
+    }
+
+    [Fact]
+    public void FiltersGroupsLocationsAndPaginatesWithoutLosingInterleavedRecords()
+    {
+        var store = Fixture();
+        store.Capture(A, "first", 1, 42, 7); store.Capture(B, "other", 1, 42, 8); store.Capture(A, "second", 1, 42, 7);
+        var page = store.Read(new(GroupName: "PRICING", MaxRecords: 1));
+        Assert.True(page.HasMore); Assert.Equal(1, page.NextSequence); Assert.Equal(2, page.MatchingRecords);
+        Assert.Equal("second", Assert.Single(store.Read(new(Name: "a", AfterSequence: page.NextSequence)).Records).Message);
+        Assert.Equal(3, store.Read(new(DocumentPath: "c:/app/order.cs", Line: 10)).NextSequence);
+        Assert.Equal("b", Assert.Single(store.Read(new(GroupName: "shipping")).Records).Name);
+        Assert.Equal(2, store.Clear(new(GroupName: "pricing")).Removed);
+        Assert.Equal("b", Assert.Single(store.Read(new()).Records).Name);
+    }
+
+    [Fact]
+    public void CleanupPreservesMonotonicCursorsAndHistoricalMetadata()
+    {
+        var store = Fixture();
+        store.Capture(A, "one", 1, 42, 7); store.Capture(B, "two", 1, 42, 8);
+        Assert.Equal(1, store.Clear(new(Name: "a")).Removed);
+        Assert.True(store.Read(new()).Truncated); Assert.False(store.Read(new(AfterSequence: 1)).Truncated);
+        var cleared = store.Clear(new(All: true));
+        Assert.Equal(1, cleared.Removed); Assert.Equal(2, cleared.NextSequence);
+        store.Capture(A with { GroupName = "updated" }, "new run", 2, 43, 9);
+        var record = Assert.Single(store.Read(new(AfterSequence: cleared.NextSequence)).Records);
+        Assert.Equal(3, record.Sequence); Assert.Equal(2, record.Generation); Assert.Equal("updated", record.GroupName);
+    }
+
+    [Fact]
+    public void PreservesFullTextAndReportsEvaluationFailures()
+    {
+        var store = Fixture();
+        store.Capture(A, new string('x', 500000), 1, 42, 7);
+        Assert.Equal(500000, Assert.Single(store.Read(new()).Records).Message.Length);
+        store.Capture(A, "<error: unknown variable>", 1, 42, 7, "unknown variable");
+        Assert.Equal("unknown variable", store.Read(new()).Records.Last().EvaluationError);
+    }
+
+    [Fact]
+    public void RetainsRecordsUntilExplicitCleanupAndRejectsInvalidCursors()
+    {
+        var store = Fixture();
+        for (var i = 0; i < 10001; i++) store.Capture(A, "hit", 1, 42, 7);
+        Assert.Equal(10001, store.Read(new(MaxRecords: 1)).RetainedRecords);
+        Assert.False(store.Read(new(MaxRecords: 1)).Truncated);
+        Assert.Throws<ArgumentException>(() => store.Read(new(AfterSequence: -1)));
+        Assert.Throws<ArgumentException>(() => store.Read(new(AfterSequence: 10002)));
+        Assert.Throws<ArgumentException>(() => store.Read(new(MaxRecords: 501)));
+        Assert.Equal(10001, store.Clear(new(All: true)).Removed);
+    }
+    [Fact]
+    public async System.Threading.Tasks.Task ConcurrentFileHitsAreGroupedAndNotRetained()
+    {
+        var first = System.IO.Path.GetTempFileName();
+        var second = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            var a = A with { FilePath = store.PrepareFile(first) };
+            var b = B with { FilePath = store.PrepareFile(second) };
+            System.Threading.Tasks.Parallel.For(0, 1000, i =>
+                store.Capture(i % 2 == 0 ? a : b, "hit=" + i, 1, 123, (uint)i));
+            await store.FlushFilesAsync();
+            Assert.Empty(store.Read(new()).Records);
+            var all = new System.Collections.Generic.List<long>();
+            foreach (var entry in new[] { (first, "a"), (second, "b") })
+            {
+                var lines = System.IO.File.ReadAllLines(entry.Item1);
+                Assert.Equal(500, lines.Length);
+                long previous = 0;
+                foreach (var line in lines)
+                {
+                    var record = System.Text.Json.JsonSerializer.Deserialize<NetVsMcp.Contracts.Debugging.TracepointRecord>(line)!;
+                    Assert.Equal(entry.Item2, record.Name);
+                    Assert.True(record.Sequence > previous);
+                    previous = record.Sequence;
+                    all.Add(record.Sequence);
+                }
+            }
+            Assert.Equal(1000, all.Distinct().Count());
+            store.BeginCollection();
+            store.Capture(a, "restart", 2, 123, 1);
+            await store.FlushFilesAsync();
+            Assert.Equal(501, System.IO.File.ReadAllLines(first).Length);
+        }
+        finally { System.IO.File.Delete(first); System.IO.File.Delete(second); }
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task FileCanBeTailedAndFailuresAreReported()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            using (var reader = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite))
+            {
+                store.Capture(A with { FilePath = path }, "readable", 1, 1, 1);
+                await store.FlushFilesAsync();
+                Assert.True(reader.Length > 0);
+            }
+            store.BeginCollection();
+            store.Capture(A with { FilePath = System.IO.Path.Combine(path, "missing.jsonl") }, "fail", 1, 1, 1);
+            await store.FlushFilesAsync();
+            Assert.Contains("incomplete", store.Read(new()).CollectionError);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+    [Fact]
+    public async Task QueueOverflowReportsIncompleteFileWithoutBlockingProducer()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        string? error = null;
+        var writer = new TracepointFileWriter(path, value => error = value, ready.Task);
+        try
+        {
+            for (var i = 0; i < 4097; i++)
+                writer.Enqueue(new(i + 1, 1, "message", false));
+            Assert.Contains("overflow", error);
+            ready.SetResult(true);
+            await writer.CompleteAsync();
+            Assert.Equal(4096, System.IO.File.ReadAllLines(path).Length);
+        }
+        finally
+        {
+            ready.TrySetResult(true);
+            await writer.CompleteAsync();
+            System.IO.File.Delete(path);
+        }
+    }
+    [Fact]
+    public async Task DumpAppendsSelectedDataWithoutConsumingItAndRejectsCaptureDestination()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            store.Capture(A, "selected", 1, 1, 1);
+            store.Capture(B, "unrelated", 1, 1, 2);
+            var first = await store.DumpAsync(new[] { A }, path, default);
+            Assert.Equal(1, first.Records);
+            Assert.Equal(2, first.ThroughSequence);
+            await store.DumpAsync(new[] { A }, path, default);
+            Assert.Equal(2, System.IO.File.ReadAllLines(path).Length);
+            Assert.Equal(2, store.Read(new()).RetainedRecords);
+            store.SetSources(new[] { B with { FilePath = path } }, Array.Empty<(string, int)>());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => store.DumpAsync(new[] { A }, path, default));
+            Assert.Equal(2, System.IO.File.ReadAllLines(path).Length);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+}

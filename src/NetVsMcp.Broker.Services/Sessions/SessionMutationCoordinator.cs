@@ -53,7 +53,7 @@ public class CoordinatedSessionRpc : DispatchProxy
         "StartupProjectGetAsync", "TestResultsAsync", "TestResultsPageAsync", "CodeFindReferencesAsync", "CodeFindImplementationsAsync",
         "CodeWorkspaceSymbolsAsync", "CallHierarchyGetAsync", "CodeActionsListAsync", "CodeActionsPreviewAsync",
         "CodeRenameSymbolPreviewAsync", "NugetListAsync", "NugetSearchAsync", "BuildConfigurationGetAsync",
-        "ErrorsListAsync", "TaskListGetAsync", "OutputReadAsync", "OutputListPanesAsync", "BreakpointListAsync", "BreakpointDiagnosticsAsync",
+        "ErrorsListAsync", "TaskListGetAsync", "OutputReadAsync", "OutputListPanesAsync", "BreakpointListAsync", "TracepointResultsAsync", "BreakpointDiagnosticsAsync",
         "ModuleListAsync", "ProcessListLocalAsync", "ProcessListDebuggedAsync", "ExceptionSettingsGetAsync",
         "ConsoleReadAsync", "ConsoleGetInfoAsync", "DiagnosticsBindingErrorsAsync", "UiCaptureWindowAsync", "UiCaptureRegionAsync",
         "UiSnapshotAsync", "UiGetTreeAsync", "UiFindElementsAsync", "UiGetElementAsync", "UiWaitForElementAsync", "UiWaitIdleAsync",

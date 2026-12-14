@@ -334,6 +334,12 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             throw new ArgumentOutOfRangeException(nameof(request.Line), "Breakpoint line must be 1-based.");
         }
 
+        if (request.TracepointFilePath is not null)
+        {
+            if (!request.ContinueAfterAction || string.IsNullOrWhiteSpace(request.ActionMessage))
+                throw new ArgumentException("File output requires a continuing tracepoint.");
+            request.TracepointFilePath = tracepointResults.PrepareFile(request.TracepointFilePath);
+        }
         var debugger = await GetDebuggerAsync();
         var file = ResolveDocumentPath(await GetDteAsync(), request.DocumentPath);
         var column = request.Column <= 0 ? 1 : request.Column;
@@ -359,6 +365,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             var breakpoint = breakpoints.Item(1);
             var metadata = BreakpointMetadata.FromRequest(request);
             metadata.ApplyTo(breakpoint);
+            RefreshTracepointSources(debugger);
             return BreakpointInfo.FromBreakpoint(breakpoint);
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
@@ -422,6 +429,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             throw WrapComFailure("removing breakpoints", ex);
         }
 
+        RefreshTracepointSources(debugger);
         return new BreakpointRemoveResult(removed);
     }
 
@@ -450,6 +458,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             breakpoints.Add(info);
         }
 
+        RefreshTracepointSources(debugger);
         return new BreakpointEnableResult(updated, breakpoints);
     }
 
@@ -1276,6 +1285,8 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                     exceptionObserver = null;
                 }
             }
+            RefreshTracepointSources(debugger);
+            tracepointConcord = TracepointCollectionBridge.Attach(tracepointResults, () => execution.ObservedState().Generation);
             PublishExecutionState(debugger.CurrentMode.ToString());
         }
         return debugger;
@@ -1292,12 +1303,15 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         exceptions.Clear();
+        tracepointResults.BeginCollection();
+        RefreshTracepointSources(eventDebugger!);
         RecordExecutionEvent("dbgRunMode");
     }
     private void OnExecutionEnd(dbgEventReason reason)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         exceptions.Clear();
+        _ = tracepointResults.FlushFilesAsync();
         RecordExecutionEvent("dbgDesignMode");
     }
 
@@ -1338,6 +1352,8 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     public void Dispose()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
+        tracepointConcord?.Dispose();
+        tracepointConcord = null;
         if (executionEvents is null) return;
         try
         {
