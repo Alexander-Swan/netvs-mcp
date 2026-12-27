@@ -277,7 +277,11 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var debugger = await GetDebuggerAsync();
         if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode)
-            throw new InvalidOperationException("The debugger is not running.");
+        {
+            // Nothing to stop is the requested end state, like build_cancel with no build: report it, don't fail.
+            return GetDebuggerState(debugger, refresh: true);
+        }
+
         return await ExecuteAsync(debugger, () => { ThreadHelper.ThrowIfNotOnUIThread(); debugger.Stop(WaitForDesignMode: false); },
             waitForStop: true, newSession: false, cancellationToken);
     }

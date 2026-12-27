@@ -23,13 +23,25 @@ public sealed class DebuggerStateRequirementTests
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         using var fixture = new DebuggerIntegrationFixture(designMode: true);
 
-        var error = await Assert.ThrowsAsync<InvalidDebuggerStateException>(() => Issue(fixture.Service, command));
+        var error = await Assert.ThrowsAsync<InvalidDebuggerStateException>(() => IssueAsync(fixture.Service, command));
 
         Assert.Contains(reason, error.Message);
         Assert.Equal(0, fixture.GoCalls);
     }
 
-    private static Task Issue(DebuggerCapabilityService service, string command) => command switch
+    [Fact]
+    public async Task StopInDesignModeReturnsTheStateAndStopsNothing()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        using var fixture = new DebuggerIntegrationFixture(designMode: true);
+
+        var state = await fixture.Service.StopAsync(CancellationToken.None);
+
+        Assert.Equal("dbgDesignMode", state.Mode);
+        Assert.Equal(0, fixture.StopCalls);
+    }
+
+    private static Task IssueAsync(DebuggerCapabilityService service, string command) => command switch
     {
         "continue" => service.ContinueAsync(CancellationToken.None),
         "step" => service.StepAsync(DebugStepKind.Over, CancellationToken.None),

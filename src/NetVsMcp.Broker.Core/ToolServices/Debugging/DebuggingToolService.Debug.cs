@@ -106,7 +106,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_stop", Title = "Debug Stop", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Stops an active debug session in the routed VS session. Call debug_status first; this tool is expected to fail when the debugger is already in design mode. After stopping, call debug_status again because Visual Studio can report the pre-stop mode in the immediate debug_stop response. Returns state with mode, breakReason, outcome, pause identity, event cursor and explicit modal/pending outcomes.")]
+    [Description("Stops an active debug session in the routed VS session. In design mode there is nothing to stop: it succeeds and returns the design-mode state (outcome idle, or exited after an earlier session). After stopping, call debug_status again because Visual Studio can report the pre-stop mode in the immediate debug_stop response. Returns state with mode, breakReason, outcome, pause identity, event cursor and explicit modal/pending outcomes.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugStop(
         string? sessionId = null,
         string? solutionName = null,

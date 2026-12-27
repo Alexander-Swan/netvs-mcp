@@ -35,6 +35,8 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
     internal int GoCalls;
     internal Action OnRestart = () => { };
     internal int RestartCalls;
+    internal Action? OnStop;
+    internal int StopCalls;
     internal int BaselineCalls;
     internal Action OnBaselineApply = () => { };
 
@@ -71,6 +73,7 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
             "get_AllBreakpointsLastHit" => Collection(new[] { (Breakpoint)Target }),
             "get_LastBreakReason" => dbgEventReason.dbgEventReasonBreakpoint,
             "Go" => Set(() => { GoCalls++; OnGo(); }),
+            "Stop" => Set(() => { StopCalls++; (OnStop ?? EndSession)(); }),
             _ => throw new NotSupportedException(call.MethodName)
         });
         var events = Proxy<DebuggerEvents>.Create(call =>
