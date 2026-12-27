@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="LiveFixture.csproj" />
+  <Project Path="NoSymbols/NoSymbolsFixture.csproj" />
+</Solution>

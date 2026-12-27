@@ -1,0 +1,29 @@
+<Solution>
+  <Folder Name="/console/">
+    <Project Path="QaConsole/QaConsole.csproj" />
+    <Project Path="QaHelper/QaHelper.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="QaLib/QaLib.csproj" />
+    <Project Path="QaTests/QaTests.csproj" />
+  </Folder>
+  <Folder Name="/desktop/">
+    <Project Path="QaWinForms/QaWinForms.csproj" />
+    <Project Path="QaWpf/QaWpf.csproj" />
+    <Project Path="QaCover/QaCover.csproj" />
+  </Folder>
+  <Folder Name="/web/">
+    <Project Path="QaWeb/QaWeb.csproj" />
+    <Project Path="QaBlazor/QaBlazor.csproj" />
+    <Project Path="QaBlazorWasm/QaBlazorWasm.csproj" />
+    <Project Path="QaBlazorAuto/QaBlazorAuto/QaBlazorAuto.csproj" />
+    <Project Path="QaBlazorAuto/QaBlazorAuto.Client/QaBlazorAuto.Client.csproj" />
+  </Folder>
+  <Folder Name="/tracepoints/">
+    <Project Path="QaTp/QaTp.csproj" />
+  </Folder>
+  <Folder Name="/languages/">
+    <Project Path="QaVb/QaVb.vbproj" />
+    <Project Path="QaFs/QaFs.fsproj" />
+  </Folder>
+</Solution>

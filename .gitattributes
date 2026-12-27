@@ -1,0 +1,2 @@
+# Tests compare the fixtures byte for byte, so Git must not convert their line endings.
+QA/fixtures/** -text

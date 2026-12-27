@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../../../src/NetVsMcp.Broker.Services/NetVsMcp.Broker.Services.csproj" /><PackageReference Include="StreamJsonRpc" Version="2.25.29" /></ItemGroup>
+</Project>

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="QaConsole/QaConsole.csproj" />
+  <Project Path="QaHelper/QaHelper.csproj" />
+</Solution>

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="QaTp/QaTp.csproj" />
+  <Project Path="QaVb/QaVb.vbproj" />
+</Solution>

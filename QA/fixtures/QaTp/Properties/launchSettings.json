@@ -1,0 +1,1 @@
+{ "profiles": { "QaTp": { "commandName": "Project", "commandLineArgs": "P1", "workingDirectory": "$(ProjectDir)" } } }

@@ -1,0 +1,25 @@
+@page "/counter"
+
+@inject Microsoft.JSInterop.IJSRuntime JS
+<PageTitle>QA Counter</PageTitle>
+
+<h1 id="title">QA Counter</h1>
+<p role="status">Count: <span id="count">@count</span></p>
+<button id="increment" class="btn btn-primary" @onclick="Increment">Increment</button>
+<input id="name" @bind="name" @bind:event="oninput" />
+<p id="echo">@name</p>
+
+@code {
+    // FX-BLAZOR counter: #increment adds one to #count; #name is echoed in #echo.
+    private int count;
+    private string name = string.Empty;
+
+    private void Increment() => count++;
+
+    // OnAfterRender runs only once the component is interactive (never during prerendering), so this marker tells
+    // QA cases that event handlers are attached: wait for body[data-qa-interactive="true"] before clicking.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("eval", "document.body.dataset.qaInteractive = 'true'");
+    }
+}

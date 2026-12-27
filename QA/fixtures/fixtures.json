@@ -1,0 +1,209 @@
+{
+  "comment": "Fixture manifest read by tools/prepare_fixtures.py and tools/bind.py. Paths are relative to the fixtures folder; 'values' are fixed placeholder values, 'scan' lists files whose QA markers are bound. Each fixture's ${fx.*} values are solution-relative.",
+  "fixtures": {
+    "FX-CONTRACTS": {
+      "solution": "Contracts/LiveFixture.slnx",
+      "scan": [],
+      "values": {
+        "program": "Program.cs",
+        "consoleProject": "LiveFixture",
+        "scratch": "Scratch.cs"
+      }
+    },
+    "FX-CONSOLE": {
+      "solution": "QaConsole.slnx",
+      "scan": [
+        "QaConsole/Program.cs",
+        "QaConsole/ActionFixture.cs",
+        "QaConsole/Shapes.cs"
+      ],
+      "values": {
+        "program": "QaConsole/Program.cs",
+        "actionFile": "QaConsole/ActionFixture.cs",
+        "interfaceFile": "QaConsole/Shapes.cs",
+        "diagFile": "QaConsole/Diag.cs",
+        "messyFile": "QaConsole/Messy.cs",
+        "crlfBomFile": "QaConsole/Data/CrlfBom.txt",
+        "lfNoBomFile": "QaConsole/Data/LfNoBom.txt",
+        "largeFile": "QaConsole/Data/Large.txt",
+        "workerThread": "qa-worker",
+        "helperProject": "QaHelper/QaHelper.csproj",
+        "consoleProject": "QaConsole",
+        "searchText": "IShape",
+        "consoleOracle": "QaConsole/oracle-console.jsonl",
+        "consoleProgram": "QaConsole/Program.cs"
+      },
+      "runtime": {
+        "consolePid": "pid of the debugged QaConsole process"
+      }
+    },
+    "FX-FULL": {
+      "solution": "QaFull.slnx",
+      "inherits": "FX-CONSOLE",
+      "values": {
+        "testsProject": "QaTests",
+        "winformsProject": "QaWinForms",
+        "consoleProjectRelativeToTests": "../QaConsole/QaConsole.csproj",
+        "projectCount": 15
+      }
+    },
+    "FX-TESTS": {
+      "solution": "QaFull.slnx",
+      "scan": [
+        "QaTests/CalculatorTests.cs",
+        "QaLib/Calculator.cs"
+      ],
+      "values": {
+        "testFile": "QaTests/CalculatorTests.cs",
+        "testName": "QaTests.CalculatorTests.PassingAdd",
+        "coveredFile": "QaLib/Calculator.cs",
+        "expectedPassed": "3",
+        "expectedFailed": "1",
+        "expectedSkipped": "1",
+        "failureMessage": "qa-expected-failure"
+      },
+      "inherits": "FX-FULL"
+    },
+    "FX-WINFORMS": {
+      "solution": "QaFull.slnx",
+      "values": {
+        "project": "QaWinForms/QaWinForms.csproj",
+        "processName": "QaWinForms",
+        "windowTitle": "QA WinForms Fixture",
+        "winformsProject": "QaWinForms"
+      },
+      "runtime": {
+        "appPid": "pid of QaWinForms",
+        "winformsPid": "pid of QaWinForms",
+        "dropX": "oracle-winforms ready.extra.dropX",
+        "dropY": "oracle-winforms ready.extra.dropY"
+      }
+    },
+    "FX-WPF": {
+      "solution": "QaFull.slnx",
+      "values": {
+        "project": "QaWpf/QaWpf.csproj",
+        "wpfProcess": "QaWpf",
+        "windowTitle": "QA WPF Fixture",
+        "coverProject": "QaCover/QaCover.csproj"
+      },
+      "runtime": {
+        "appPid": "pid of QaWpf"
+      }
+    },
+    "FX-WEB": {
+      "solution": "QaFull.slnx",
+      "values": {
+        "project": "QaWeb/QaWeb.csproj",
+        "webUrl": "http://127.0.0.1:5185/",
+        "statsUrl": "http://127.0.0.1:5185/api/stats"
+      }
+    },
+    "FX-BLAZOR": {
+      "solution": "QaFull.slnx",
+      "values": {
+        "serverUrl": "http://127.0.0.1:5186/counter",
+        "wasmUrl": "http://127.0.0.1:5187/counter",
+        "autoUrl": "http://127.0.0.1:5188/counter"
+      }
+    },
+    "FX-VB": {
+      "solution": "QaFull.slnx",
+      "scan": [
+        "QaVb/Program.vb",
+        "QaVb/Calculator.vb",
+        "QaFs/Program.fs"
+      ],
+      "values": {
+        "vbFile": "QaVb/Program.vb",
+        "vbDiagFile": "QaVb/VbDiag.vb",
+        "vbDiagnostic": "BC30311",
+        "fsFile": "QaFs/Program.fs",
+        "vbProject": "QaVb",
+        "vbGate": "QaVb/gate-vb.txt",
+        "vbOracleGlob": "QaVb/oracle-vb-*.jsonl",
+        "vbDeclFile": "QaVb/Calculator.vb"
+      }
+    },
+    "FX-FS": {
+      "solution": "QaFull.slnx",
+      "scan": [
+        "QaFs/Program.fs"
+      ],
+      "values": {
+        "fsFile": "QaFs/Program.fs",
+        "fsProject": "QaFs"
+      }
+    },
+    "FX-CPP": {
+      "solution": "QaNative.slnx",
+      "scan": [
+        "QaCpp/main.cpp"
+      ],
+      "values": {
+        "cppFile": "QaCpp/main.cpp",
+        "cppProject": "QaCpp"
+      },
+      "prerequisite": "Visual Studio workload 'Desktop development with C++' (MSBuild Platforms/x64 v145 toolset)."
+    },
+    "FX-TP": {
+      "solution": "QaTp.slnx",
+      "scan": [
+        "QaTp/Program.cs"
+      ],
+      "values": {
+        "program": "QaTp/Program.cs",
+        "gate": "QaTp/gate-P1.txt",
+        "oracleGlob": "QaTp/oracle-P1-*.jsonl",
+        "tpProject": "QaTp"
+      }
+    },
+    "FX-PATHS": {
+      "solution": "QA Проект 漢字/QaPaths.slnx",
+      "scan": [
+        "QA Проект 漢字/ProjectA/Файл_日本.cs"
+      ],
+      "values": {
+        "projectA": "ProjectA/ProjectA.csproj",
+        "projectB": "ProjectB/ProjectB.csproj",
+        "sharedA": "ProjectA/Shared.cs",
+        "sharedB": "ProjectB/Shared.cs",
+        "sharedLine": 6,
+        "unicodeFile": "ProjectA/Файл_日本.cs",
+        "program": "ProjectA/Program.cs",
+        "pathsProject": "ProjectA"
+      }
+    },
+    "FX-MULTI": {
+      "generated": true,
+      "solution": "multi/dup/a/QaConsole.slnx",
+      "inherits": "FX-CONSOLE",
+      "values": {
+        "duplicateName": "QaConsole",
+        "markerFile": "QaConsole/Marker.txt"
+      },
+      "fromFile": "multi/multi.json",
+      "runtime": {
+        "second.solutionPath": "written by prepare_fixtures.py to multi/multi.json"
+      }
+    },
+    "FX-LOCALE": {
+      "solution": "QaFull.slnx",
+      "inherits": [
+        "FX-FULL",
+        "FX-TP"
+      ],
+      "values": {},
+      "note": "Opened in an Experimental VS started with /LCID; QaFull values, with FX-TP's program and tracepoint lines."
+    },
+    "FX-NONE": {
+      "values": {}
+    }
+  },
+  "generatedPaths": [
+    "QaConsole/Data/CrlfBom.txt",
+    "QaConsole/Data/LfNoBom.txt",
+    "QaConsole/Data/Large.txt",
+    "multi/"
+  ]
+}

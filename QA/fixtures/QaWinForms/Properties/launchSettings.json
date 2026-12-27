@@ -1,0 +1,1 @@
+{ "profiles": { "QaWinForms": { "commandName": "Project", "workingDirectory": "$(ProjectDir)" } } }

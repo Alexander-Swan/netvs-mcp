@@ -1,0 +1,1 @@
+{ "profiles": { "QaConsole": { "commandName": "Project", "workingDirectory": "$(ProjectDir)" } } }

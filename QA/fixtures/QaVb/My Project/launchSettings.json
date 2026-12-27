@@ -1,0 +1,1 @@
+{ "profiles": { "QaVb": { "commandName": "Project", "workingDirectory": "$(ProjectDir)" } } }

@@ -19,3 +19,29 @@ _live-test/
 
 # Local regression solution used for Visual Studio and broker validation.
 .regressionTarget/
+
+# QA: what the live tests use and their descriptions are committed. Results, reports and history stay local.
+QA/*
+!QA/README.md
+!QA/RUNBOOK.md
+!QA/FIXTURES.md
+!QA/fixtures/
+!QA/specifications/
+!QA/smoke/
+!QA/functional/
+!QA/data/
+!QA/regression/
+!QA/performance/
+!QA/catalog/
+QA/catalog/*
+!QA/catalog/catalog.json
+!QA/harness/
+QA/harness/*
+!QA/harness/drivers/
+QA/harness/drivers/*
+!QA/harness/drivers/NetVsMcp.Router.Qa/
+!QA/harness/drivers/NetVsMcp.Analytics.Qa/
+!QA/harness/qualification/
+QA/harness/qualification/*
+!QA/harness/qualification/ProcessJob.cs
+!QA/harness/qualification/Run-RouterTests.ps1
