@@ -365,6 +365,86 @@ public sealed class TracepointResultsStoreTests
         Assert.Null(store.Read(new()).CollectionError);
     }
 
+    // A write that fails in the middle of a run (here a byte-range lock, the same IOException path as a full disk)
+    // is reported, keeps draining, and does not affect the next debugging run.
+    [Fact]
+    public async Task WriteFailureMidRunIsReportedAndTheNextRunWritesAgain()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            var source = A with { FilePath = path };
+            store.Capture(source, "before", 1, 1, 1);
+            var end = DateTime.UtcNow.AddSeconds(10);
+            while (new System.IO.FileInfo(path).Length == 0 && DateTime.UtcNow < end) await Task.Delay(10);
+            var written = new System.IO.FileInfo(path).Length;
+            Assert.True(written > 0);
+            using (var locker = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.ReadWrite))
+            {
+                locker.Lock(written, 1_000_000);
+                for (var i = 0; i < 10_000; i++) store.Capture(source, "locked" + i, 1, 1, 1);
+                var flush = store.FlushFilesAsync();
+                Assert.Same(flush, await Task.WhenAny(flush, Task.Delay(10_000)));
+                locker.Unlock(written, 1_000_000);
+            }
+            Assert.Contains("incomplete", store.Read(new()).CollectionError);
+            Assert.Single(System.IO.File.ReadAllLines(path));
+            store.BeginCollection();
+            store.Capture(source, "after", 2, 1, 1);
+            await store.FlushFilesAsync();
+            Assert.Equal(new[] { "before", "after" }, Messages(path));
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    // Hits, flushes and restarts at the same time neither deadlock nor lose a hit without saying so.
+    [Fact]
+    public async Task ConcurrentHitsFlushesAndRestartsDoNotDeadlockOrLoseHitsSilently()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            var source = A with { FilePath = path };
+            var hits = Enumerable.Range(0, 4).Select(t => Task.Run(() =>
+            {
+                for (var i = 0; i < 500; i++) store.Capture(source, t + "-" + i, 1, 1, (uint)t);
+            })).ToArray();
+            var restarts = Task.Run(async () =>
+            {
+                for (var i = 0; i < 20; i++) { await store.FlushFilesAsync(); store.BeginCollection(); }
+            });
+            var all = Task.WhenAll(hits.Append(restarts));
+            Assert.Same(all, await Task.WhenAny(all, Task.Delay(30_000)));
+            await store.FlushFilesAsync();
+            var lines = Messages(path);
+            Assert.Equal(lines.Length, lines.Distinct().Count());
+            if (lines.Length < 2000) Assert.Contains("incomplete", store.Read(new()).CollectionError);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    // Regression: every line was forced to the physical disk (about 4 ms), so a run of fast hits overflowed the queue.
+    [Fact]
+    public async Task FileOutputKeepsUpWithFastHits()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            for (var i = 0; i < 20_000; i++)
+            {
+                store.Capture(A with { FilePath = path }, i.ToString(), 1, 1, 1);
+                if (i % 1000 == 0) await Task.Delay(20);
+            }
+            await store.FlushFilesAsync();
+            Assert.Null(store.Read(new()).CollectionError);
+            Assert.Equal(20_000, Messages(path).Length);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
     private static string[] Messages(string path) => System.IO.File.ReadAllLines(path)
         .Select(line => System.Text.Json.JsonDocument.Parse(line).RootElement.GetProperty("message").GetString()!).ToArray();
 }

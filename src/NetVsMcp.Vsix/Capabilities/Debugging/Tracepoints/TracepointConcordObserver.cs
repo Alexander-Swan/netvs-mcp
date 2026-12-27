@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -46,7 +47,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         try
         {
             var parts = TracepointMessageTemplate.Parse(source.Message);
-            using var evaluator = parts.Any(p => p.Expression || p.Keyword) ? new HitEvaluator(breakpoint, thread) : null;
+            using var evaluator = parts.Any(p => p.Expression || p.Keyword) ? new HitEvaluator(breakpoint, thread, position.DocumentName) : null;
             message = TracepointMessageTemplate.Render(parts, text => evaluator!.Evaluate(text), keyword => evaluator!.Keyword(keyword), out error);
         }
         catch (Exception ex)
@@ -70,6 +71,9 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
 
     private sealed class HitEvaluator : IDisposable
     {
+        // The compiler of each source file, so a hit whose tracepoint is removed meanwhile can still be evaluated.
+        private static readonly ConcurrentDictionary<string, DkmCompilerId> Compilers = new(StringComparer.OrdinalIgnoreCase);
+
         private readonly DkmThread thread;
         private readonly DkmStackWalkFrame frame;
         private readonly DkmInspectionSession session;
@@ -77,11 +81,11 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         private readonly DkmLanguage language;
         private string[]? stack;
 
-        internal HitEvaluator(DkmBoundBreakpoint breakpoint, DkmThread thread)
+        internal HitEvaluator(DkmBoundBreakpoint breakpoint, DkmThread thread, string documentName)
         {
             this.thread = thread;
             frame = thread.GetTopStackFrame();
-            language = DkmLanguage.Create(string.Empty, breakpoint.PendingBreakpoint.CompilerId);
+            language = DkmLanguage.Create(string.Empty, Compiler(breakpoint, documentName));
             session = DkmInspectionSession.Create(thread.Process, null);
             try
             {
@@ -89,6 +93,12 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
                     DkmEvaluationFlags.None, DkmFuncEvalFlags.None, 10, language, null);
             }
             catch { session.Close(); throw; }
+        }
+
+        private static DkmCompilerId Compiler(DkmBoundBreakpoint breakpoint, string documentName)
+        {
+            try { return Compilers[documentName] = breakpoint.PendingBreakpoint.CompilerId; }
+            catch (ObjectDisposedException) when (Compilers.ContainsKey(documentName)) { return Compilers[documentName]; }
         }
 
         internal string Evaluate(string text)

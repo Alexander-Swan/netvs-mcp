@@ -40,10 +40,7 @@ internal sealed class TracepointFileWriter
             try
             {
                 await previous.ConfigureAwait(false);
-                using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-                using var writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
-                foreach (var record in queue.GetConsumingEnumerable())
-                    await writer.WriteLineAsync(ToJsonLine(record)).ConfigureAwait(false);
+                WriteQueue();
             }
             catch (Exception ex)
             {
@@ -52,6 +49,15 @@ internal sealed class TracepointFileWriter
                 foreach (var record in queue.GetConsumingEnumerable()) { }
             }
         });
+    }
+
+    // Runs on the writer's own pool thread. Each line reaches the file at once, so it can be tailed. On .NET Framework the
+    // asynchronous calls would also force every line to the physical disk (about 4 ms each) and overflow the queue.
+    private void WriteQueue()
+    {
+        using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
+        foreach (var record in queue.GetConsumingEnumerable()) writer.WriteLine(ToJsonLine(record));
     }
 
     internal void Enqueue(TracepointRecord record)
