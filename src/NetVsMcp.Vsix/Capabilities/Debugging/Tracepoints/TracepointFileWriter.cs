@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using NetVsMcp.Contracts.Debugging;
 
@@ -13,6 +14,18 @@ namespace NetVsMcp.Vsix.Capabilities.Debugging.Tracepoints;
 #pragma warning disable VSTHRD003
 internal sealed class TracepointFileWriter
 {
+    // Keys use the same camelCase names as tracepoint_data records.
+    private static readonly JsonSerializerOptions LineOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    // JSONL shape for live capture and removal dumps. The exact name already carries the
+    // source file name and line, so the absolute source path is omitted; unset fields are skipped.
+    internal static string ToJsonLine(TracepointRecord record) =>
+        JsonSerializer.Serialize(record with { File = null }, LineOptions);
+
     private readonly BlockingCollection<TracepointRecord> queue = new(4096);
     private readonly Action<string> report;
     private readonly Task worker;
@@ -30,7 +43,7 @@ internal sealed class TracepointFileWriter
                 using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
                 using var writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
                 foreach (var record in queue.GetConsumingEnumerable())
-                    await writer.WriteLineAsync(JsonSerializer.Serialize(record)).ConfigureAwait(false);
+                    await writer.WriteLineAsync(ToJsonLine(record)).ConfigureAwait(false);
             }
             catch (Exception ex)
             {

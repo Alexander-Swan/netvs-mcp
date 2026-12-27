@@ -5,12 +5,12 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Text;
-using System.Text.Json;
 using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Vsix.Capabilities.Debugging.Tracepoints;
 
-internal sealed record TracepointSource(string Name, string? GroupName, string File, int Line, string Message, string? FilePath = null);
+internal sealed record TracepointSource(string Name, string? GroupName, string File, int Line, string Message, string? FilePath = null,
+    int? Column = null);
 
 internal sealed record TracepointDumpResult(string FilePath, int Records, long ThroughSequence);
 
@@ -77,7 +77,7 @@ internal sealed class TracepointResultsStore
                 foreach (var record in snapshot)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    await writer.WriteLineAsync(JsonSerializer.Serialize(record)).ConfigureAwait(false);
+                    await writer.WriteLineAsync(TracepointFileWriter.ToJsonLine(record)).ConfigureAwait(false);
                 }
                 await writer.FlushAsync().ConfigureAwait(false);
             }, cancellationToken).ConfigureAwait(false);
@@ -128,7 +128,7 @@ internal sealed class TracepointResultsStore
         lock (gate)
         {
             var record = new TracepointRecord(++sequence, generation, message, false, source.Name, source.GroupName,
-                source.File, source.Line, DateTimeOffset.UtcNow, processId, threadId, evaluationError);
+                source.File, source.Line, DateTimeOffset.UtcNow, processId, threadId, evaluationError, source.Column);
             if (source.FilePath is null) records.Enqueue(record);
             else
             {

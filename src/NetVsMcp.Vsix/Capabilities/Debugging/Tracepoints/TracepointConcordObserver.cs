@@ -101,7 +101,20 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
                 {
                     try
                     {
-                        if (result.ResultObject is DkmSuccessEvaluationResult success) value = success.Value;
+                        if (result.ResultObject is DkmSuccessEvaluationResult success)
+                        {
+                            value = success.Value;
+                            // The display of a long string is shortened; a message records it in full.
+                            if ((success.Flags & DkmEvaluationResultFlags.RawString) != 0 && TracepointStringDisplay.IsShortened(value))
+                            {
+                                try
+                                {
+                                    value = TracepointStringDisplay.Format(success.GetUnderlyingString(),
+                                        language.Id.LanguageId == TracepointStringDisplay.VisualBasicLanguageId);
+                                }
+                                catch (DkmException) { /* keep the shortened display */ }
+                            }
+                        }
                         else failure = (result.ResultObject as DkmFailedEvaluationResult)?.ErrorMessage ??
                             "Expression evaluation failed (0x" + result.ErrorCode.ToString("X8", CultureInfo.InvariantCulture) + ").";
                     }

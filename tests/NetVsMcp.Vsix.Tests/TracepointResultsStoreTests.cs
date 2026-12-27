@@ -129,8 +129,14 @@ public sealed class TracepointResultsStoreTests
                 long previous = 0;
                 foreach (var line in lines)
                 {
-                    var record = System.Text.Json.JsonSerializer.Deserialize<NetVsMcp.Contracts.Debugging.TracepointRecord>(line)!;
+                    var record = System.Text.Json.JsonSerializer.Deserialize<NetVsMcp.Contracts.Debugging.TracepointRecord>(line,
+                        new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
                     Assert.Equal(entry.Item2, record.Name);
+                    // The name carries the location; the absolute source path is not written.
+                    Assert.DoesNotContain("Order.cs", line);
+                    Assert.DoesNotContain("\"file\"", line);
+                    Assert.Contains("\"message\"", line);
+                    Assert.Equal(entry.Item2 == "a" ? 10 : 20, record.Line);
                     Assert.True(record.Sequence > previous);
                     previous = record.Sequence;
                     all.Add(record.Sequence);
@@ -202,11 +208,30 @@ public sealed class TracepointResultsStoreTests
             Assert.Equal(2, first.ThroughSequence);
             await store.DumpAsync(new[] { A }, path, default);
             Assert.Equal(2, System.IO.File.ReadAllLines(path).Length);
+            Assert.All(System.IO.File.ReadAllLines(path), line => Assert.DoesNotContain("Order.cs", line));
             Assert.Equal(2, store.Read(new()).RetainedRecords);
+            // Retained in-memory records keep the path for documentPath filtering.
+            Assert.All(store.Read(new()).Records, record => Assert.Equal("C:/App/Order.cs", record.File));
             store.SetSources(new[] { B with { FilePath = path } }, Array.Empty<(string, int)>());
             await Assert.ThrowsAsync<InvalidOperationException>(() => store.DumpAsync(new[] { A }, path, default));
             Assert.Equal(2, System.IO.File.ReadAllLines(path).Length);
         }
         finally { System.IO.File.Delete(path); }
+    }
+
+    // Regression: records showed "Program.cs:119:0" while the breakpoint list said column 9, and
+    // JSONL files used PascalCase keys while tracepoint_data uses camelCase.
+    [Fact]
+    public void RecordsKeepTheTracepointColumnAndFilesUseCamelCaseKeys()
+    {
+        var store = new TracepointResultsStore();
+        store.Capture(A with { Column = 9 }, "hit", 1, 1, 1);
+        var record = Assert.Single(store.Read(new()).Records);
+        Assert.Equal(9, record.Column);
+        var line = TracepointFileWriter.ToJsonLine(record);
+        Assert.StartsWith("{\"sequence\":1,", line);
+        Assert.Contains("\"column\":9", line);
+        Assert.Contains("\"groupName\":\"pricing\"", line);
+        Assert.DoesNotContain("\"Message\"", line);
     }
 }

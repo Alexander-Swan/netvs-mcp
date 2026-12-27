@@ -516,7 +516,7 @@ public sealed record TracepointResultsRequest(string? Name = null, long AfterSeq
     string? GroupName = null, string? DocumentPath = null, int? Line = null);
 public sealed record TracepointRecord(long Sequence, long? Generation, string Message, bool MessageTruncated,
     string? Name = null, string? GroupName = null, string? File = null, int? Line = null, DateTimeOffset? ReceivedAt = null,
-    int? ProcessId = null, uint? ThreadId = null, string? EvaluationError = null);
+    int? ProcessId = null, uint? ThreadId = null, string? EvaluationError = null, int? Column = null);
 public sealed record TracepointResultsResult(string? Name, string CollectionStatus,
     IReadOnlyCollection<TracepointRecord> Records, long NextSequence, bool HasMore, bool Truncated,
     string CollectionNote, string? GroupName = null, int RetainedRecords = 0,

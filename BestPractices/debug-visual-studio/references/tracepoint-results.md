@@ -30,7 +30,7 @@ When finished, disable/remove the investigation's tracepoints, then clear its re
 
 ## File output
 
-Pass an absolute `filePath` to `tracepoint_set` to append JSONL hits instead of retaining them in memory. Parent directories must exist. Readers can tail the file while debugging. Tracepoints targeting the same file share one ordered background writer; different files have independent queues. Debug end drains and closes writers. Inspect `tracepoint_data.collectionError` for file failures or queue overflow; affected files are incomplete. Clearing retained data never deletes files. Tracepoint tools accept a single optional `session` selector matching a session ID, solution name, or full solution path; ambiguous matches require a unique session ID.
+Pass an absolute `filePath` to `tracepoint_set` to append JSONL hits instead of retaining them in memory. Parent directories must exist. Readers can tail the file while debugging. File records use camelCase (`sequence`, `message`, `name`, `groupName`, `line`, `column`, ...), omit unset fields and the absolute source-file field, and identify the source by exact breakpoint name and source position. Unlike the compact MCP `location`, JSONL retains separate `line`/`column` fields. Tracepoints targeting the same file share one ordered background writer; different files have independent queues. Debug end drains and closes writers. Inspect `tracepoint_data.collectionError` for file failures or queue overflow; affected files are incomplete. File-backed hits are absent from retained memory results. Clearing retained data never deletes files.
 
 ## Remove points, optionally saving memory data
 

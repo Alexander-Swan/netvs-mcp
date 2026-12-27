@@ -40,9 +40,18 @@ internal sealed partial class DebuggerCapabilityService
             if (native.Message.StartsWith("[NetVsMcp.Trace:", StringComparison.Ordinal) && metadata.TracepointId is not null)
                 metadata.ApplyTo(point);
             if (!point.Enabled || native.BreakWhenHit || string.IsNullOrWhiteSpace(point.File)) continue;
-            sources.Add(new(point.Name, metadata.GroupName, point.File, point.FileLine, native.Message, metadata.TracepointFilePath));
+            sources.Add(new(point.Name, metadata.GroupName, point.File, point.FileLine, native.Message, metadata.TracepointFilePath,
+                FileColumn(point)));
         }
         tracepointResults.SetSources(sources, locations.Where(p => p.Value > 1).Select(p => (p.Key.Item1, p.Key.FileLine)));
+    }
+
+    // The column only completes a record's location; a breakpoint that cannot report it still collects.
+    private static int? FileColumn(Breakpoint point)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try { return point.FileColumn > 0 ? point.FileColumn : null; }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or NotSupportedException or NotImplementedException) { return null; }
     }
 
     private static bool IsContinuingTracepoint(Breakpoint point)
