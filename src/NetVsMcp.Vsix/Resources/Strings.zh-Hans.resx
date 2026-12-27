@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="MakeMaster" xml:space="preserve">
+    <value>将此实例设为主实例</value>
+  </data>
+  <data name="IsMaster" xml:space="preserve">
+    <value>此实例是主实例</value>
+  </data>
+  <data name="Sessions" xml:space="preserve">
+    <value>会话</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Clients" xml:space="preserve">
+    <value>客户端</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>统计信息</value>
+  </data>
+  <data name="SessionsHint" xml:space="preserve">
+    <value>可用于自动化的 Visual Studio 实例。</value>
+  </data>
+  <data name="ColumnSolution" xml:space="preserve">
+    <value>解决方案</value>
+  </data>
+  <data name="ColumnSession" xml:space="preserve">
+    <value>会话</value>
+  </data>
+  <data name="ColumnPath" xml:space="preserve">
+    <value>路径</value>
+  </data>
+  <data name="NoSolution" xml:space="preserve">
+    <value>无解决方案</value>
+  </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>更改会立即生效。修改端口或文件夹时，路由器会短暂重连；Visual Studio 保持打开。</value>
+  </data>
+  <data name="SaveSettings" xml:space="preserve">
+    <value>保存设置</value>
+  </data>
+  <data name="Connection" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="PortLabel" xml:space="preserve">
+    <value>HTTP 端口(默认值: {0})</value>
+  </data>
+  <data name="PortHint" xml:space="preserve">
+    <value>当前正在端口 {0} 上侦听。清空此字段可使用默认值({1})。更改端口后，请更新客户端 URL。</value>
+    <comment>{0} = port in use, {1} = default port.</comment>
+  </data>
+  <data name="SessionDirectory" xml:space="preserve">
+    <value>会话清单文件夹</value>
+  </data>
+  <data name="DirectoryHint" xml:space="preserve">
+    <value>默认值: {0}
+当前: {1}
+清空此字段可恢复默认值。</value>
+    <comment>{0} = default directory, {1} = active directory.</comment>
+  </data>
+  <data name="Logging" xml:space="preserve">
+    <value>日志</value>
+  </data>
+  <data name="LogDirectory" xml:space="preserve">
+    <value>日志文件夹</value>
+  </data>
+  <data name="OpenLogDirectory" xml:space="preserve">
+    <value>打开当前日志文件夹</value>
+  </data>
+  <data name="MinimumLogLevel" xml:space="preserve">
+    <value>最低日志级别</value>
+  </data>
+  <data name="UsageStatistics" xml:space="preserve">
+    <value>使用情况统计</value>
+  </data>
+  <data name="CollectUsageStatistics" xml:space="preserve">
+    <value>收集使用情况统计</value>
+  </data>
+  <data name="RetentionDays" xml:space="preserve">
+    <value>保留天数</value>
+  </data>
+  <data name="RetentionHint" xml:space="preserve">
+    <value>留空可保留全部使用历史记录。</value>
+  </data>
+  <data name="ClientsHint" xml:space="preserve">
+    <value>将 NetVsMcp 注册到检测到的 MCP 客户端。现有注册显示在下方。</value>
+  </data>
+  <data name="BackupBeforeRegistration" xml:space="preserve">
+    <value>注册前备份客户端配置</value>
+  </data>
+  <data name="PreferenceSavedImmediately" xml:space="preserve">
+    <value>此首选项会立即保存。</value>
+  </data>
+  <data name="ReadyToRegister" xml:space="preserve">
+    <value>可以注册</value>
+  </data>
+  <data name="Registered" xml:space="preserve">
+    <value>已注册</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>注册</value>
+  </data>
+  <data name="NoClients" xml:space="preserve">
+    <value>未检测到受支持的 MCP 客户端。</value>
+  </data>
+  <data name="ManualRegistration" xml:space="preserve">
+    <value>手动注册</value>
+  </data>
+  <data name="ManualRegistrationHint" xml:space="preserve">
+    <value>对于其他客户端，请使用 Streamable HTTP 添加任一终结点。“复制配置”会以 mcpServers JSON 格式包含这两个服务器。</value>
+  </data>
+  <data name="VisualStudioTools" xml:space="preserve">
+    <value>Visual Studio 工具</value>
+  </data>
+  <data name="WebAutomationTools" xml:space="preserve">
+    <value>Web 自动化工具</value>
+  </data>
+  <data name="CopyUrl" xml:space="preserve">
+    <value>复制 URL</value>
+  </data>
+  <data name="CopyConfiguration" xml:space="preserve">
+    <value>复制配置</value>
+  </data>
+  <data name="StatisticsHint" xml:space="preserve">
+    <value>本地汇总使用情况。选择列标题可进行排序。</value>
+  </data>
+  <data name="ColumnTool" xml:space="preserve">
+    <value>工具</value>
+  </data>
+  <data name="ColumnCalls" xml:space="preserve">
+    <value>调用次数</value>
+  </data>
+  <data name="ColumnSucceeded" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="ColumnFailed" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="ColumnAverageDuration" xml:space="preserve">
+    <value>平均耗时(毫秒)</value>
+  </data>
+  <data name="ColumnEstimatedTokens" xml:space="preserve">
+    <value>预估 Token 数</value>
+  </data>
+  <data name="WaitingForRouter" xml:space="preserve">
+    <value>正在等待 NetVsMcp 路由器… 将自动重新连接。</value>
+  </data>
+  <data name="StatusSummary" xml:space="preserve">
+    <value>{0} · 会话: {1} · {2}</value>
+    <comment>{0} = MCP endpoint URL, {1} = session count, {2} = extension version.</comment>
+  </data>
+  <data name="ApplyingSettings" xml:space="preserve">
+    <value>正在应用设置…</value>
+  </data>
+  <data name="SettingsSaved" xml:space="preserve">
+    <value>设置已保存</value>
+  </data>
+  <data name="ClientPreferenceSaved" xml:space="preserve">
+    <value>客户端首选项已保存</value>
+  </data>
+  <data name="HandoffRejected" xml:space="preserve">
+    <value>当前路由器未能完成移交，可能正在关闭；请在重新连接后重试。</value>
+  </data>
+  <data name="TransferringOwnership" xml:space="preserve">
+    <value>正在将路由器移交给此 VS 实例…</value>
+  </data>
+  <data name="StatusConnecting" xml:space="preserve">
+    <value>NetVsMcp 正在连接…</value>
+  </data>
+  <data name="StatusAutomationName" xml:space="preserve">
+    <value>NetVsMcp 连接状态和设置</value>
+  </data>
+  <data name="OpenNetVsMcp" xml:space="preserve">
+    <value>打开 NetVsMcp…</value>
+  </data>
+  <data name="SettingsEllipsis" xml:space="preserve">
+    <value>设置…</value>
+  </data>
+  <data name="HandoffFailedRetry" xml:space="preserve">
+    <value>路由器移交失败。请在重新连接后重试。</value>
+  </data>
+  <data name="HandoffFailedWithError" xml:space="preserve">
+    <value>路由器移交失败: {0}</value>
+  </data>
+  <data name="StatusReconnecting" xml:space="preserve">
+    <value>NetVsMcp 正在重新连接
+{0}
+单击可打开连接设置。</value>
+  </data>
+  <data name="HostsRouter" xml:space="preserve">
+    <value>此实例托管路由器</value>
+  </data>
+  <data name="ConnectedThroughOther" xml:space="preserve">
+    <value>通过另一个 VS 实例连接</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>NetVsMcp 已就绪 · 会话: {0}
+{1}
+{2}
+单击可打开设置和路由器操作。</value>
+    <comment>{0} = session count, {1} = MCP endpoint URL, {2} = router role line.</comment>
+  </data>
+  <data name="VersionMismatch" xml:space="preserve">
+    <value>NetVsMcp 版本不匹配。请在所有 VS 实例中更新扩展，然后重新连接。</value>
+  </data>
+  <data name="PortConflict" xml:space="preserve">
+    <value>HTTP 端口 {0} 已被占用，NetVsMcp 无法在该端口上侦听。如果独立的 NetVsMcp 代理正在运行，请将其停止，或释放其他应用程序占用的端口。NetVsMcp 会自动重试，无需重启 Visual Studio。</value>
+  </data>
+  <data name="TranslationNotice" xml:space="preserve">
+    <value>此翻译由 AI 生成，可能存在错误。欢迎报告问题。</value>
+    <comment>Shown at the bottom of the NetVsMcp window. Leave empty in English to hide the footer.</comment>
+  </data>
+  <data name="ReportTranslationIssue" xml:space="preserve">
+    <value>报告翻译问题</value>
+  </data>
+</root>

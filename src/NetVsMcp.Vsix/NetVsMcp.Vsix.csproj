@@ -67,6 +67,27 @@
     </Content>
   </ItemGroup>
 
+  <!-- UI text follows the Visual Studio display language through satellite assemblies.
+       Strings.resx is English; Strings.<culture>.resx hold the other VS languages. -->
+  <ItemGroup>
+    <!-- Public generator so XAML {x:Static} can bind to it; the designer is checked in because
+         WPF's temporary markup-compile project cannot see build-generated sources. -->
+    <EmbeddedResource Update="Resources\Strings.resx">
+      <Generator>PublicResXFileCodeGenerator</Generator>
+      <LastGenOutput>Strings.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+    <Compile Update="Resources\Strings.Designer.cs">
+      <DesignTime>True</DesignTime>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Strings.resx</DependentUpon>
+    </Compile>
+    <!-- Localized Extension Manager name and description, one folder per VS culture. -->
+    <Content Include="Localization\**\Extension.vsixlangpack">
+      <IncludeInVSIX>true</IncludeInVSIX>
+      <VSIXSubPath>%(RecursiveDir)</VSIXSubPath>
+    </Content>
+  </ItemGroup>
+
   <ItemGroup>
     <VSCTCompile Include="NetVsMcpCommands.vsct" />
     <Content Include="$(PkgSQLite)\runtimes\win-x64\native\e_sqlite3.dll" Link="e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest">

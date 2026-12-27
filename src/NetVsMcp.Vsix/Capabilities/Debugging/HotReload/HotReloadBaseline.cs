@@ -70,6 +70,27 @@ internal static class HotReloadBaseline
     internal static bool IsRejectedBeforeExecution(Exception exception) =>
         exception is System.Runtime.InteropServices.COMException com && com.ErrorCode == unchecked((int)0x89711007) ||
         exception is InvalidOperationException or System.Runtime.InteropServices.COMException &&
-        exception.Message.IndexOf("Debug.ApplyCodeChanges", StringComparison.Ordinal) >= 0 &&
-        exception.Message.IndexOf("not available", StringComparison.OrdinalIgnoreCase) >= 0;
+        // DTE names the refused command in every display language ("Command "Debug.ApplyCodeChanges"
+        // is not available." / "Команда "Debug.ApplyCodeChanges" недоступна."), quoted with whatever
+        // marks that language uses; a failure inside the command does not name it.
+        NamesCommand(exception.Message, "Debug.ApplyCodeChanges");
+
+    private static bool NamesCommand(string? message, string command)
+    {
+        if (message is null) return false;
+        for (var index = message.IndexOf(command, StringComparison.Ordinal); index >= 0;
+             index = message.IndexOf(command, index + 1, StringComparison.Ordinal))
+        {
+            var end = index + command.Length;
+            var before = index - 1;
+            while (before >= 0 && char.IsWhiteSpace(message[before])) before--;
+            while (end < message.Length && char.IsWhiteSpace(message[end])) end++;
+            if (before >= 0 && end < message.Length && IsQuote(message[before]) && IsQuote(message[end])) return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsQuote(char c) =>
+        c is '"' or '\'' or '«' or '»' or '„' or '“' or '”' or '‘' or '’' or '「' or '」' or '『' or '』' or '‹' or '›';
 }

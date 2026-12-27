@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VsixLanguagePack Version="1.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema-lp/2010">
+  <LocalizedName>NetVsMcp - Visual Studio 用 MCP ツール</LocalizedName>
+  <LocalizedDescription>拡張機能がホストするループバック エンドポイントを介して、MCP クライアントをローカルの Visual Studio セッションに接続し、ライブ編集、コード ナビゲーション、ビルド、テスト、デバッグを行えます。</LocalizedDescription>
+</VsixLanguagePack>

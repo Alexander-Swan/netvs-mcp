@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
+using NetVsMcp.Vsix.Capabilities.Shared;
 
 namespace NetVsMcp.Vsix.Capabilities.GeneralIde;
 
@@ -200,11 +201,40 @@ internal sealed class GeneralIdeCapabilityService : IGeneralIdeCapabilityService
 
         var normalizedCaption = NormalizeOptional(caption);
         var normalizedObjectKind = NormalizeOptional(objectKind);
-        return dte.Windows
+        Guid? kindId = Guid.TryParse(normalizedObjectKind, out var parsedKind) ? parsedKind : null;
+        var found = dte.Windows
             .Cast<Window>()
             .FirstOrDefault(window =>
                 (normalizedCaption is not null && string.Equals(GetWindowCaption(window), normalizedCaption, StringComparison.OrdinalIgnoreCase)) ||
-                (normalizedObjectKind is not null && string.Equals(GetWindowObjectKind(window), normalizedObjectKind, StringComparison.OrdinalIgnoreCase)));
+                (normalizedObjectKind is not null && (string.Equals(GetWindowObjectKind(window), normalizedObjectKind, StringComparison.OrdinalIgnoreCase) ||
+                    VisualStudioWellKnownNames.SameId(GetWindowObjectKind(window), kindId))));
+        if (found is not null)
+        {
+            return found;
+        }
+
+        // Captions follow VS's display language; a well-known English caption ("Solution Explorer")
+        // also finds the tool window by its kind, opening it if it was never shown.
+        var wellKnown = VisualStudioWellKnownNames.ToolWindow(normalizedCaption);
+        if (wellKnown is null)
+        {
+            return null;
+        }
+
+        found = dte.Windows.Cast<Window>().FirstOrDefault(window => VisualStudioWellKnownNames.SameId(GetWindowObjectKind(window), wellKnown));
+        if (found is not null)
+        {
+            return found;
+        }
+
+        try
+        {
+            return dte.Windows.Item(wellKnown.Value.ToString("B").ToUpperInvariant());
+        }
+        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
     }
 
     private static string? GetWindowCaption(Window window)

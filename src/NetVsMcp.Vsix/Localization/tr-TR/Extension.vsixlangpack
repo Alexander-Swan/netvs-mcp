@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VsixLanguagePack Version="1.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema-lp/2010">
+  <LocalizedName>NetVsMcp - Visual Studio için MCP Araçları</LocalizedName>
+  <LocalizedDescription>MCP istemcilerini yerel Visual Studio oturumlarına bağlayın: canlı düzenleme, kod gezintisi, build, test ve debug işlemleri, uzantının kendisinin barındırdığı yerel bir endpoint (localhost) üzerinden yapılır.</LocalizedDescription>
+</VsixLanguagePack>

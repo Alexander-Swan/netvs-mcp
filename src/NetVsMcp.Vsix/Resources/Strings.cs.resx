@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Refresh" xml:space="preserve">
+    <value>Aktualizovat</value>
+  </data>
+  <data name="MakeMaster" xml:space="preserve">
+    <value>Nastavit tuto instanci jako hlavní</value>
+  </data>
+  <data name="IsMaster" xml:space="preserve">
+    <value>Tato instance je hlavní</value>
+  </data>
+  <data name="Sessions" xml:space="preserve">
+    <value>Relace</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Nastavení</value>
+  </data>
+  <data name="Clients" xml:space="preserve">
+    <value>Klienti</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>Statistika</value>
+  </data>
+  <data name="SessionsHint" xml:space="preserve">
+    <value>Instance sady Visual Studio dostupné pro automatizaci.</value>
+  </data>
+  <data name="ColumnSolution" xml:space="preserve">
+    <value>Řešení</value>
+  </data>
+  <data name="ColumnSession" xml:space="preserve">
+    <value>Relace</value>
+  </data>
+  <data name="ColumnPath" xml:space="preserve">
+    <value>Cesta</value>
+  </data>
+  <data name="NoSolution" xml:space="preserve">
+    <value>Žádné řešení</value>
+  </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>Změny se projeví okamžitě. Při změně portu nebo složek se router krátce znovu připojí; Visual Studio zůstane otevřené.</value>
+  </data>
+  <data name="SaveSettings" xml:space="preserve">
+    <value>Uložit nastavení</value>
+  </data>
+  <data name="Connection" xml:space="preserve">
+    <value>Připojení</value>
+  </data>
+  <data name="PortLabel" xml:space="preserve">
+    <value>Port HTTP (výchozí: {0})</value>
+  </data>
+  <data name="PortHint" xml:space="preserve">
+    <value>Aktuálně naslouchá na portu {0}. Vymazáním pole použijete výchozí hodnotu ({1}). Při změně portu aktualizujte adresy URL klientů.</value>
+    <comment>{0} = port in use, {1} = default port.</comment>
+  </data>
+  <data name="SessionDirectory" xml:space="preserve">
+    <value>Složka manifestů relací</value>
+  </data>
+  <data name="DirectoryHint" xml:space="preserve">
+    <value>Výchozí: {0}
+Aktivní: {1}
+Vymazáním pole obnovíte výchozí hodnotu.</value>
+    <comment>{0} = default directory, {1} = active directory.</comment>
+  </data>
+  <data name="Logging" xml:space="preserve">
+    <value>Logování</value>
+  </data>
+  <data name="LogDirectory" xml:space="preserve">
+    <value>Složka logů</value>
+  </data>
+  <data name="OpenLogDirectory" xml:space="preserve">
+    <value>Otevřít aktuální složku logů</value>
+  </data>
+  <data name="MinimumLogLevel" xml:space="preserve">
+    <value>Minimální úroveň logování</value>
+  </data>
+  <data name="UsageStatistics" xml:space="preserve">
+    <value>Statistika využití</value>
+  </data>
+  <data name="CollectUsageStatistics" xml:space="preserve">
+    <value>Shromažďovat statistiku využití</value>
+  </data>
+  <data name="RetentionDays" xml:space="preserve">
+    <value>Doba uchování ve dnech</value>
+  </data>
+  <data name="RetentionHint" xml:space="preserve">
+    <value>Ponechte prázdné, chcete-li zachovat celou historii využití.</value>
+  </data>
+  <data name="ClientsHint" xml:space="preserve">
+    <value>Zaregistrujte NetVsMcp u zjištěného klienta MCP. Existující registrace jsou zobrazeny níže.</value>
+  </data>
+  <data name="BackupBeforeRegistration" xml:space="preserve">
+    <value>Před registrací zálohovat konfiguraci klienta</value>
+  </data>
+  <data name="PreferenceSavedImmediately" xml:space="preserve">
+    <value>Tato předvolba se ukládá okamžitě.</value>
+  </data>
+  <data name="ReadyToRegister" xml:space="preserve">
+    <value>Připraveno k registraci</value>
+  </data>
+  <data name="Registered" xml:space="preserve">
+    <value>Zaregistrováno</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>Zaregistrovat</value>
+  </data>
+  <data name="NoClients" xml:space="preserve">
+    <value>Nebyli zjištěni žádní podporovaní klienti MCP.</value>
+  </data>
+  <data name="ManualRegistration" xml:space="preserve">
+    <value>Ruční registrace</value>
+  </data>
+  <data name="ManualRegistrationHint" xml:space="preserve">
+    <value>Pro ostatní klienty přidejte kterýkoli koncový bod pomocí Streamable HTTP. Možnost „Kopírovat konfiguraci“ obsahuje oba servery ve formátu JSON mcpServers.</value>
+  </data>
+  <data name="VisualStudioTools" xml:space="preserve">
+    <value>Nástroje sady Visual Studio</value>
+  </data>
+  <data name="WebAutomationTools" xml:space="preserve">
+    <value>Nástroje pro automatizaci webu</value>
+  </data>
+  <data name="CopyUrl" xml:space="preserve">
+    <value>Kopírovat adresu URL</value>
+  </data>
+  <data name="CopyConfiguration" xml:space="preserve">
+    <value>Kopírovat konfiguraci</value>
+  </data>
+  <data name="StatisticsHint" xml:space="preserve">
+    <value>Místní souhrnné využití. Seřaďte výběrem záhlaví sloupce.</value>
+  </data>
+  <data name="ColumnTool" xml:space="preserve">
+    <value>Nástroj</value>
+  </data>
+  <data name="ColumnCalls" xml:space="preserve">
+    <value>Volání</value>
+  </data>
+  <data name="ColumnSucceeded" xml:space="preserve">
+    <value>Úspěšná</value>
+  </data>
+  <data name="ColumnFailed" xml:space="preserve">
+    <value>Neúspěšná</value>
+  </data>
+  <data name="ColumnAverageDuration" xml:space="preserve">
+    <value>Průměrná doba trvání (ms)</value>
+  </data>
+  <data name="ColumnEstimatedTokens" xml:space="preserve">
+    <value>Odhadovaný počet tokenů</value>
+  </data>
+  <data name="WaitingForRouter" xml:space="preserve">
+    <value>Čeká se na router NetVsMcp… Připojí se znovu automaticky.</value>
+  </data>
+  <data name="StatusSummary" xml:space="preserve">
+    <value>{0} · Relace: {1} · {2}</value>
+    <comment>{0} = MCP endpoint URL, {1} = session count, {2} = extension version.</comment>
+  </data>
+  <data name="ApplyingSettings" xml:space="preserve">
+    <value>Používá se nastavení…</value>
+  </data>
+  <data name="SettingsSaved" xml:space="preserve">
+    <value>Nastavení uloženo</value>
+  </data>
+  <data name="ClientPreferenceSaved" xml:space="preserve">
+    <value>Předvolba klienta uložena</value>
+  </data>
+  <data name="HandoffRejected" xml:space="preserve">
+    <value>Aktuální router nemohl předat řízení. Možná se právě ukončuje; zkuste to znovu po opětovném připojení.</value>
+  </data>
+  <data name="TransferringOwnership" xml:space="preserve">
+    <value>Router se předává této instanci VS…</value>
+  </data>
+  <data name="StatusConnecting" xml:space="preserve">
+    <value>NetVsMcp se připojuje…</value>
+  </data>
+  <data name="StatusAutomationName" xml:space="preserve">
+    <value>Stav připojení a nastavení NetVsMcp</value>
+  </data>
+  <data name="OpenNetVsMcp" xml:space="preserve">
+    <value>Otevřít NetVsMcp…</value>
+  </data>
+  <data name="SettingsEllipsis" xml:space="preserve">
+    <value>Nastavení…</value>
+  </data>
+  <data name="HandoffFailedRetry" xml:space="preserve">
+    <value>Router se nepodařilo předat. Zkuste to znovu po opětovném připojení.</value>
+  </data>
+  <data name="HandoffFailedWithError" xml:space="preserve">
+    <value>Router se nepodařilo předat: {0}</value>
+  </data>
+  <data name="StatusReconnecting" xml:space="preserve">
+    <value>NetVsMcp se znovu připojuje
+{0}
+Kliknutím otevřete nastavení připojení.</value>
+  </data>
+  <data name="HostsRouter" xml:space="preserve">
+    <value>V této instanci běží router</value>
+  </data>
+  <data name="ConnectedThroughOther" xml:space="preserve">
+    <value>Připojeno přes jinou instanci VS</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>NetVsMcp je připraven · Relace: {0}
+{1}
+{2}
+Kliknutím otevřete nastavení a akce routeru.</value>
+    <comment>{0} = session count, {1} = MCP endpoint URL, {2} = router role line.</comment>
+  </data>
+  <data name="VersionMismatch" xml:space="preserve">
+    <value>Neshoda verzí NetVsMcp. Aktualizujte rozšíření ve všech instancích VS a znovu se připojte.</value>
+  </data>
+  <data name="PortConflict" xml:space="preserve">
+    <value>NetVsMcp nemůže naslouchat na portu HTTP {0}, protože se již používá. Pokud je spuštěný samostatný broker NetVsMcp, zastavte ho, nebo uvolněte port používaný jinou aplikací. NetVsMcp to automaticky zkusí znovu; restartování sady Visual Studio není nutné.</value>
+  </data>
+  <data name="TranslationNotice" xml:space="preserve">
+    <value>Tento překlad byl vytvořen pomocí AI a může obsahovat chyby. Uvítáme vaše hlášení.</value>
+    <comment>Shown at the bottom of the NetVsMcp window. Leave empty in English to hide the footer.</comment>
+  </data>
+  <data name="ReportTranslationIssue" xml:space="preserve">
+    <value>Nahlásit chybu v překladu</value>
+  </data>
+</root>

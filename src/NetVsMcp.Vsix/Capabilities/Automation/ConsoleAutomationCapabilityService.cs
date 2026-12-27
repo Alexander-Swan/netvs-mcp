@@ -11,6 +11,7 @@ using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.Win32.SafeHandles;
 using NetVsMcp.Vsix.Capabilities.Build;
+using NetVsMcp.Vsix.Capabilities.Shared;
 using VsProcess = EnvDTE.Process;
 
 namespace NetVsMcp.Vsix.Capabilities.Automation;
@@ -137,10 +138,12 @@ internal sealed class ConsoleAutomationCapabilityService
         {
             OutputWindowPane pane;
             string currentPaneName;
+            string? currentPaneId;
             try
             {
                 pane = panes.Item(index);
                 currentPaneName = pane.Name;
+                currentPaneId = pane.Guid;
             }
             catch (COMException)
             {
@@ -150,11 +153,13 @@ internal sealed class ConsoleAutomationCapabilityService
 
             first ??= pane;
             var matchesRequestedPane = !string.IsNullOrWhiteSpace(paneName) &&
-                currentPaneName.IndexOf(paneName, StringComparison.OrdinalIgnoreCase) >= 0;
+                (currentPaneName.IndexOf(paneName, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 VisualStudioWellKnownNames.SameId(currentPaneId, VisualStudioWellKnownNames.OutputPane(paneName)));
             var matchesFallbackPane = false;
             foreach (var fallbackPaneName in fallbackPaneNames)
             {
-                if (string.Equals(fallbackPaneName, currentPaneName, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(fallbackPaneName, currentPaneName, StringComparison.OrdinalIgnoreCase) ||
+                    VisualStudioWellKnownNames.SameId(currentPaneId, VisualStudioWellKnownNames.OutputPane(fallbackPaneName)))
                 {
                     matchesFallbackPane = true;
                     break;

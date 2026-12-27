@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using Microsoft.VisualStudio.Imaging;
 using Microsoft.VisualStudio.Shell;
@@ -7,6 +8,7 @@ using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Threading;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts.Sessions;
+using NetVsMcp.Vsix.Resources;
 using NetVsMcp.Vsix.Routing;
 using Task = System.Threading.Tasks.Task;
 
@@ -47,13 +49,16 @@ internal sealed class RouterStartupNotification : IVsInfoBarUIEvents, IDisposabl
         Close();
         shownPort = conflict?.Port;
         if (conflict is null) return;
-        var model = new InfoBarModel(new[] { new InfoBarTextSpan(conflict.Message) },
-            new[] { new InfoBarHyperlink("Settings…") }, KnownMonikers.StatusWarning, isCloseButtonVisible: true);
+        var model = new InfoBarModel(new[] { new InfoBarTextSpan(FormatPortConflict(conflict.Port)) },
+            new[] { new InfoBarHyperlink(Strings.SettingsEllipsis) }, KnownMonikers.StatusWarning, isCloseButtonVisible: true);
         element = factory.CreateInfoBar(model);
         if (element is null) { shownPort = null; return; }
         element.Advise(this, out cookie);
         host.AddInfoBar(element);
     }).FileAndForget("NetVsMcp/PortConflictNotification");
+
+    // The exception message stays English for logs; the info bar uses the VS display language.
+    internal static string FormatPortConflict(int port) => string.Format(CultureInfo.CurrentCulture, Strings.PortConflict, port);
 
     public void OnActionItemClicked(IVsInfoBarUIElement infoBarUIElement, IVsInfoBarActionItem actionItem)
     {

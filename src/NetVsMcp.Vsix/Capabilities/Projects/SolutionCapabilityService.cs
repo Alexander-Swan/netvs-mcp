@@ -1136,6 +1136,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
                     CreateNoWindow = true
                 }
             };
+            UseEnglishToolOutput(process.StartInfo);
 
             process.OutputDataReceived += (_, args) =>
             {
@@ -1247,6 +1248,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             EnableRaisingEvents = true
         };
         process.StartInfo.EnvironmentVariables["VSTEST_HOST_DEBUG"] = "1";
+        UseEnglishToolOutput(process.StartInfo);
         try
         {
             process.Start();
@@ -1332,6 +1334,14 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
         }
+    }
+
+    // dotnet, MSBuild and vstest print in the Windows display language; the output parsed here
+    // (the --list-tests header, the summary lines) is matched in English.
+    private static void UseEnglishToolOutput(ProcessStartInfo startInfo)
+    {
+        startInfo.EnvironmentVariables["DOTNET_CLI_UI_LANGUAGE"] = "en";
+        startInfo.EnvironmentVariables["VSLANG"] = "1033";
     }
 
     private static IReadOnlyCollection<TestCaseInfo> ParseListedTests(string output, string? projectName)

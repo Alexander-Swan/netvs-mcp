@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="MakeMaster" xml:space="preserve">
+    <value>Make this instance master</value>
+  </data>
+  <data name="IsMaster" xml:space="preserve">
+    <value>This instance is master</value>
+  </data>
+  <data name="Sessions" xml:space="preserve">
+    <value>Sessions</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Clients" xml:space="preserve">
+    <value>Clients</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>Statistics</value>
+  </data>
+  <data name="SessionsHint" xml:space="preserve">
+    <value>Visual Studio instances available for automation.</value>
+  </data>
+  <data name="ColumnSolution" xml:space="preserve">
+    <value>Solution</value>
+  </data>
+  <data name="ColumnSession" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="ColumnPath" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="NoSolution" xml:space="preserve">
+    <value>No solution</value>
+  </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>Changes apply immediately. Port and directory changes briefly reconnect the router; Visual Studio stays open.</value>
+  </data>
+  <data name="SaveSettings" xml:space="preserve">
+    <value>Save settings</value>
+  </data>
+  <data name="Connection" xml:space="preserve">
+    <value>Connection</value>
+  </data>
+  <data name="PortLabel" xml:space="preserve">
+    <value>HTTP port (default: {0})</value>
+  </data>
+  <data name="PortHint" xml:space="preserve">
+    <value>Currently listening on port {0}. Clear to use the default ({1}). Update your client URLs when changing ports.</value>
+    <comment>{0} = port in use, {1} = default port.</comment>
+  </data>
+  <data name="SessionDirectory" xml:space="preserve">
+    <value>Session manifest directory</value>
+  </data>
+  <data name="DirectoryHint" xml:space="preserve">
+    <value>Default: {0}
+Active: {1}
+Clear the field to restore the default.</value>
+    <comment>{0} = default directory, {1} = active directory.</comment>
+  </data>
+  <data name="Logging" xml:space="preserve">
+    <value>Logging</value>
+  </data>
+  <data name="LogDirectory" xml:space="preserve">
+    <value>Log directory</value>
+  </data>
+  <data name="OpenLogDirectory" xml:space="preserve">
+    <value>Open active log directory</value>
+  </data>
+  <data name="MinimumLogLevel" xml:space="preserve">
+    <value>Minimum log level</value>
+  </data>
+  <data name="UsageStatistics" xml:space="preserve">
+    <value>Usage statistics</value>
+  </data>
+  <data name="CollectUsageStatistics" xml:space="preserve">
+    <value>Collect usage statistics</value>
+  </data>
+  <data name="RetentionDays" xml:space="preserve">
+    <value>Retention in days</value>
+  </data>
+  <data name="RetentionHint" xml:space="preserve">
+    <value>Leave blank to keep all usage history.</value>
+  </data>
+  <data name="ClientsHint" xml:space="preserve">
+    <value>Register NetVsMcp with a detected MCP client. Existing registrations are shown below.</value>
+  </data>
+  <data name="BackupBeforeRegistration" xml:space="preserve">
+    <value>Back up client configuration before registration</value>
+  </data>
+  <data name="PreferenceSavedImmediately" xml:space="preserve">
+    <value>This preference is saved immediately.</value>
+  </data>
+  <data name="ReadyToRegister" xml:space="preserve">
+    <value>Ready to register</value>
+  </data>
+  <data name="Registered" xml:space="preserve">
+    <value>Registered</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>Register</value>
+  </data>
+  <data name="NoClients" xml:space="preserve">
+    <value>No supported MCP clients detected.</value>
+  </data>
+  <data name="ManualRegistration" xml:space="preserve">
+    <value>Manual registration</value>
+  </data>
+  <data name="ManualRegistrationHint" xml:space="preserve">
+    <value>For other clients, add either endpoint using Streamable HTTP. Copy configuration includes both servers in mcpServers JSON.</value>
+  </data>
+  <data name="VisualStudioTools" xml:space="preserve">
+    <value>Visual Studio tools</value>
+  </data>
+  <data name="WebAutomationTools" xml:space="preserve">
+    <value>Web automation tools</value>
+  </data>
+  <data name="CopyUrl" xml:space="preserve">
+    <value>Copy URL</value>
+  </data>
+  <data name="CopyConfiguration" xml:space="preserve">
+    <value>Copy configuration</value>
+  </data>
+  <data name="StatisticsHint" xml:space="preserve">
+    <value>Local aggregate usage. Select a column header to sort.</value>
+  </data>
+  <data name="ColumnTool" xml:space="preserve">
+    <value>Tool</value>
+  </data>
+  <data name="ColumnCalls" xml:space="preserve">
+    <value>Calls</value>
+  </data>
+  <data name="ColumnSucceeded" xml:space="preserve">
+    <value>Succeeded</value>
+  </data>
+  <data name="ColumnFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="ColumnAverageDuration" xml:space="preserve">
+    <value>Average duration (ms)</value>
+  </data>
+  <data name="ColumnEstimatedTokens" xml:space="preserve">
+    <value>Estimated tokens</value>
+  </data>
+  <data name="WaitingForRouter" xml:space="preserve">
+    <value>Waiting for the NetVsMcp router… Reconnecting automatically.</value>
+  </data>
+  <data name="StatusSummary" xml:space="preserve">
+    <value>{0} · Sessions: {1} · {2}</value>
+    <comment>{0} = MCP endpoint URL, {1} = session count, {2} = extension version.</comment>
+  </data>
+  <data name="ApplyingSettings" xml:space="preserve">
+    <value>Applying settings…</value>
+  </data>
+  <data name="SettingsSaved" xml:space="preserve">
+    <value>Settings saved</value>
+  </data>
+  <data name="ClientPreferenceSaved" xml:space="preserve">
+    <value>Client preference saved</value>
+  </data>
+  <data name="HandoffRejected" xml:space="preserve">
+    <value>The current router could not transfer ownership. It may be shutting down; try again after it reconnects.</value>
+  </data>
+  <data name="TransferringOwnership" xml:space="preserve">
+    <value>Transferring router ownership to this VS instance…</value>
+  </data>
+  <data name="StatusConnecting" xml:space="preserve">
+    <value>NetVsMcp is connecting…</value>
+  </data>
+  <data name="StatusAutomationName" xml:space="preserve">
+    <value>NetVsMcp connection status and settings</value>
+  </data>
+  <data name="OpenNetVsMcp" xml:space="preserve">
+    <value>Open NetVsMcp…</value>
+  </data>
+  <data name="SettingsEllipsis" xml:space="preserve">
+    <value>Settings…</value>
+  </data>
+  <data name="HandoffFailedRetry" xml:space="preserve">
+    <value>Router ownership could not be transferred. Try again after reconnecting.</value>
+  </data>
+  <data name="HandoffFailedWithError" xml:space="preserve">
+    <value>Router ownership could not be transferred: {0}</value>
+  </data>
+  <data name="StatusReconnecting" xml:space="preserve">
+    <value>NetVsMcp reconnecting
+{0}
+Click for connection settings.</value>
+  </data>
+  <data name="HostsRouter" xml:space="preserve">
+    <value>This instance hosts the router</value>
+  </data>
+  <data name="ConnectedThroughOther" xml:space="preserve">
+    <value>Connected through another VS instance</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>NetVsMcp ready · Sessions: {0}
+{1}
+{2}
+Click for settings and router actions.</value>
+    <comment>{0} = session count, {1} = MCP endpoint URL, {2} = router role line.</comment>
+  </data>
+  <data name="VersionMismatch" xml:space="preserve">
+    <value>NetVsMcp version mismatch. Update the extension in all VS instances and reconnect.</value>
+  </data>
+  <data name="PortConflict" xml:space="preserve">
+    <value>NetVsMcp cannot listen on HTTP port {0} because it is already in use. Stop the standalone NetVsMcp broker if it is running, or free the port used by another application. NetVsMcp will retry automatically; restarting Visual Studio is not required.</value>
+  </data>
+  <data name="TranslationNotice" xml:space="preserve">
+    <value></value>
+    <comment>Shown at the bottom of the NetVsMcp window. Leave empty in English to hide the footer.</comment>
+  </data>
+  <data name="ReportTranslationIssue" xml:space="preserve">
+    <value>Report a translation issue</value>
+  </data>
+</root>

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -13,6 +14,7 @@ using Microsoft.VisualStudio.Threading;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts.Sessions;
 using NetVsMcp.Vsix.Routing;
+using NetVsMcp.Vsix.Resources;
 using NetVsMcp.Vsix.Sessions;
 using NetVsMcp.Vsix.UI.Notifications;
 
@@ -47,10 +49,10 @@ internal sealed class RouterStatusBar : IDisposable
         label = new TextBlock { Text = " …", VerticalAlignment = VerticalAlignment.Center };
         content.Children.Add(label);
         button = new Button { Content = content, Padding = new Thickness(6, 0, 6, 0), BorderThickness = new Thickness(0),
-            Background = Brushes.Transparent, ToolTip = "NetVsMcp is connecting…" };
+            Background = Brushes.Transparent, ToolTip = Strings.StatusConnecting };
         button.SetResourceReference(Control.ForegroundProperty, Microsoft.VisualStudio.PlatformUI.EnvironmentColors.StatusBarTextBrushKey);
-        AutomationProperties.SetName(button, "NetVsMcp connection status and settings");
-        makeMaster = new MenuItem { Header = "Make this instance master", IsEnabled = false };
+        AutomationProperties.SetName(button, Strings.StatusAutomationName);
+        makeMaster = new MenuItem { Header = Strings.MakeMaster, IsEnabled = false };
         makeMaster.Click += OnMakeMaster;
         var menu = CreateMenu(open, settings);
         button.ContextMenu = menu;
@@ -87,9 +89,9 @@ internal sealed class RouterStatusBar : IDisposable
     {
         var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Top };
         menu.SetResourceReference(FrameworkElement.StyleProperty, Microsoft.VisualStudio.Shell.VsResourceKeys.ContextMenuStyleKey);
-        var sessions = new MenuItem { Header = "Open NetVsMcp…" };
+        var sessions = new MenuItem { Header = Strings.OpenNetVsMcp };
         sessions.Click += (_, _) => open();
-        var preferences = new MenuItem { Header = "Settings…" };
+        var preferences = new MenuItem { Header = Strings.SettingsEllipsis };
         preferences.Click += (_, _) => settings();
         menu.Items.Add(sessions);
         menu.Items.Add(preferences);
@@ -110,12 +112,12 @@ internal sealed class RouterStatusBar : IDisposable
             var accepted = await RouterManagementClient.CallAsync((rpc, ct) =>
                 rpc.RequestRouterHandoffAsync(SessionIdentity.CurrentProcessSessionId(), ct));
             button.ToolTip = accepted
-                ? "Transferring router ownership to this VS instance…"
-                : "Router ownership could not be transferred. Try again after reconnecting.";
+                ? Strings.TransferringOwnership
+                : Strings.HandoffFailedRetry;
         }
         catch (Exception ex)
         {
-            button.ToolTip = "Router ownership could not be transferred: " + ex.Message;
+            button.ToolTip = Format(Strings.HandoffFailedWithError, ex.Message);
         }
         finally
         {
@@ -156,7 +158,7 @@ internal sealed class RouterStatusBar : IDisposable
         {
             makeMaster.IsEnabled = false;
             label.Text = FormatLabel(host.IsRouter, "…");
-            button.ToolTip = "NetVsMcp reconnecting\n" + (host.LastError ?? ex.Message) + "\nClick for connection settings.";
+            button.ToolTip = Format(Strings.StatusReconnecting, host.LastError ?? ex.Message);
             button.Opacity = 0.6;
         }
         finally { refreshing = false; }
@@ -167,18 +169,20 @@ internal sealed class RouterStatusBar : IDisposable
         var isRouter = host.IsRouter;
         var connectedSessions = snapshot.Sessions.Where(session => session.Health == SessionHealth.Connected).ToArray();
         var currentSessionId = SessionIdentity.CurrentProcessSessionId();
-        makeMaster.Header = isRouter ? "This instance is master" : "Make this instance master";
+        makeMaster.Header = isRouter ? Strings.IsMaster : Strings.MakeMaster;
         makeMaster.IsEnabled = !isRouter && !transferring &&
             connectedSessions.Any(session => session.Session.SessionId == currentSessionId);
         label.Text = FormatLabel(isRouter, connectedSessions.Length.ToString());
-        var role = isRouter ? "This instance hosts the router" : "Connected through another VS instance";
-        button.ToolTip = $"NetVsMcp ready · {snapshot.Sessions.Count} session(s)\n{snapshot.McpEndpoint}\n{role}\nClick for settings and router actions.";
+        var role = isRouter ? Strings.HostsRouter : Strings.ConnectedThroughOther;
+        button.ToolTip = Format(Strings.StatusReady, snapshot.Sessions.Count, snapshot.McpEndpoint, role);
         if (notification.Issue == BrokerConnectivityIssue.UpdateRequired)
         {
-            button.ToolTip = "NetVsMcp version mismatch. Update the extension in all VS instances and reconnect.";
+            button.ToolTip = Strings.VersionMismatch;
         }
         button.Opacity = 1;
     }
+
+    private static string Format(string format, params object[] args) => string.Format(CultureInfo.CurrentCulture, format, args);
 
     private static string FormatLabel(bool isRouter, string count) => $" {(isRouter ? "R" : "")}{count}";
 

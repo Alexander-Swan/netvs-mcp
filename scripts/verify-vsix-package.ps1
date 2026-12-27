@@ -41,6 +41,13 @@ try {
         'e_sqlite3.dll',
         'BestPractices/manage-visual-studio.md'
     )
+    # UI translations for every Visual Studio display language.
+    foreach ($culture in 'cs', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pl', 'pt-BR', 'ru', 'tr', 'zh-Hans', 'zh-Hant') {
+        $required += "$culture/NetVsMcp.Vsix.resources.dll"
+    }
+    foreach ($culture in 'cs-CZ', 'de-DE', 'es-ES', 'fr-FR', 'it-IT', 'ja-JP', 'ko-KR', 'pl-PL', 'pt-BR', 'ru-RU', 'tr-TR', 'zh-CN', 'zh-TW') {
+        $required += "$culture/Extension.vsixlangpack"
+    }
     foreach ($path in $required) {
         if (-not $entries.ContainsKey($path) -or $entries[$path].Length -eq 0) {
             throw "VSIX is missing required extension-hosted runtime asset: $path"

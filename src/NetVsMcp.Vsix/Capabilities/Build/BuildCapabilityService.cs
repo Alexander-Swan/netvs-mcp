@@ -9,6 +9,7 @@ using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.TextManager.Interop;
+using NetVsMcp.Vsix.Capabilities.Shared;
 
 namespace NetVsMcp.Vsix.Capabilities.Build;
 
@@ -388,11 +389,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             return new OutputReadResult(null, string.Empty, true);
         }
 
-        var pane = FindOutputPane(panes, request.PaneName);
-        if (pane is null)
-        {
-            return new OutputReadResult(request.PaneName, string.Empty, true);
-        }
+        var pane = FindOutputPane(panes, request.PaneName) ?? throw UnknownPane(panes, request.PaneName);
 
         var text = await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken);
         var maxChars = request.MaxChars <= 0 ? text.Length : request.MaxChars;
@@ -439,11 +436,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             return new OutputReadResult(request.PaneName, string.Empty, true);
         }
 
-        var pane = FindOutputPane(panes, request.PaneName);
-        if (pane is null)
-        {
-            return new OutputReadResult(request.PaneName, string.Empty, true);
-        }
+        var pane = FindOutputPane(panes, request.PaneName) ?? throw UnknownPane(panes, request.PaneName);
 
         pane.Clear();
         return new OutputReadResult(pane.Name, string.Empty, false);
@@ -770,33 +763,50 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
-        if (!string.IsNullOrWhiteSpace(paneName))
-        {
-            for (var index = 1; index <= panes.Count; index++)
-            {
-                var pane = panes.Item(index);
-                if (string.Equals(pane.Name, paneName, StringComparison.OrdinalIgnoreCase))
-                {
-                    return pane;
-                }
-            }
-
-            return null;
-        }
-
+        // An exact display name wins; a well-known English name ("Build", "Debug") also finds the
+        // pane under another display language by its identifier.
+        var wanted = string.IsNullOrWhiteSpace(paneName) ? "Build" : paneName!;
+        var id = VisualStudioWellKnownNames.OutputPane(wanted);
         OutputWindowPane? firstPane = null;
+        OutputWindowPane? byId = null;
         for (var index = 1; index <= panes.Count; index++)
         {
             var pane = panes.Item(index);
             firstPane ??= pane;
-
-            if (string.Equals(pane.Name, "Build", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(pane.Name, wanted, StringComparison.OrdinalIgnoreCase))
             {
                 return pane;
             }
+
+            if (byId is null && id is not null && VisualStudioWellKnownNames.SameId(PaneId(pane), id))
+            {
+                byId = pane;
+            }
         }
 
-        return firstPane;
+        return byId ?? (string.IsNullOrWhiteSpace(paneName) ? firstPane : null);
+    }
+
+    // Pane names follow VS's display language, so an unknown name lists the names VS shows.
+    private static ArgumentException UnknownPane(OutputWindowPanes panes, string? paneName)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var names = new List<string>();
+        for (var index = 1; index <= panes.Count; index++)
+        {
+            try { names.Add(panes.Item(index).Name); }
+            catch (COMException) { }
+        }
+
+        return new ArgumentException($"Output pane '{paneName}' was not found. Panes: {string.Join(", ", names)}. " +
+            "Use a name from output_list_panes; Build, Build Order, Debug and General also work under any display language.");
+    }
+
+    private static string? PaneId(OutputWindowPane pane)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try { return pane.Guid; }
+        catch (COMException) { return null; }
     }
 
     private static OutputWindowPane FindOrCreateOutputPane(OutputWindowPanes panes, string? paneName)

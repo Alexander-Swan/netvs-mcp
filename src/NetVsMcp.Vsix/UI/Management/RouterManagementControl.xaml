@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vs="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:theme="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:res="clr-namespace:NetVsMcp.Vsix.Resources"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d" d:DesignWidth="920" d:DesignHeight="700"
@@ -98,78 +99,83 @@
     </UserControl.Resources>
     <DockPanel Margin="20">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
-            <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
-                <Button Content="Refresh" Tag="Refresh" />
-                <Button x:Name="makeMaster" Content="Make this instance master" Tag="MakeMaster" />
+            <!-- The buttons get what the title and status leave, and wrap: long translations must not squeeze either. -->
+            <TextBlock x:Name="status" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,6,0,0" Opacity="0.8" />
+            <TextBlock DockPanel.Dock="Left" Text="NetVsMcp" FontSize="20" FontWeight="SemiBold" Margin="0,0,16,0" />
+            <WrapPanel x:Name="headerActions" HorizontalAlignment="Right">
+                <Button Content="{x:Static res:Strings.Refresh}" Tag="Refresh" />
+                <Button x:Name="makeMaster" Content="{x:Static res:Strings.MakeMaster}" Tag="MakeMaster" />
             </WrapPanel>
-            <StackPanel>
-                <TextBlock Text="NetVsMcp" FontSize="20" FontWeight="SemiBold" />
-                <TextBlock x:Name="status" TextWrapping="Wrap" Margin="0,6,0,0" Opacity="0.8" />
-            </StackPanel>
         </DockPanel>
         <WrapPanel x:Name="navigation" DockPanel.Dock="Top" Margin="0,0,0,20">
-            <ToggleButton Content="Sessions" Tag="Sessions" IsChecked="True" />
-            <ToggleButton x:Name="settingsNavigation" Content="Settings" Tag="Settings" />
-            <ToggleButton x:Name="clientsNavigation" Content="Clients" Tag="Clients" />
-            <ToggleButton x:Name="statisticsNavigation" Content="Statistics" Tag="Statistics" Visibility="Collapsed" />
+            <ToggleButton Content="{x:Static res:Strings.Sessions}" Tag="Sessions" IsChecked="True" />
+            <ToggleButton x:Name="settingsNavigation" Content="{x:Static res:Strings.Settings}" Tag="Settings" />
+            <ToggleButton x:Name="clientsNavigation" Content="{x:Static res:Strings.Clients}" Tag="Clients" />
+            <ToggleButton x:Name="statisticsNavigation" Content="{x:Static res:Strings.Statistics}" Tag="Statistics" Visibility="Collapsed" />
         </WrapPanel>
+        <!-- Shown only for non-English UI: the translations are AI-drafted. -->
+        <TextBlock x:Name="translationNotice" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,16,0,0" Opacity="0.75">
+            <Run Text="{x:Static res:Strings.TranslationNotice}" />
+            <Hyperlink RequestNavigate="OnReportTranslationIssue" NavigateUri="https://github.com/Alexander-Swan/netvs-mcp/issues"
+                       Foreground="{DynamicResource {x:Static theme:EnvironmentColors.ControlLinkTextBrushKey}}"><Run Text="{x:Static res:Strings.ReportTranslationIssue}" /></Hyperlink>
+        </TextBlock>
         <Grid x:Name="pages">
             <DockPanel Tag="Sessions">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
                     <StackPanel>
-                        <TextBlock Text="Sessions" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Visual Studio instances available for automation." Style="{StaticResource Hint}" />
+                        <TextBlock Text="{x:Static res:Strings.Sessions}" Style="{StaticResource PageTitle}" />
+                        <TextBlock Text="{x:Static res:Strings.SessionsHint}" Style="{StaticResource Hint}" />
                     </StackPanel>
                 </DockPanel>
                 <DataGrid x:Name="sessions">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Solution" Binding="{Binding Solution}" Width="180" />
-                        <DataGridTextColumn Header="Session" Binding="{Binding Session}" Width="120" />
-                        <DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="400" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.ColumnSolution}" Binding="{Binding Solution}" Width="180" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.ColumnSession}" Binding="{Binding Session}" Width="120" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.ColumnPath}" Binding="{Binding Path}" Width="400" />
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>
             <DockPanel Tag="Settings" Visibility="Collapsed">
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-                    <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
-                    <TextBlock Text="Changes apply immediately. Port and directory changes briefly reconnect the router; Visual Studio stays open." Style="{StaticResource Hint}" />
+                    <TextBlock Text="{x:Static res:Strings.Settings}" Style="{StaticResource PageTitle}" />
+                    <TextBlock Text="{x:Static res:Strings.SettingsHint}" Style="{StaticResource Hint}" />
                 </StackPanel>
-                <WrapPanel DockPanel.Dock="Bottom" Margin="0,16,0,0"><Button Content="Save settings" Tag="Save" /></WrapPanel>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,16,0,0"><Button Content="{x:Static res:Strings.SaveSettings}" Tag="Save" /></WrapPanel>
                 <ScrollViewer Style="{StaticResource PageScroller}">
                     <StackPanel x:Name="settings" MaxWidth="720" IsEnabled="False">
-                        <TextBlock Text="Connection" Style="{StaticResource Section}" Margin="0,0,0,12" />
-                        <TextBlock x:Name="portLabel" Text="HTTP port" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{x:Static res:Strings.Connection}" Style="{StaticResource Section}" Margin="0,0,0,12" />
+                        <TextBlock x:Name="portLabel" Style="{StaticResource FieldLabel}" />
                         <TextBox x:Name="port" />
                         <TextBlock x:Name="portHint" TextWrapping="Wrap" Margin="0,4,0,8" />
-                        <TextBlock Text="Session manifest directory" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{x:Static res:Strings.SessionDirectory}" Style="{StaticResource FieldLabel}" />
                         <TextBox x:Name="sessionDirectory" />
                         <TextBlock x:Name="sessionsHint" Style="{StaticResource Hint}" />
-                        <TextBlock Text="Logging" Style="{StaticResource Section}" />
-                        <TextBlock Text="Log directory" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{x:Static res:Strings.Logging}" Style="{StaticResource Section}" />
+                        <TextBlock Text="{x:Static res:Strings.LogDirectory}" Style="{StaticResource FieldLabel}" />
                         <TextBox x:Name="logs" />
                         <TextBlock x:Name="logsHint" Style="{StaticResource Hint}" />
-                        <WrapPanel Margin="0,0,0,12"><Button Content="Open active log directory" Tag="OpenLogs" /></WrapPanel>
-                        <TextBlock Text="Minimum log level" Style="{StaticResource FieldLabel}" />
+                        <WrapPanel Margin="0,0,0,12"><Button Content="{x:Static res:Strings.OpenLogDirectory}" Tag="OpenLogs" /></WrapPanel>
+                        <TextBlock Text="{x:Static res:Strings.MinimumLogLevel}" Style="{StaticResource FieldLabel}" />
                         <ComboBox x:Name="logLevel" MinHeight="28" Margin="0,0,0,12" Padding="8,4" VerticalContentAlignment="Center"
                                   Style="{DynamicResource {x:Static vs:VsResourceKeys.ThemedDialogComboBoxStyleKey}}" />
-                        <TextBlock Text="Usage statistics" Style="{StaticResource Section}" />
-                        <CheckBox x:Name="analytics" Content="Collect usage statistics" Margin="0,0,0,16" />
-                        <TextBlock Text="Retention in days" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{x:Static res:Strings.UsageStatistics}" Style="{StaticResource Section}" />
+                        <CheckBox x:Name="analytics" Content="{x:Static res:Strings.CollectUsageStatistics}" Margin="0,0,0,16" />
+                        <TextBlock Text="{x:Static res:Strings.RetentionDays}" Style="{StaticResource FieldLabel}" />
                         <TextBox x:Name="retention" />
-                        <TextBlock Text="Leave blank to keep all usage history." Style="{StaticResource Hint}" />
+                        <TextBlock Text="{x:Static res:Strings.RetentionHint}" Style="{StaticResource Hint}" />
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
             <DockPanel Tag="Clients" Visibility="Collapsed">
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-                    <TextBlock Text="Clients" Style="{StaticResource PageTitle}" />
-                    <TextBlock Text="Register NetVsMcp with a detected MCP client. Existing registrations are shown below." Style="{StaticResource Hint}" />
+                    <TextBlock Text="{x:Static res:Strings.Clients}" Style="{StaticResource PageTitle}" />
+                    <TextBlock Text="{x:Static res:Strings.ClientsHint}" Style="{StaticResource Hint}" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,24">
                     <CheckBox x:Name="backups" Click="OnBackupPreferenceChanged">
-                        <TextBlock Text="Back up client configuration before registration" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Static res:Strings.BackupBeforeRegistration}" TextWrapping="Wrap" />
                     </CheckBox>
-                    <TextBlock Text="This preference is saved immediately." Style="{StaticResource Hint}" />
+                    <TextBlock Text="{x:Static res:Strings.PreferenceSavedImmediately}" Style="{StaticResource Hint}" />
                 </StackPanel>
                 <ScrollViewer Style="{StaticResource PageScroller}">
                     <StackPanel MaxWidth="720">
@@ -183,13 +189,13 @@
                                             <TextBlock Margin="0,4,0,0" Opacity="0.75">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="Ready to register" />
-                                                        <Style.Triggers><DataTrigger Binding="{Binding Registered}" Value="True"><Setter Property="Text" Value="Registered" /></DataTrigger></Style.Triggers>
+                                                        <Setter Property="Text" Value="{x:Static res:Strings.ReadyToRegister}" />
+                                                        <Style.Triggers><DataTrigger Binding="{Binding Registered}" Value="True"><Setter Property="Text" Value="{x:Static res:Strings.Registered}" /></DataTrigger></Style.Triggers>
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
                                         </StackPanel>
-                                        <Button Grid.Column="1" Content="Register" Tag="Register" VerticalAlignment="Center">
+                                        <Button Grid.Column="1" Content="{x:Static res:Strings.Register}" Tag="Register" VerticalAlignment="Center">
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                     <Style.Triggers><DataTrigger Binding="{Binding Registered}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
@@ -200,36 +206,36 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock x:Name="noClients" Text="No supported MCP clients detected." Margin="0,8,0,0" />
-                        <TextBlock Text="Manual registration" Style="{StaticResource Section}" Margin="0,24,0,8" />
-                        <TextBlock Text="For other clients, add either endpoint using Streamable HTTP. Copy configuration includes both servers in mcpServers JSON." Style="{StaticResource Hint}" />
-                        <TextBlock Text="Visual Studio tools" Style="{StaticResource FieldLabel}" />
+                        <TextBlock x:Name="noClients" Text="{x:Static res:Strings.NoClients}" Margin="0,8,0,0" />
+                        <TextBlock Text="{x:Static res:Strings.ManualRegistration}" Style="{StaticResource Section}" Margin="0,24,0,8" />
+                        <TextBlock Text="{x:Static res:Strings.ManualRegistrationHint}" Style="{StaticResource Hint}" />
+                        <TextBlock Text="{x:Static res:Strings.VisualStudioTools}" Style="{StaticResource FieldLabel}" />
                         <DockPanel Margin="0,0,0,16">
-                            <Button DockPanel.Dock="Right" Content="Copy URL" Tag="CopyMain" Margin="12,0,8,0" />
+                            <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.CopyUrl}" Tag="CopyMain" Margin="12,0,8,0" />
                             <TextBox x:Name="mainEndpoint" IsReadOnly="True" Margin="0" />
                         </DockPanel>
-                        <TextBlock Text="Web automation tools" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{x:Static res:Strings.WebAutomationTools}" Style="{StaticResource FieldLabel}" />
                         <DockPanel Margin="0,0,0,16">
-                            <Button DockPanel.Dock="Right" Content="Copy URL" Tag="CopyWeb" Margin="12,0,8,0" />
+                            <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.CopyUrl}" Tag="CopyWeb" Margin="12,0,8,0" />
                             <TextBox x:Name="webEndpoint" IsReadOnly="True" Margin="0" />
                         </DockPanel>
-                        <WrapPanel Margin="0,8,0,0"><Button Content="Copy configuration" Tag="CopyConfiguration" /></WrapPanel>
+                        <WrapPanel Margin="0,8,0,0"><Button Content="{x:Static res:Strings.CopyConfiguration}" Tag="CopyConfiguration" /></WrapPanel>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
             <DockPanel Tag="Statistics" Visibility="Collapsed">
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-                    <TextBlock Text="Statistics" Style="{StaticResource PageTitle}" />
-                    <TextBlock Text="Local aggregate usage. Select a column header to sort." Style="{StaticResource Hint}" />
+                    <TextBlock Text="{x:Static res:Strings.Statistics}" Style="{StaticResource PageTitle}" />
+                    <TextBlock Text="{x:Static res:Strings.StatisticsHint}" Style="{StaticResource Hint}" />
                 </StackPanel>
                 <DataGrid x:Name="usage">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Tool" Binding="{Binding ToolName}" Width="220" />
-                        <DataGridTextColumn Header="Calls" Binding="{Binding CallCount}" Width="80" />
-                        <DataGridTextColumn Header="Succeeded" Binding="{Binding SuccessCount}" Width="90" />
-                        <DataGridTextColumn Header="Failed" Binding="{Binding FailureCount}" Width="80" />
-                        <DataGridTextColumn Header="Average duration (ms)" Binding="{Binding AverageDurationMs}" Width="150" />
-                        <DataGridTextColumn Header="Estimated tokens" Binding="{Binding EstimatedTotalTokensTotal}" Width="130" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.ColumnTool}" Binding="{Binding ToolName}" Width="220" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.ColumnCalls}" Binding="{Binding CallCount}" Width="Auto" MinWidth="80" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.ColumnSucceeded}" Binding="{Binding SuccessCount}" Width="Auto" MinWidth="80" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.ColumnFailed}" Binding="{Binding FailureCount}" Width="Auto" MinWidth="80" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.ColumnAverageDuration}" Binding="{Binding AverageDurationMs}" Width="Auto" MinWidth="80" />
+                        <DataGridTextColumn Header="{x:Static res:Strings.ColumnEstimatedTokens}" Binding="{Binding EstimatedTotalTokensTotal}" Width="Auto" MinWidth="80" />
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>

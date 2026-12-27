@@ -1,16 +1,19 @@
 using System;
 using System.ComponentModel;
+using System.Globalization;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Navigation;
 using System.Windows.Threading;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Threading;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts.Logging;
+using NetVsMcp.Vsix.Resources;
 using NetVsMcp.Vsix.Routing;
 using NetVsMcp.Vsix.Sessions;
 
@@ -32,22 +35,64 @@ internal sealed partial class RouterManagementControl : UserControl
         this.getTaskFactory = getTaskFactory;
         InitializeComponent();
         logLevel.ItemsSource = Enum.GetValues(typeof(BrokerLogLevel));
-        portLabel.Text = $"HTTP port (default: {BrokerOptions.DefaultPort})";
+        portLabel.Text = Format(Strings.PortLabel, BrokerOptions.DefaultPort);
+        translationNotice.Visibility = string.IsNullOrEmpty(Strings.TranslationNotice) ? Visibility.Collapsed : Visibility.Visible;
 #if DEBUG
         statisticsNavigation.Visibility = Visibility.Visible;
+        headerActions.Children.Insert(0, CreateLanguagePicker());
 #endif
         refresh = new RouterPanelRefresh(
             () => RouterManagementClient.CallAsync((rpc, ct) => rpc.GetRouterManagementAsync(ct)),
             Apply, ex =>
             {
                 Trace.TraceInformation("NetVsMcp panel reconnecting: {0}", ex.Message);
-                status.Text = "Waiting for the NetVsMcp router… Reconnecting automatically.";
+                status.Text = Strings.WaitingForRouter;
             });
         refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         if (DesignerProperties.GetIsInDesignMode(this)) return;
         refreshTimer.Tick += (_, _) => TaskFactory.RunAsync(() => refresh.RefreshAsync()).FileAndForget("NetVsMcp/Management/Refresh");
         Loaded += (_, _) => { refreshTimer.Start(); TaskFactory.RunAsync(RefreshAsync).FileAndForget("NetVsMcp/Management/Load"); };
         Unloaded += (_, _) => refreshTimer.Stop();
+    }
+
+#if DEBUG
+    // Debug builds only: preview another UI language without changing the Visual Studio display language.
+    private static readonly string[] DebugLanguages =
+        ["", "en", "cs", "de", "es", "fr", "it", "ja", "ko", "pl", "pt-BR", "ru", "tr", "zh-Hans", "zh-Hant"];
+
+    /// <summary>Raised after the debug language picker changes <see cref="Strings.Culture"/>; the host recreates the control.</summary>
+    internal event EventHandler? LanguageChanged;
+
+    private ComboBox CreateLanguagePicker()
+    {
+        var picker = new ComboBox { MinWidth = 160, Margin = new Thickness(0, 0, 8, 0), ToolTip = "UI language (Debug builds only)" };
+        foreach (var name in DebugLanguages)
+        {
+            var label = name.Length == 0
+                ? $"VS language ({CultureInfo.CurrentUICulture.Name})"
+                : $"{CultureInfo.GetCultureInfo(name).NativeName} ({name})";
+            picker.Items.Add(new ComboBoxItem { Content = label, Tag = name });
+        }
+        var current = Strings.Culture?.Name ?? "";
+        picker.SelectedItem = picker.Items.Cast<ComboBoxItem>().FirstOrDefault(item => (string)item.Tag == current) ?? picker.Items[0];
+        picker.SelectionChanged += (_, _) =>
+        {
+            var name = (string)((ComboBoxItem)picker.SelectedItem).Tag;
+            Strings.Culture = name.Length == 0 ? null : CultureInfo.GetCultureInfo(name);
+            LanguageChanged?.Invoke(this, EventArgs.Empty);
+        };
+        return picker;
+    }
+#endif
+
+    private static string Format(string format, params object[] args) => string.Format(CultureInfo.CurrentCulture, format, args);
+
+    private void OnReportTranslationIssue(object sender, RequestNavigateEventArgs args)
+    {
+        // Prefill the issue title with the UI culture so reports name the language.
+        var title = Uri.EscapeDataString($"Translation ({(Strings.Culture ?? CultureInfo.CurrentUICulture).Name}): ");
+        Process.Start(new ProcessStartInfo(args.Uri.AbsoluteUri.TrimEnd('/') + "/new?title=" + title) { UseShellExecute = true });
+        args.Handled = true;
     }
 
     internal void ShowClients() => SelectPage(clientsNavigation);
@@ -132,16 +177,16 @@ internal sealed partial class RouterManagementControl : UserControl
     {
         if (!refreshSettings && settingsSnapshot?.Settings == value.Settings) settingsSnapshot = value;
         snapshot = value;
-        status.Text = $"{value.Status.McpEndpoint} · {value.Status.Sessions.Count} session(s) · {value.Status.Version}";
-        if (value.ApplyingSettings) status.Text += " · Applying settings…";
+        status.Text = Format(Strings.StatusSummary, value.Status.McpEndpoint, value.Status.Sessions.Count, value.Status.Version);
+        if (value.ApplyingSettings) status.Text += " · " + Strings.ApplyingSettings;
         if (value.ConfigurationError is not null) status.Text += " · " + value.ConfigurationError;
         using var process = Process.GetCurrentProcess();
         var isMaster = value.RouterProcessId == process.Id;
-        makeMaster.Content = isMaster ? "This instance is master" : "Make this instance master";
+        makeMaster.Content = isMaster ? Strings.IsMaster : Strings.MakeMaster;
         makeMaster.IsEnabled = !isMaster && !value.ApplyingSettings && value.Status.Sessions.Any(s => s.Session.ProcessId == process.Id);
         sessions.ItemsSource = value.Status.Sessions.Select(s => new
         {
-            Solution = s.Session.SolutionName ?? "No solution",
+            Solution = s.Session.SolutionName ?? Strings.NoSolution,
             Session = s.Session.SessionId, Path = s.Session.SolutionPath
         }).ToArray();
         if (refreshSettings)
@@ -155,9 +200,9 @@ internal sealed partial class RouterManagementControl : UserControl
             analytics.IsChecked = value.Settings.UsageAnalyticsEnabled;
             retention.Text = value.Settings.UsageAnalyticsRetentionDays?.ToString() ?? "";
         }
-        portHint.Text = $"Currently listening on port {new Uri(value.Status.McpEndpoint).Port}. Clear to use the default ({BrokerOptions.DefaultPort}). Update your client URLs when changing ports.";
-        logsHint.Text = $"Default: {BrokerOptions.DefaultLogsDirectory}\nActive: {value.CurrentLogsDirectory ?? BrokerOptions.DefaultLogsDirectory}\nClear the field to restore the default.";
-        sessionsHint.Text = $"Default: {BrokerOptions.DefaultSessionsDirectory}\nActive: {value.CurrentSessionsDirectory ?? BrokerOptions.DefaultSessionsDirectory}\nClear the field to restore the default.";
+        portHint.Text = Format(Strings.PortHint, new Uri(value.Status.McpEndpoint).Port, BrokerOptions.DefaultPort);
+        logsHint.Text = Format(Strings.DirectoryHint, BrokerOptions.DefaultLogsDirectory, value.CurrentLogsDirectory ?? BrokerOptions.DefaultLogsDirectory);
+        sessionsHint.Text = Format(Strings.DirectoryHint, BrokerOptions.DefaultSessionsDirectory, value.CurrentSessionsDirectory ?? BrokerOptions.DefaultSessionsDirectory);
         if (backups.IsEnabled) backups.IsChecked = value.Settings.BackupConfigBeforeRegistering;
         clients.ItemsSource = value.Clients.Where(client => client.Detected || client.Registered).ToArray();
         noClients.Visibility = clients.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -184,7 +229,7 @@ internal sealed partial class RouterManagementControl : UserControl
             UsageAnalyticsEnabled = analytics.IsChecked == true, UsageAnalyticsRetentionDays = ParseOptional(retention.Text)
         };
         Apply(await RouterManagementClient.CallAsync((rpc, ct) => rpc.UpdateRouterSettingsAsync(baseline.Generation, baseline.Revision, updated, ct)));
-        status.Text += " · Settings saved";
+        status.Text += " · " + Strings.SettingsSaved;
     }
 
     private async Task SaveClientPreferenceAsync()
@@ -196,14 +241,14 @@ internal sealed partial class RouterManagementControl : UserControl
             current.Generation, current.Revision, updated, ct));
         if (settingsSnapshot?.Generation == current.Generation && settingsSnapshot.Revision == current.Revision)
             settingsSnapshot = snapshot;
-        status.Text = $"{snapshot.Status.McpEndpoint} · Client preference saved";
+        status.Text = snapshot.Status.McpEndpoint + " · " + Strings.ClientPreferenceSaved;
     }
 
     private async Task MakeMasterAsync()
     {
         var sessionId = SessionIdentity.CurrentProcessSessionId();
         var accepted = await RouterManagementClient.CallAsync((rpc, ct) => rpc.RequestRouterHandoffAsync(sessionId, ct));
-        if (!accepted) throw new InvalidOperationException("The current router could not transfer ownership. Update all participating extensions.");
-        status.Text = "Transferring router ownership to this VS instance…";
+        if (!accepted) throw new InvalidOperationException(Strings.HandoffRejected);
+        status.Text = Strings.TransferringOwnership;
     }
 }

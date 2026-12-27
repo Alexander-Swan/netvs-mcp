@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VsixLanguagePack Version="1.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema-lp/2010">
+  <LocalizedName>NetVsMcp – MCP-Tools für Visual Studio</LocalizedName>
+  <LocalizedDescription>Verbinden Sie MCP-Clients mit lokalen Visual Studio-Sessions für Live-Editing, Code-Navigation, Builds, Tests und Debugging – über einen lokalen Endpunkt (localhost), den die Erweiterung selbst hostet.</LocalizedDescription>
+</VsixLanguagePack>

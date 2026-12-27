@@ -9,7 +9,7 @@ toolwindow_show({ "objectKind": "{34E76E81-EE4A-11D0-AE2E-00A0C90FFFC3}", "sessi
 toolwindow_hide({ "caption": "Output", "sessionId": "..." })
 ```
 
-`window_activate`, `toolwindow_show`, and `toolwindow_hide` accept `caption` or `objectKind`; at least one is required. Use `objectKind` when captions are ambiguous or localized.
+`window_activate`, `toolwindow_show`, and `toolwindow_hide` accept `caption` or `objectKind`; at least one is required. English captions of standard tool windows (Solution Explorer, Output, Error List, Properties, Toolbox, Task List, Immediate Window, Locals, Autos, Watch 1, Call Stack, Breakpoints, Threads, Modules) also work when Visual Studio shows them in another language. Use `objectKind` for other windows when captions are ambiguous or localized.
 
 Use `execute_command` only when a dedicated NetVsMcp tool does not exist:
 

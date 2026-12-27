@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Refresh" xml:space="preserve">
+    <value>最新の情報に更新</value>
+  </data>
+  <data name="MakeMaster" xml:space="preserve">
+    <value>このインスタンスをマスターにする</value>
+  </data>
+  <data name="IsMaster" xml:space="preserve">
+    <value>このインスタンスはマスターです</value>
+  </data>
+  <data name="Sessions" xml:space="preserve">
+    <value>セッション</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="Clients" xml:space="preserve">
+    <value>クライアント</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>統計</value>
+  </data>
+  <data name="SessionsHint" xml:space="preserve">
+    <value>オートメーションに使用できる Visual Studio インスタンス。</value>
+  </data>
+  <data name="ColumnSolution" xml:space="preserve">
+    <value>ソリューション</value>
+  </data>
+  <data name="ColumnSession" xml:space="preserve">
+    <value>セッション</value>
+  </data>
+  <data name="ColumnPath" xml:space="preserve">
+    <value>パス</value>
+  </data>
+  <data name="NoSolution" xml:space="preserve">
+    <value>ソリューションなし</value>
+  </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>変更はすぐに適用されます。ポートやフォルダーを変更すると、ルーターが一時的に再接続されます。Visual Studio は開いたままです。</value>
+  </data>
+  <data name="SaveSettings" xml:space="preserve">
+    <value>設定を保存</value>
+  </data>
+  <data name="Connection" xml:space="preserve">
+    <value>接続</value>
+  </data>
+  <data name="PortLabel" xml:space="preserve">
+    <value>HTTP ポート (既定値: {0})</value>
+  </data>
+  <data name="PortHint" xml:space="preserve">
+    <value>現在、ポート {0} でリッスンしています。既定値 ({1}) を使用するには、フィールドを空にしてください。ポートを変更した場合は、クライアントの URL を更新してください。</value>
+    <comment>{0} = port in use, {1} = default port.</comment>
+  </data>
+  <data name="SessionDirectory" xml:space="preserve">
+    <value>セッション マニフェスト フォルダー</value>
+  </data>
+  <data name="DirectoryHint" xml:space="preserve">
+    <value>既定値: {0}
+アクティブ: {1}
+既定値に戻すには、フィールドを空にしてください。</value>
+    <comment>{0} = default directory, {1} = active directory.</comment>
+  </data>
+  <data name="Logging" xml:space="preserve">
+    <value>ログ</value>
+  </data>
+  <data name="LogDirectory" xml:space="preserve">
+    <value>ログ フォルダー</value>
+  </data>
+  <data name="OpenLogDirectory" xml:space="preserve">
+    <value>現在のログ フォルダーを開く</value>
+  </data>
+  <data name="MinimumLogLevel" xml:space="preserve">
+    <value>最小ログ レベル</value>
+  </data>
+  <data name="UsageStatistics" xml:space="preserve">
+    <value>使用状況の統計</value>
+  </data>
+  <data name="CollectUsageStatistics" xml:space="preserve">
+    <value>使用状況の統計を収集する</value>
+  </data>
+  <data name="RetentionDays" xml:space="preserve">
+    <value>保持期間 (日)</value>
+  </data>
+  <data name="RetentionHint" xml:space="preserve">
+    <value>すべての使用履歴を保持するには、空のままにしてください。</value>
+  </data>
+  <data name="ClientsHint" xml:space="preserve">
+    <value>検出された MCP クライアントに NetVsMcp を登録します。既存の登録は以下に表示されます。</value>
+  </data>
+  <data name="BackupBeforeRegistration" xml:space="preserve">
+    <value>登録前にクライアント構成をバックアップする</value>
+  </data>
+  <data name="PreferenceSavedImmediately" xml:space="preserve">
+    <value>この設定はすぐに保存されます。</value>
+  </data>
+  <data name="ReadyToRegister" xml:space="preserve">
+    <value>登録の準備完了</value>
+  </data>
+  <data name="Registered" xml:space="preserve">
+    <value>登録済み</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>登録</value>
+  </data>
+  <data name="NoClients" xml:space="preserve">
+    <value>サポートされている MCP クライアントが検出されませんでした。</value>
+  </data>
+  <data name="ManualRegistration" xml:space="preserve">
+    <value>手動登録</value>
+  </data>
+  <data name="ManualRegistrationHint" xml:space="preserve">
+    <value>その他のクライアントでは、Streamable HTTP を使用していずれかのエンドポイントを追加してください。[構成のコピー] には、両方のサーバーが mcpServers JSON 形式で含まれます。</value>
+  </data>
+  <data name="VisualStudioTools" xml:space="preserve">
+    <value>Visual Studio ツール</value>
+  </data>
+  <data name="WebAutomationTools" xml:space="preserve">
+    <value>Web オートメーション ツール</value>
+  </data>
+  <data name="CopyUrl" xml:space="preserve">
+    <value>URL のコピー</value>
+  </data>
+  <data name="CopyConfiguration" xml:space="preserve">
+    <value>構成のコピー</value>
+  </data>
+  <data name="StatisticsHint" xml:space="preserve">
+    <value>ローカルの集計使用状況。列ヘッダーを選択すると並べ替えられます。</value>
+  </data>
+  <data name="ColumnTool" xml:space="preserve">
+    <value>ツール</value>
+  </data>
+  <data name="ColumnCalls" xml:space="preserve">
+    <value>呼び出し数</value>
+  </data>
+  <data name="ColumnSucceeded" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="ColumnFailed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="ColumnAverageDuration" xml:space="preserve">
+    <value>平均所要時間 (ms)</value>
+  </data>
+  <data name="ColumnEstimatedTokens" xml:space="preserve">
+    <value>推定トークン数</value>
+  </data>
+  <data name="WaitingForRouter" xml:space="preserve">
+    <value>NetVsMcp ルーターを待機しています… 自動的に再接続します。</value>
+  </data>
+  <data name="StatusSummary" xml:space="preserve">
+    <value>{0} · セッション: {1} · {2}</value>
+    <comment>{0} = MCP endpoint URL, {1} = session count, {2} = extension version.</comment>
+  </data>
+  <data name="ApplyingSettings" xml:space="preserve">
+    <value>設定を適用しています…</value>
+  </data>
+  <data name="SettingsSaved" xml:space="preserve">
+    <value>設定を保存しました</value>
+  </data>
+  <data name="ClientPreferenceSaved" xml:space="preserve">
+    <value>クライアントの設定を保存しました</value>
+  </data>
+  <data name="HandoffRejected" xml:space="preserve">
+    <value>現在のルーターを引き継げませんでした。終了処理中の可能性があります。再接続後にもう一度お試しください。</value>
+  </data>
+  <data name="TransferringOwnership" xml:space="preserve">
+    <value>ルーターをこの VS インスタンスに引き継いでいます…</value>
+  </data>
+  <data name="StatusConnecting" xml:space="preserve">
+    <value>NetVsMcp に接続しています…</value>
+  </data>
+  <data name="StatusAutomationName" xml:space="preserve">
+    <value>NetVsMcp の接続状態と設定</value>
+  </data>
+  <data name="OpenNetVsMcp" xml:space="preserve">
+    <value>NetVsMcp を開く…</value>
+  </data>
+  <data name="SettingsEllipsis" xml:space="preserve">
+    <value>設定…</value>
+  </data>
+  <data name="HandoffFailedRetry" xml:space="preserve">
+    <value>ルーターを引き継げませんでした。再接続後にもう一度お試しください。</value>
+  </data>
+  <data name="HandoffFailedWithError" xml:space="preserve">
+    <value>ルーターを引き継げませんでした: {0}</value>
+  </data>
+  <data name="StatusReconnecting" xml:space="preserve">
+    <value>NetVsMcp を再接続しています
+{0}
+クリックすると接続設定を開きます。</value>
+  </data>
+  <data name="HostsRouter" xml:space="preserve">
+    <value>このインスタンスがルーターをホストしています</value>
+  </data>
+  <data name="ConnectedThroughOther" xml:space="preserve">
+    <value>別の VS インスタンス経由で接続しています</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>NetVsMcp 準備完了 · セッション: {0}
+{1}
+{2}
+クリックすると設定とルーターの操作を開きます。</value>
+    <comment>{0} = session count, {1} = MCP endpoint URL, {2} = router role line.</comment>
+  </data>
+  <data name="VersionMismatch" xml:space="preserve">
+    <value>NetVsMcp のバージョンが一致しません。すべての VS インスタンスで拡張機能を更新してから再接続してください。</value>
+  </data>
+  <data name="PortConflict" xml:space="preserve">
+    <value>HTTP ポート {0} は既に使用されているため、NetVsMcp はこのポートでリッスンできません。スタンドアロンの NetVsMcp ブローカーが実行中の場合は停止するか、別のアプリケーションが使用しているポートを解放してください。NetVsMcp は自動的に再試行します。Visual Studio を再起動する必要はありません。</value>
+  </data>
+  <data name="TranslationNotice" xml:space="preserve">
+    <value>この翻訳は AI によって作成されたため、誤りが含まれている可能性があります。ご報告をお待ちしています。</value>
+    <comment>Shown at the bottom of the NetVsMcp window. Leave empty in English to hide the footer.</comment>
+  </data>
+  <data name="ReportTranslationIssue" xml:space="preserve">
+    <value>翻訳の問題を報告</value>
+  </data>
+</root>

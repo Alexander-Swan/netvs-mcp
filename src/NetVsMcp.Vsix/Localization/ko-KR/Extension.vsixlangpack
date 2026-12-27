@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VsixLanguagePack Version="1.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema-lp/2010">
+  <LocalizedName>NetVsMcp - Visual Studio용 MCP 도구</LocalizedName>
+  <LocalizedDescription>확장에서 호스트하는 루프백 엔드포인트를 통해 MCP 클라이언트를 로컬 Visual Studio 세션에 연결하여 실시간 편집, 코드 탐색, 빌드, 테스트 및 디버깅을 수행합니다.</LocalizedDescription>
+</VsixLanguagePack>

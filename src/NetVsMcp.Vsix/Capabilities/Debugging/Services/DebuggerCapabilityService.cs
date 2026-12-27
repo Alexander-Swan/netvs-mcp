@@ -1220,6 +1220,17 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         return new ExceptionSettingsResult(true, true, null, settings);
     }
 
+    private static bool ContainsException(EnvDTE90.ExceptionSettings group, string name)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        foreach (EnvDTE90.ExceptionSetting setting in group)
+        {
+            if (string.Equals(setting.Name, name, StringComparison.Ordinal)) return true;
+        }
+
+        return false;
+    }
+
     public async Task<ExceptionSettingsResult> SetExceptionSettingsAsync(ExceptionSettingsRequest request, CancellationToken cancellationToken)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -1268,10 +1279,16 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             foreach (EnvDTE90.ExceptionSettings candidateGroup in debugger3.ExceptionGroups)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (string.Equals(candidateGroup.Name, "Common Language Runtime Exceptions", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(candidateGroup.Name, VisualStudioWellKnownNames.ClrExceptionGroup, StringComparison.OrdinalIgnoreCase))
                 {
                     clrGroup = candidateGroup;
                     break;
+                }
+
+                // The group name follows VS's display language; its content does not.
+                if (clrGroup is null && ContainsException(candidateGroup, VisualStudioWellKnownNames.ClrExceptionMarker))
+                {
+                    clrGroup = candidateGroup;
                 }
             }
 

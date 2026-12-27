@@ -84,6 +84,12 @@ public class HotReloadBaselineTests
         const string unavailable = "Command \"Debug.ApplyCodeChanges\" is not available.";
         Assert.True(HotReloadBaseline.IsRejectedBeforeExecution(new InvalidOperationException(unavailable)));
         Assert.True(HotReloadBaseline.IsRejectedBeforeExecution(new COMException(unavailable, unchecked((int)0x80004005))));
+        // Regression: under a Russian display language the refusal was treated as a real failure.
+        Assert.True(HotReloadBaseline.IsRejectedBeforeExecution(new COMException("Команда \"Debug.ApplyCodeChanges\" недоступна.", unchecked((int)0x80004005))));
+        Assert.True(HotReloadBaseline.IsRejectedBeforeExecution(new COMException("Der Befehl „Debug.ApplyCodeChanges“ ist nicht verfügbar.", unchecked((int)0x80004005))));
+        Assert.True(HotReloadBaseline.IsRejectedBeforeExecution(new COMException("La commande «\u00A0Debug.ApplyCodeChanges\u00A0» n'est pas disponible.", unchecked((int)0x80004005))));
+        Assert.True(HotReloadBaseline.IsRejectedBeforeExecution(new COMException("コマンド 'Debug.ApplyCodeChanges' は使用できません。", unchecked((int)0x80004005))));
+        Assert.False(HotReloadBaseline.IsRejectedBeforeExecution(new COMException("Debug.ApplyCodeChanges failed", unchecked((int)0x80004005))));
         Assert.False(HotReloadBaseline.IsRejectedBeforeExecution(new COMException("Operation failed", unchecked((int)0x80004005))));
         Assert.False(HotReloadBaseline.IsRejectedBeforeExecution(new InvalidOperationException("Operation failed")));
     }

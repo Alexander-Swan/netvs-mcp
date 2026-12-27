@@ -44,3 +44,14 @@ Contracts target both `net10.0` and `netstandard2.0`. The extension also uses lo
 - **Modal dialogs:** the router inspects dialogs through Windows UI Automation so it can recover while the extension's UI thread is blocked. A modal response does not establish command completion.
 
 Engine/backend prerequisites and older-extension compatibility are reported explicitly. Missing correctness-critical guards must not fall back to unguarded execution. Consult the focused [product guides](../README.md#best-practices-guides) before choosing a workflow.
+
+## Localization
+
+The extension UI (NetVsMcp window, status-bar item and menu, port-conflict info bar, Extension Manager name and description) follows the Visual Studio display language set in **Tools > Options > Environment > International Settings**. Satellite assemblies are selected from Visual Studio's `CurrentUICulture`, falling back to English. All 13 non-English Visual Studio languages are shipped: cs, de, es, fr, it, ja, ko, pl, pt-BR, ru, tr, zh-Hans, zh-Hant.
+
+MCP tool descriptions, tool results, logs, exception messages and the best-practices guides stay English: agents and diagnostics consume them.
+
+- UI text lives in `src/NetVsMcp.Vsix/Resources/Strings.resx` (English) and `Strings.<culture>.resx`. After editing `Strings.resx`, regenerate the checked-in `Strings.Designer.cs` (Run Custom Tool in Visual Studio). WPF's temporary markup-compile project cannot see build-generated sources, so the designer must stay checked in.
+- Add every new key to all culture files with the same `{n}` placeholders. `StringResourceTests` fails on missing keys, placeholder drift or a stale designer.
+- Localized Extension Manager text lives in `src/NetVsMcp.Vsix/Localization/<culture>/Extension.vsixlangpack`.
+- The translations are AI-drafted. For non-English languages the NetVsMcp window shows a footer saying so, with a link to report translation issues. The footer is hidden when `TranslationNotice` is empty, which it is in English.

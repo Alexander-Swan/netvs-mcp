@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Refresh" xml:space="preserve">
+    <value>새로 고침</value>
+  </data>
+  <data name="MakeMaster" xml:space="preserve">
+    <value>이 인스턴스를 마스터로 설정</value>
+  </data>
+  <data name="IsMaster" xml:space="preserve">
+    <value>이 인스턴스가 마스터입니다</value>
+  </data>
+  <data name="Sessions" xml:space="preserve">
+    <value>세션</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>설정</value>
+  </data>
+  <data name="Clients" xml:space="preserve">
+    <value>클라이언트</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>통계</value>
+  </data>
+  <data name="SessionsHint" xml:space="preserve">
+    <value>자동화에 사용할 수 있는 Visual Studio 인스턴스입니다.</value>
+  </data>
+  <data name="ColumnSolution" xml:space="preserve">
+    <value>솔루션</value>
+  </data>
+  <data name="ColumnSession" xml:space="preserve">
+    <value>세션</value>
+  </data>
+  <data name="ColumnPath" xml:space="preserve">
+    <value>경로</value>
+  </data>
+  <data name="NoSolution" xml:space="preserve">
+    <value>솔루션 없음</value>
+  </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>변경 내용은 즉시 적용됩니다. 포트나 폴더를 바꾸면 라우터가 잠시 다시 연결되며, Visual Studio는 계속 열려 있습니다.</value>
+  </data>
+  <data name="SaveSettings" xml:space="preserve">
+    <value>설정 저장</value>
+  </data>
+  <data name="Connection" xml:space="preserve">
+    <value>연결</value>
+  </data>
+  <data name="PortLabel" xml:space="preserve">
+    <value>HTTP 포트(기본값: {0})</value>
+  </data>
+  <data name="PortHint" xml:space="preserve">
+    <value>현재 포트 {0}에서 수신 대기 중입니다. 기본값({1})을 사용하려면 필드를 비우세요. 포트를 변경하면 클라이언트 URL을 업데이트하세요.</value>
+    <comment>{0} = port in use, {1} = default port.</comment>
+  </data>
+  <data name="SessionDirectory" xml:space="preserve">
+    <value>세션 매니페스트 폴더</value>
+  </data>
+  <data name="DirectoryHint" xml:space="preserve">
+    <value>기본값: {0}
+활성: {1}
+기본값으로 복원하려면 필드를 비우세요.</value>
+    <comment>{0} = default directory, {1} = active directory.</comment>
+  </data>
+  <data name="Logging" xml:space="preserve">
+    <value>로깅</value>
+  </data>
+  <data name="LogDirectory" xml:space="preserve">
+    <value>로그 폴더</value>
+  </data>
+  <data name="OpenLogDirectory" xml:space="preserve">
+    <value>현재 로그 폴더 열기</value>
+  </data>
+  <data name="MinimumLogLevel" xml:space="preserve">
+    <value>최소 로그 수준</value>
+  </data>
+  <data name="UsageStatistics" xml:space="preserve">
+    <value>사용 통계</value>
+  </data>
+  <data name="CollectUsageStatistics" xml:space="preserve">
+    <value>사용 통계 수집</value>
+  </data>
+  <data name="RetentionDays" xml:space="preserve">
+    <value>보존 기간(일)</value>
+  </data>
+  <data name="RetentionHint" xml:space="preserve">
+    <value>모든 사용 기록을 유지하려면 비워 두세요.</value>
+  </data>
+  <data name="ClientsHint" xml:space="preserve">
+    <value>검색된 MCP 클라이언트에 NetVsMcp를 등록합니다. 기존 등록은 아래에 표시됩니다.</value>
+  </data>
+  <data name="BackupBeforeRegistration" xml:space="preserve">
+    <value>등록 전에 클라이언트 구성 백업</value>
+  </data>
+  <data name="PreferenceSavedImmediately" xml:space="preserve">
+    <value>이 기본 설정은 즉시 저장됩니다.</value>
+  </data>
+  <data name="ReadyToRegister" xml:space="preserve">
+    <value>등록 준비됨</value>
+  </data>
+  <data name="Registered" xml:space="preserve">
+    <value>등록됨</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>등록</value>
+  </data>
+  <data name="NoClients" xml:space="preserve">
+    <value>지원되는 MCP 클라이언트가 검색되지 않았습니다.</value>
+  </data>
+  <data name="ManualRegistration" xml:space="preserve">
+    <value>수동 등록</value>
+  </data>
+  <data name="ManualRegistrationHint" xml:space="preserve">
+    <value>다른 클라이언트의 경우 Streamable HTTP를 사용하여 엔드포인트 중 하나를 추가하세요. '구성 복사'에는 두 서버가 모두 mcpServers JSON 형식으로 포함됩니다.</value>
+  </data>
+  <data name="VisualStudioTools" xml:space="preserve">
+    <value>Visual Studio 도구</value>
+  </data>
+  <data name="WebAutomationTools" xml:space="preserve">
+    <value>웹 자동화 도구</value>
+  </data>
+  <data name="CopyUrl" xml:space="preserve">
+    <value>URL 복사</value>
+  </data>
+  <data name="CopyConfiguration" xml:space="preserve">
+    <value>구성 복사</value>
+  </data>
+  <data name="StatisticsHint" xml:space="preserve">
+    <value>로컬 집계 사용량입니다. 열 머리글을 선택하여 정렬하세요.</value>
+  </data>
+  <data name="ColumnTool" xml:space="preserve">
+    <value>도구</value>
+  </data>
+  <data name="ColumnCalls" xml:space="preserve">
+    <value>호출 수</value>
+  </data>
+  <data name="ColumnSucceeded" xml:space="preserve">
+    <value>성공</value>
+  </data>
+  <data name="ColumnFailed" xml:space="preserve">
+    <value>실패</value>
+  </data>
+  <data name="ColumnAverageDuration" xml:space="preserve">
+    <value>평균 소요 시간(ms)</value>
+  </data>
+  <data name="ColumnEstimatedTokens" xml:space="preserve">
+    <value>예상 토큰 수</value>
+  </data>
+  <data name="WaitingForRouter" xml:space="preserve">
+    <value>NetVsMcp 라우터를 기다리는 중… 자동으로 다시 연결합니다.</value>
+  </data>
+  <data name="StatusSummary" xml:space="preserve">
+    <value>{0} · 세션: {1} · {2}</value>
+    <comment>{0} = MCP endpoint URL, {1} = session count, {2} = extension version.</comment>
+  </data>
+  <data name="ApplyingSettings" xml:space="preserve">
+    <value>설정 적용 중…</value>
+  </data>
+  <data name="SettingsSaved" xml:space="preserve">
+    <value>설정이 저장됨</value>
+  </data>
+  <data name="ClientPreferenceSaved" xml:space="preserve">
+    <value>클라이언트 기본 설정이 저장됨</value>
+  </data>
+  <data name="HandoffRejected" xml:space="preserve">
+    <value>현재 라우터를 넘겨받지 못했습니다. 종료 중일 수 있습니다. 다시 연결된 후 다시 시도하세요.</value>
+  </data>
+  <data name="TransferringOwnership" xml:space="preserve">
+    <value>라우터를 이 VS 인스턴스로 넘기는 중…</value>
+  </data>
+  <data name="StatusConnecting" xml:space="preserve">
+    <value>NetVsMcp 연결 중…</value>
+  </data>
+  <data name="StatusAutomationName" xml:space="preserve">
+    <value>NetVsMcp 연결 상태 및 설정</value>
+  </data>
+  <data name="OpenNetVsMcp" xml:space="preserve">
+    <value>NetVsMcp 열기…</value>
+  </data>
+  <data name="SettingsEllipsis" xml:space="preserve">
+    <value>설정…</value>
+  </data>
+  <data name="HandoffFailedRetry" xml:space="preserve">
+    <value>라우터를 넘겨받지 못했습니다. 다시 연결된 후 다시 시도하세요.</value>
+  </data>
+  <data name="HandoffFailedWithError" xml:space="preserve">
+    <value>라우터를 넘겨받지 못했습니다: {0}</value>
+  </data>
+  <data name="StatusReconnecting" xml:space="preserve">
+    <value>NetVsMcp 다시 연결 중
+{0}
+연결 설정을 보려면 클릭하세요.</value>
+  </data>
+  <data name="HostsRouter" xml:space="preserve">
+    <value>이 인스턴스가 라우터를 호스트합니다</value>
+  </data>
+  <data name="ConnectedThroughOther" xml:space="preserve">
+    <value>다른 VS 인스턴스를 통해 연결됨</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>NetVsMcp 준비됨 · 세션: {0}
+{1}
+{2}
+설정 및 라우터 작업을 보려면 클릭하세요.</value>
+    <comment>{0} = session count, {1} = MCP endpoint URL, {2} = router role line.</comment>
+  </data>
+  <data name="VersionMismatch" xml:space="preserve">
+    <value>NetVsMcp 버전이 일치하지 않습니다. 모든 VS 인스턴스에서 확장을 업데이트하고 다시 연결하세요.</value>
+  </data>
+  <data name="PortConflict" xml:space="preserve">
+    <value>HTTP 포트 {0}이(가) 이미 사용 중이므로 NetVsMcp가 이 포트에서 수신 대기할 수 없습니다. 독립 실행형 NetVsMcp 브로커가 실행 중이면 중지하거나, 다른 애플리케이션이 사용하는 포트를 해제하세요. NetVsMcp가 자동으로 다시 시도하므로 Visual Studio를 다시 시작할 필요는 없습니다.</value>
+  </data>
+  <data name="TranslationNotice" xml:space="preserve">
+    <value>이 번역은 AI로 작성되었으며 오류가 있을 수 있습니다. 문제를 알려 주시면 감사하겠습니다.</value>
+    <comment>Shown at the bottom of the NetVsMcp window. Leave empty in English to hide the footer.</comment>
+  </data>
+  <data name="ReportTranslationIssue" xml:space="preserve">
+    <value>번역 문제 보고</value>
+  </data>
+</root>

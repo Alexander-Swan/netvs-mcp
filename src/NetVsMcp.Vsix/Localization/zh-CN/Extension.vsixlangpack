@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VsixLanguagePack Version="1.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema-lp/2010">
+  <LocalizedName>NetVsMcp - Visual Studio 的 MCP 工具</LocalizedName>
+  <LocalizedDescription>通过扩展托管的环回终结点，将 MCP 客户端连接到本地 Visual Studio 会话，以进行实时编辑、代码导航、生成、测试和调试。</LocalizedDescription>
+</VsixLanguagePack>

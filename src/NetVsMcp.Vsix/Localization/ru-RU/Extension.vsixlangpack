@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VsixLanguagePack Version="1.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema-lp/2010">
+  <LocalizedName>NetVsMcp — инструменты MCP для Visual Studio</LocalizedName>
+  <LocalizedDescription>Подключайте MCP-клиенты к локальным сессиям Visual Studio: правка кода в живом редакторе, навигация, сборка, тесты и отладка через локальный эндпоинт, который поднимает само расширение.</LocalizedDescription>
+</VsixLanguagePack>

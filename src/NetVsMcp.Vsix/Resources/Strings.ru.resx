@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Refresh" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="MakeMaster" xml:space="preserve">
+    <value>Сделать этот экземпляр основным</value>
+  </data>
+  <data name="IsMaster" xml:space="preserve">
+    <value>Этот экземпляр — основной</value>
+  </data>
+  <data name="Sessions" xml:space="preserve">
+    <value>Сессии</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Настройки</value>
+  </data>
+  <data name="Clients" xml:space="preserve">
+    <value>Клиенты</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>Статистика</value>
+  </data>
+  <data name="SessionsHint" xml:space="preserve">
+    <value>Экземпляры Visual Studio, доступные для автоматизации.</value>
+  </data>
+  <data name="ColumnSolution" xml:space="preserve">
+    <value>Решение</value>
+  </data>
+  <data name="ColumnSession" xml:space="preserve">
+    <value>Сессия</value>
+  </data>
+  <data name="ColumnPath" xml:space="preserve">
+    <value>Путь</value>
+  </data>
+  <data name="NoSolution" xml:space="preserve">
+    <value>Решение не открыто</value>
+  </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>Изменения применяются сразу. При смене порта или папок роутер ненадолго переподключается; Visual Studio при этом не закрывается.</value>
+  </data>
+  <data name="SaveSettings" xml:space="preserve">
+    <value>Сохранить настройки</value>
+  </data>
+  <data name="Connection" xml:space="preserve">
+    <value>Подключение</value>
+  </data>
+  <data name="PortLabel" xml:space="preserve">
+    <value>HTTP-порт (по умолчанию: {0})</value>
+  </data>
+  <data name="PortHint" xml:space="preserve">
+    <value>Сейчас используется порт {0}. Оставьте поле пустым, чтобы вернуть порт по умолчанию ({1}). После смены порта обновите URL в настройках клиентов.</value>
+    <comment>{0} = port in use, {1} = default port.</comment>
+  </data>
+  <data name="SessionDirectory" xml:space="preserve">
+    <value>Папка манифестов сессий</value>
+  </data>
+  <data name="DirectoryHint" xml:space="preserve">
+    <value>По умолчанию: {0}
+Сейчас: {1}
+Очистите поле, чтобы вернуть значение по умолчанию.</value>
+    <comment>{0} = default directory, {1} = active directory.</comment>
+  </data>
+  <data name="Logging" xml:space="preserve">
+    <value>Логирование</value>
+  </data>
+  <data name="LogDirectory" xml:space="preserve">
+    <value>Папка логов</value>
+  </data>
+  <data name="OpenLogDirectory" xml:space="preserve">
+    <value>Открыть текущую папку логов</value>
+  </data>
+  <data name="MinimumLogLevel" xml:space="preserve">
+    <value>Минимальный уровень логирования</value>
+  </data>
+  <data name="UsageStatistics" xml:space="preserve">
+    <value>Статистика использования</value>
+  </data>
+  <data name="CollectUsageStatistics" xml:space="preserve">
+    <value>Собирать статистику использования</value>
+  </data>
+  <data name="RetentionDays" xml:space="preserve">
+    <value>Хранить (дней)</value>
+  </data>
+  <data name="RetentionHint" xml:space="preserve">
+    <value>Оставьте пустым, чтобы хранить всю историю.</value>
+  </data>
+  <data name="ClientsHint" xml:space="preserve">
+    <value>Зарегистрируйте NetVsMcp в найденном MCP-клиенте. Уже настроенные клиенты показаны ниже.</value>
+  </data>
+  <data name="BackupBeforeRegistration" xml:space="preserve">
+    <value>Делать бэкап конфигурации клиента перед регистрацией</value>
+  </data>
+  <data name="PreferenceSavedImmediately" xml:space="preserve">
+    <value>Настройка сохраняется сразу.</value>
+  </data>
+  <data name="ReadyToRegister" xml:space="preserve">
+    <value>Готов к регистрации</value>
+  </data>
+  <data name="Registered" xml:space="preserve">
+    <value>Зарегистрирован</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>Зарегистрировать</value>
+  </data>
+  <data name="NoClients" xml:space="preserve">
+    <value>Поддерживаемые MCP-клиенты не найдены.</value>
+  </data>
+  <data name="ManualRegistration" xml:space="preserve">
+    <value>Регистрация вручную</value>
+  </data>
+  <data name="ManualRegistrationHint" xml:space="preserve">
+    <value>Для других клиентов добавьте любой из эндпоинтов с транспортом Streamable HTTP. «Копировать конфигурацию» копирует оба сервера в формате JSON mcpServers.</value>
+  </data>
+  <data name="VisualStudioTools" xml:space="preserve">
+    <value>Инструменты Visual Studio</value>
+  </data>
+  <data name="WebAutomationTools" xml:space="preserve">
+    <value>Инструменты веб-автоматизации</value>
+  </data>
+  <data name="CopyUrl" xml:space="preserve">
+    <value>Копировать URL</value>
+  </data>
+  <data name="CopyConfiguration" xml:space="preserve">
+    <value>Копировать конфигурацию</value>
+  </data>
+  <data name="StatisticsHint" xml:space="preserve">
+    <value>Локальная сводная статистика. Щелкните заголовок столбца, чтобы отсортировать.</value>
+  </data>
+  <data name="ColumnTool" xml:space="preserve">
+    <value>Инструмент</value>
+  </data>
+  <data name="ColumnCalls" xml:space="preserve">
+    <value>Вызовы</value>
+  </data>
+  <data name="ColumnSucceeded" xml:space="preserve">
+    <value>Успешно</value>
+  </data>
+  <data name="ColumnFailed" xml:space="preserve">
+    <value>С ошибкой</value>
+  </data>
+  <data name="ColumnAverageDuration" xml:space="preserve">
+    <value>Средняя длительность (мс)</value>
+  </data>
+  <data name="ColumnEstimatedTokens" xml:space="preserve">
+    <value>Токенов (оценка)</value>
+  </data>
+  <data name="WaitingForRouter" xml:space="preserve">
+    <value>Ожидание роутера NetVsMcp… Переподключение произойдет автоматически.</value>
+  </data>
+  <data name="StatusSummary" xml:space="preserve">
+    <value>{0} · Сессий: {1} · {2}</value>
+    <comment>{0} = MCP endpoint URL, {1} = session count, {2} = extension version.</comment>
+  </data>
+  <data name="ApplyingSettings" xml:space="preserve">
+    <value>Применение настроек…</value>
+  </data>
+  <data name="SettingsSaved" xml:space="preserve">
+    <value>Настройки сохранены</value>
+  </data>
+  <data name="ClientPreferenceSaved" xml:space="preserve">
+    <value>Настройка клиента сохранена</value>
+  </data>
+  <data name="HandoffRejected" xml:space="preserve">
+    <value>Текущий роутер не смог передать управление. Возможно, он завершает работу; повторите после переподключения.</value>
+  </data>
+  <data name="TransferringOwnership" xml:space="preserve">
+    <value>Передача роутера этому экземпляру VS…</value>
+  </data>
+  <data name="StatusConnecting" xml:space="preserve">
+    <value>NetVsMcp подключается…</value>
+  </data>
+  <data name="StatusAutomationName" xml:space="preserve">
+    <value>Статус подключения и настройки NetVsMcp</value>
+  </data>
+  <data name="OpenNetVsMcp" xml:space="preserve">
+    <value>Открыть NetVsMcp…</value>
+  </data>
+  <data name="SettingsEllipsis" xml:space="preserve">
+    <value>Настройки…</value>
+  </data>
+  <data name="HandoffFailedRetry" xml:space="preserve">
+    <value>Не удалось передать роутер. Повторите после переподключения.</value>
+  </data>
+  <data name="HandoffFailedWithError" xml:space="preserve">
+    <value>Не удалось передать роутер: {0}</value>
+  </data>
+  <data name="StatusReconnecting" xml:space="preserve">
+    <value>NetVsMcp переподключается
+{0}
+Щелкните, чтобы открыть настройки подключения.</value>
+  </data>
+  <data name="HostsRouter" xml:space="preserve">
+    <value>Роутер запущен в этом экземпляре</value>
+  </data>
+  <data name="ConnectedThroughOther" xml:space="preserve">
+    <value>Подключено через другой экземпляр VS</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>NetVsMcp готов · Сессий: {0}
+{1}
+{2}
+Щелкните, чтобы открыть настройки и управление роутером.</value>
+    <comment>{0} = session count, {1} = MCP endpoint URL, {2} = router role line.</comment>
+  </data>
+  <data name="VersionMismatch" xml:space="preserve">
+    <value>Версии NetVsMcp не совпадают. Обновите расширение во всех экземплярах VS и переподключитесь.</value>
+  </data>
+  <data name="PortConflict" xml:space="preserve">
+    <value>NetVsMcp не может занять HTTP-порт {0}: он уже используется. Остановите standalone-брокер NetVsMcp, если он запущен, или освободите порт, занятый другим приложением. NetVsMcp будет пробовать снова автоматически, перезапускать Visual Studio не нужно.</value>
+  </data>
+  <data name="TranslationNotice" xml:space="preserve">
+    <value>Перевод выполнен с помощью ИИ и может содержать неточности. Будем рады, если сообщите о них.</value>
+    <comment>Shown at the bottom of the NetVsMcp window. Leave empty in English to hide the footer.</comment>
+  </data>
+  <data name="ReportTranslationIssue" xml:space="preserve">
+    <value>Сообщить об ошибке перевода</value>
+  </data>
+</root>
