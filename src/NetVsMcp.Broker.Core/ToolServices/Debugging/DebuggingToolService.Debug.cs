@@ -445,7 +445,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
         string? sessionId = null,
         string? solutionName = null,
         string? solutionPath = null,
-        [Description("Optional one-shot expressions to evaluate when include contains 'watch'. When omitted, 'watch' evaluates the session's configured watch list.")]
+        [Description("Optional one-shot expressions to evaluate in the watch section, which they add to include. When omitted, 'watch' evaluates the session's configured watch list.")]
         string[]? watchExpressions = null,
         [Description("Maximum number of call-stack frames when include contains 'callStack' or is omitted. Defaults to 2. An empty include array does not fetch the call stack.")]
         int maxFrames = DefaultCallStackFrameLimit,
@@ -481,6 +481,10 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
         }
 
         var (includeKeys, unrecognizedInclude) = ParseDebugSnapshotInclude(include);
+        if (watchExpressions is { Length: > 0 } && watchExpressions.Any(expression => !string.IsNullOrWhiteSpace(expression)))
+        {
+            includeKeys.Add("watch"); // expressions to evaluate are a request for the watch section
+        }
         if (includeKeys.Contains("modules") && moduleOptions?.ProcessId is <= 0)
             return Task.FromResult(FailWithCode<DebugSnapshotResult>("moduleOptions.processId must be positive.", ToolErrorCodes.InvalidRequest));
         var watchRequest = CreateWatchListRequest(watchExpressions);

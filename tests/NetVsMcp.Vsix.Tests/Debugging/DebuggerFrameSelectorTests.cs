@@ -92,7 +92,7 @@ public class DebuggerFrameSelectorTests
     [Fact]
     public void ResolveThread_RejectsRunningDebuggerBeforeAccessingThreads()
     {
-        Assert.Throws<InvalidOperationException>(() => DebuggerFrameSelector.ResolveThread<string>(false, 42,
+        Assert.Throws<InvalidDebuggerStateException>(() => DebuggerFrameSelector.ResolveThread<string>(false, 42,
             () => throw new Exception("Should not access current thread"),
             _ => throw new Exception("Should not access threads")));
     }
@@ -106,7 +106,7 @@ public class DebuggerFrameSelectorTests
 
     [Fact]
     public void ResolveThread_MissingThreadNeverFallsBackToSelectedThread() =>
-        Assert.Throws<InvalidOperationException>(() => DebuggerFrameSelector.ResolveThread<string>(true, 42,
+        Assert.Throws<InvalidDebuggerStateException>(() => DebuggerFrameSelector.ResolveThread<string>(true, 42,
             () => "selected", _ => null));
 
     [Theory]
@@ -158,7 +158,7 @@ public class DebuggerFrameSelectorTests
     {
         var countRead = false;
         var changed = false;
-        Assert.Throws<InvalidOperationException>(() => DebuggerFrameSelector.Select(false, 1,
+        Assert.Throws<InvalidDebuggerStateException>(() => DebuggerFrameSelector.Select(false, 1,
             () => { countRead = true; return 1; }, _ => "frame", _ => changed = true, CancellationToken.None));
         Assert.False(countRead);
         Assert.False(changed);

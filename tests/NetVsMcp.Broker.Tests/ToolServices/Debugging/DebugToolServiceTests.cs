@@ -888,4 +888,19 @@ public sealed class DebugToolServiceTests : BrokerToolServiceTestBase
         Assert.Equal(ToolErrorCodes.InvalidRequest, response.Metadata!["error_code"]);
     }
 
+    [Fact]
+    public async Task DebugSnapshot_WatchExpressionsAddTheWatchSection()
+    {
+        var runtime = CreateRuntime();
+        var session = new FakeVisualStudioSessionRpc("Editor.cs") { DebugStatusMode = "dbgBreakMode" };
+        runtime.Sessions.Register(CreateRegistration("vs-1", "NetVsMcp"));
+        runtime.Connections.AddOrUpdate("vs-1", session);
+
+        var response = await runtime.Tools.DebugSnapshot(include: ["locals"], watchExpressions: ["counter"], sessionId: "vs-1");
+
+        Assert.True(response.Success);
+        Assert.NotNull(response.Value!.Watch);
+        Assert.NotNull(response.Value.Locals);
+        Assert.Null(response.Value.CallStack);
+    }
 }

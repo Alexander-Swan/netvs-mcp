@@ -6,6 +6,7 @@ using Microsoft.VisualStudio.Debugger;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts.Debugging;
 using NetVsMcp.Vsix.Capabilities.Debugging.Inspection;
+using NetVsMcp.Vsix.Capabilities.Shared;
 
 namespace NetVsMcp.Vsix.Capabilities.Debugging.Services;
 
@@ -19,7 +20,7 @@ internal sealed partial class DebuggerCapabilityService
 
         var debugger = await GetDebuggerAsync();
         if (debugger.CurrentMode != EnvDTE.dbgDebugMode.dbgBreakMode)
-            throw new InvalidOperationException("Pause the debugger before listing modules and symbol status.");
+            throw new InvalidDebuggerStateException("Pause the debugger before listing modules and symbol status.");
 
         return ReadModules(request, cancellationToken);
     }
@@ -70,7 +71,7 @@ internal sealed partial class DebuggerCapabilityService
         }
 
         if (!matchedProcess)
-            throw new InvalidOperationException("The requested process is not available through the active Concord debugger.");
+            throw new InvalidDebuggerStateException("The requested process is not available through the active Concord debugger.");
 
         return new ModuleListResult(true, null, result);
     }

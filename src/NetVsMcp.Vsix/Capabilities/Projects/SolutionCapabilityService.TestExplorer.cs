@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using EnvDTE;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts.Testing;
+using NetVsMcp.Vsix.Capabilities.Shared;
 using NetVsMcp.Vsix.Capabilities.Testing;
 
 namespace NetVsMcp.Vsix.Capabilities.Projects;
@@ -47,7 +48,7 @@ internal sealed partial class SolutionCapabilityService
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(ct);
         var dte = await GetDteAsync();
-        if (dte.Debugger.CurrentMode != dbgDebugMode.dbgDesignMode) throw new InvalidOperationException("The debugger is occupied; Test Explorer debugging was not started.");
+        if (dte.Debugger.CurrentMode != dbgDebugMode.dbgDesignMode) throw new InvalidDebuggerStateException("The debugger is occupied; Test Explorer debugging was not started.");
         var target = ResolveTestTarget(dte, request.ProjectName);
         return await (await GetExplorerAsync(ct)).DebugAsync(request, target.Path, ct);
     }

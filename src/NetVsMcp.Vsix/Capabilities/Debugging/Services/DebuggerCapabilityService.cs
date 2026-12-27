@@ -287,7 +287,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var debugger = await GetDebuggerAsync();
         if (debugger.CurrentMode != dbgDebugMode.dbgBreakMode)
-            throw new InvalidOperationException("The debugger must be paused before continuing.");
+            throw new InvalidDebuggerStateException("The debugger must be paused before continuing. Call debug_get_mode; use debug_start or debug_break first.");
         return await ExecuteAsync(debugger, () => { ThreadHelper.ThrowIfNotOnUIThread(); debugger.Go(WaitForBreakOrEnd: false); },
             waitForStop: false, newSession: false, cancellationToken);
     }
@@ -296,7 +296,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         if (debugger.CurrentMode != dbgDebugMode.dbgBreakMode)
-            throw new InvalidOperationException("The debugger must be paused before continuing.");
+            throw new InvalidDebuggerStateException("The debugger must be paused before continuing. Call debug_get_mode; use debug_start or debug_break first.");
         await ExecuteAsync(debugger, () =>
         {
             ThreadHelper.ThrowIfNotOnUIThread();
@@ -377,7 +377,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var debugger = await GetDebuggerAsync();
         if (debugger.CurrentMode != dbgDebugMode.dbgRunMode)
-            throw new InvalidOperationException("The debugger must be running before pausing.");
+            throw new InvalidDebuggerStateException("The debugger must be running before pausing.");
         return await ExecuteAsync(debugger, () => { ThreadHelper.ThrowIfNotOnUIThread(); debugger.Break(WaitForBreakMode: false); },
             waitForStop: true, newSession: false, cancellationToken);
     }
@@ -388,7 +388,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var debugger = await GetDebuggerAsync();
 
         if (debugger.CurrentMode != dbgDebugMode.dbgBreakMode)
-            throw new InvalidOperationException("The debugger must be paused before stepping.");
+            throw new InvalidDebuggerStateException("The debugger must be paused before stepping. Call debug_get_mode; use debug_start or debug_break first.");
         if (!Enum.IsDefined(typeof(DebugStepKind), stepKind))
             throw new ArgumentOutOfRangeException(nameof(stepKind));
         return await ExecuteAsync(debugger, () =>
@@ -1248,6 +1248,10 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode)
         {
             return new ImmediateExecuteResult(true, false, "The debugger is not running; the Immediate window is only available while debugging.", null);
+        }
+        if (debugger.CurrentMode != dbgDebugMode.dbgBreakMode)
+        {
+            return new ImmediateExecuteResult(true, false, "The debugger must be paused to execute a statement. Call debug_break or wait for a breakpoint (debug_wait_for_break) first.", null);
         }
 
         try

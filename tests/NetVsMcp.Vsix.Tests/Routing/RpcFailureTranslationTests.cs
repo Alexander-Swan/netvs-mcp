@@ -16,6 +16,7 @@ public class RpcFailureTranslationTests
     [InlineData("debugger", VsRpcErrorCodes.StaleDebuggerContext)]
     [InlineData("action", VsRpcErrorCodes.StaleAction)]
     [InlineData("arguments", VsRpcErrorCodes.InvalidRequest)]
+    [InlineData("debuggerState", VsRpcErrorCodes.InvalidRequest)]
     [InlineData("unsupported", VsRpcErrorCodes.FeatureUnavailable)]
     [InlineData("history", VsRpcErrorCodes.HistoryUnavailable)]
     [InlineData("inspection", VsRpcErrorCodes.InspectionUnavailable)]
@@ -26,6 +27,7 @@ public class RpcFailureTranslationTests
             "debugger" => new StaleDebugContextException("stale pause"),
             "action" => new StaleActionException("stale action"),
             "arguments" => new ArgumentException("invalid arguments"),
+            "debuggerState" => new InvalidDebuggerStateException("debugger is not paused"),
             "history" => new HistoryUnavailableException("expired history"),
             "inspection" => new InspectionUnavailableException("frame unavailable"),
             _ => new NotSupportedException("unsupported engine")

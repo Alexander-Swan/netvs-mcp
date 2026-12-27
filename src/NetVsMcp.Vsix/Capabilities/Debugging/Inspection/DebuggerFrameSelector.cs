@@ -36,10 +36,10 @@ internal static class DebuggerFrameSelector
         Func<TThread?> getCurrentThread, Func<int, TThread?> findThread) where TThread : class
     {
         if (!isPaused)
-            throw new InvalidOperationException("The debugger must be paused before inspecting a specific thread or frame.");
+            throw new InvalidDebuggerStateException("The debugger must be paused before inspecting a specific thread or frame.");
         if (threadId is <= 0)
             throw new ArgumentOutOfRangeException(nameof(threadId), "threadId must be 1 or greater.");
-        if (threadId.HasValue) return findThread(threadId.Value) ?? throw new InvalidOperationException("Thread was not found.");
+        if (threadId.HasValue) return findThread(threadId.Value) ?? throw new InvalidDebuggerStateException("Thread was not found.");
         return RequireAvailable(getCurrentThread(), "current debug thread");
     }
 
@@ -64,7 +64,7 @@ internal static class DebuggerFrameSelector
         if (frameIndex < 1)
             throw new ArgumentOutOfRangeException(nameof(frameIndex), "frameIndex must be 1 or greater.");
         if (!isPaused)
-            throw new InvalidOperationException("The debugger must be paused before selecting a stack frame.");
+            throw new InvalidDebuggerStateException("The debugger must be paused before selecting a stack frame.");
         var count = getFrameCount();
         if (frameIndex > count)
             throw new ArgumentOutOfRangeException(nameof(frameIndex), $"The current thread has {count} stack frame(s). Refresh debug_get_callstack and select a valid frameIndex.");

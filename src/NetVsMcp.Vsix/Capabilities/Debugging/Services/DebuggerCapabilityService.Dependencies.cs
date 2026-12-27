@@ -24,7 +24,7 @@ internal sealed partial class DebuggerCapabilityService
             return string.Equals(point.Name, prerequisiteName!.Trim(), StringComparison.Ordinal);
         }).ToArray();
         if (matches.Length != 1)
-            throw new InvalidOperationException("The prerequisite name must identify exactly one existing breakpoint.");
+            throw new ArgumentException("The prerequisite name must identify exactly one existing breakpoint. Call breakpoint_list for exact names.", "dependsOnBreakpointName");
         ValidateBreakpointPrerequisite(matches[0]);
         var parent = adapter.Resolve(matches[0].Name, matches[0].FunctionName);
         return (adapter, parent, new HashSet<IntPtr>(points.Select(BreakpointIdentity)));

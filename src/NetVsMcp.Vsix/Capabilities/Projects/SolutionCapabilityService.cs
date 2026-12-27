@@ -558,7 +558,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
 
         var dte = await GetDteAsync();
         if (dte.Debugger.CurrentMode != dbgDebugMode.dbgDesignMode)
-            throw new InvalidOperationException("test_debug requires a Visual Studio session in design mode. Select an idle session; the existing debug target will not be stopped or replaced.");
+            throw new InvalidDebuggerStateException("test_debug requires a Visual Studio session in design mode. Select an idle session; the existing debug target will not be stopped or replaced.");
         var target = ResolveTestTarget(dte, request.ProjectName);
         var timeoutSeconds = Math.Max(1, Math.Min(request.AttachTimeoutSeconds, 120));
         var timeout = TimeSpan.FromSeconds(timeoutSeconds);
