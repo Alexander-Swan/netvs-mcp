@@ -11,7 +11,7 @@ internal sealed partial class SessionsToolService : BrokerToolServiceBase
 {
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: false)]
     [McpServerTool(Name = "vs_close_instance", Title = "Close Owned Visual Studio", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Closes only an instance launched by this extension-hosted router lifetime. Pass sessionId from vs_launch_instance. A legacy ownershipToken is also accepted. Registered instances with unsaved buffers return unsavedChanges without closing. Otherwise requests normal close; never kills or discards edits. Inspect outcome/exitObserved: closePending is not completion. Cancellation cannot retract a posted close.")]
+    [Description("Obsolete: avoid it and close the Visual Studio you started yourself, by a normal window close. Closes only an instance launched by this extension-hosted router lifetime. Pass sessionId from vs_launch_instance. A legacy ownershipToken is also accepted. Registered instances with unsaved buffers return unsavedChanges without closing. Otherwise requests normal close; never kills or discards edits. Inspect outcome/exitObserved: closePending is not completion. Cancellation cannot retract a posted close.")]
     public async Task<ToolResponse<VsCloseInstanceResult>> VsCloseInstance(string? ownershipToken = null, int timeoutSeconds = 10,
         CancellationToken cancellationToken = default, string? sessionId = null)
     {

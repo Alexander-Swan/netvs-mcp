@@ -1,24 +1,30 @@
-# Launching Visual Studio
+# Starting And Closing Visual Studio
 
-If `vs_list_sessions()` returns no sessions, infer the target solution instead of immediately asking the user to open Visual Studio.
+Start and close Visual Studio yourself, with your own shell or process tools. `vs_launch_instance` and `vs_close_instance` are **obsolete**: avoid them. They still work, but NetVsMcp runs inside Visual Studio, so they cannot start the first instance.
 
-Prefer a solution explicitly named by the user. Otherwise use the current workspace solution when exactly one `.sln` or `.slnx` is present. Ask only when multiple plausible solutions remain.
+## Start
 
-Prefer `vs_launch_instance`:
+If no NetVsMcp endpoint answers, or `vs_list_sessions()` does not show the solution, infer the target instead of immediately asking the user to open it. Use the solution named by the user. Otherwise use the current workspace solution when exactly one `.sln` or `.slnx` is present. Ask only when multiple plausible solutions remain.
 
-```json
-vs_launch_instance({
-  "solutionPath": "D:\\Work\\App\\App.sln",
-  "experimental": false,
-  "edition": null,
-  "timeoutSeconds": 60
-})
+Find Visual Studio with `vswhere.exe`; do not assume a fixed install path. In PowerShell:
+
+```powershell
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$devenv = & $vswhere -latest -prerelease -property productPath
+$vs = Start-Process $devenv '"D:\Work\App\App.sln"' -PassThru
+$vs.Id
 ```
 
-`experimental: true` passes `/RootSuffix Exp`. `edition` filters installed Visual Studio editions by path substring. If `vs_launch_instance` is unavailable, locate `devenv.exe` with `vswhere.exe`; do not assume a fixed install path.
+Add `/RootSuffix Exp` to use the experimental profile. Start it detached, so that it does not close with your shell.
 
-After launch, call `vs_list_sessions()` again. If no session registers, ask the user to confirm the VSIX is installed in that Visual Studio profile and the broker is running.
+Then call `vs_list_sessions()` until a session has that `processId`; loading can take a minute. If none registers, ask the user to confirm that the extension is installed in that Visual Studio profile.
 
-A successful launch returns the registered session ID as a string. When closing an instance is authorized, pass that ID as `sessionId` to `vs_close_instance`. Only instances launched in the current broker lifetime are eligible; PID and creation time are checked. Closing posts a normal window close and preserves save dialogs. `exitObserved: true` confirms exit; `closePending` means inspect the owned instance's dialogs or state. Never treat cancellation or timeout as proof of exit, and never substitute a process kill for this tool's graceful close.
+## Close
 
-The tool refuses a registered instance with unsaved buffers (`unsavedChanges`). Save or explicitly discard those documents separately, then retry. A live instance without inspectable document state returns `inspectionUnavailable` without posting close. Do not bypass these outcomes with termination.
+Close only an instance you started, or one the user asked you to close.
+
+1. Save or explicitly discard its unsaved documents, and call `debug_stop` if it is debugging. Otherwise Visual Studio opens a prompt.
+2. Request a normal window close: `(Get-Process -Id $vs.Id).CloseMainWindow()`.
+3. Check that the process has ended. If it has not, look for a prompt with `dialog_list` and answer it with `dialog_respond`.
+
+Never kill the process: that loses unsaved work. A timeout does not prove that it closed.

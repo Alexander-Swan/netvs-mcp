@@ -397,7 +397,7 @@ internal sealed partial class SessionsToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "vs_launch_instance", Title = "Launch Visual Studio", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Launches devenv.exe with an optional solution and waits for router registration. Uses the normal profile/global extension unless experimental=true selects /rootsuffix Exp. Returns registered session ID string.")]
+    [Description("Obsolete: avoid it and start Visual Studio yourself, for example with devenv.exe from your shell; it then appears in vs_list_sessions. Launches devenv.exe with an optional solution and waits for router registration. Uses the normal profile/global extension unless experimental=true selects /rootsuffix Exp. Returns registered session ID string.")]
     public async Task<ToolResponse<VsLaunchInstanceResult>> VsLaunchInstance(
         string? solutionPath = null,
         bool experimental = false,
