@@ -69,6 +69,10 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         }
     }
 
+    // A message value is always an expression. Without TreatAsExpression, VB reads "{name}" as a
+    // statement (a call of name) and fails with BC30454 "Expression is not a method".
+    internal const DkmEvaluationFlags ValueFlags = DkmEvaluationFlags.TreatAsExpression;
+
     private sealed class HitEvaluator : IDisposable
     {
         // The compiler of each source file, so a hit whose tracepoint is removed meanwhile can still be evaluated.
@@ -90,7 +94,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
             try
             {
                 context = DkmInspectionContext.Create(session, frame.RuntimeInstance ?? throw new InvalidOperationException("The tracepoint frame cannot be inspected."), thread, 2000,
-                    DkmEvaluationFlags.None, DkmFuncEvalFlags.None, 10, language, null);
+                    ValueFlags, DkmFuncEvalFlags.None, 10, language, null);
             }
             catch { session.Close(); throw; }
         }
@@ -103,7 +107,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
 
         internal string Evaluate(string text)
         {
-            var expression = DkmLanguageExpression.Create(language, DkmEvaluationFlags.None, text, null);
+            var expression = DkmLanguageExpression.Create(language, ValueFlags, text, null);
             try
             {
                 string? value = null, failure = null;
