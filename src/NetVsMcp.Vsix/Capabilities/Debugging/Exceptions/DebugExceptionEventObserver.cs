@@ -5,6 +5,7 @@ using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Debugger.Interop;
 using NetVsMcp.Vsix.Capabilities.Debugging.Breakpoints;
 using NetVsMcp.Vsix.Capabilities.Debugging.Execution;
+using NetVsMcp.Vsix.Capabilities.Debugging.Tracepoints;
 
 namespace NetVsMcp.Vsix.Capabilities.Debugging.Exceptions;
 
@@ -14,6 +15,17 @@ internal sealed class DebugExceptionEventObserver(DebugExecutionTracker executio
     public int Event(IDebugEngine2 engine, IDebugProcess2 process, IDebugProgram2 program, IDebugThread2 thread,
         IDebugEvent2 debugEvent, ref Guid eventId, uint attributes)
     {
+        if (eventId == typeof(IDebugMessageEvent2).GUID)
+        {
+            ObserveTracepointMessage(process, program, thread, debugEvent);
+            return VSConstants.S_OK;
+        }
+        if (eventId == typeof(IDebugProgramDestroyEvent2).GUID)
+        {
+            try { TracepointCollectionBridge.Current?.Store.AbandonVisualStudioMessages(ProcessId(process, program)); }
+            catch (Exception ex) { Trace.WriteLine("NetVsMcp: tracepoint hand-off cleanup failed: " + ex.Message); }
+            return VSConstants.S_OK;
+        }
         if (eventId == typeof(IDebugBreakpointErrorEvent2).GUID)
         {
             try
@@ -97,5 +109,39 @@ internal sealed class DebugExceptionEventObserver(DebugExecutionTracker executio
             Trace.WriteLine("NetVsMcp: exception event evidence was unavailable: " + ex.Message);
         }
         return VSConstants.S_OK;
+    }
+
+    // VS's own tracepoint action reports its formatted text as a message event. It is taken only
+    // when the collector left a hit to VS (see TracepointConcordObserver). Other messages pass by,
+    // the collector's own output too: VS marks only the text of its tracepoint action.
+    private static void ObserveTracepointMessage(IDebugProcess2? process, IDebugProgram2? program, IDebugThread2? thread,
+        IDebugEvent2 debugEvent)
+    {
+        try
+        {
+            var store = TracepointCollectionBridge.Current?.Store;
+            if (store is null || debugEvent is not IDebugMessageEvent2 message) return;
+            var type = new enum_MESSAGETYPE[1];
+            if (ErrorHandler.Failed(message.GetMessage(type, out var text, out _, out _, out _)) || text is null) return;
+            if ((type[0] & enum_MESSAGETYPE.MT_REASON_MASK) != enum_MESSAGETYPE.MT_REASON_TRACEPOINT) return;
+            uint? threadId = null;
+            if (thread is not null && ErrorHandler.Succeeded(thread.GetThreadId(out var id))) threadId = id;
+            store.CompleteVisualStudioMessage(ProcessId(process, program), threadId, text);
+        }
+        catch (Exception ex) { Trace.WriteLine("NetVsMcp: tracepoint message unavailable: " + ex.Message); }
+    }
+
+    private static int? ProcessId(IDebugProcess2? process, IDebugProgram2? program)
+    {
+        try
+        {
+            if (process is null && program is not null) program.GetProcess(out process);
+            var identity = new AD_PROCESS_ID[1];
+            if (process is not null && ErrorHandler.Succeeded(process.GetPhysicalProcessId(identity)) &&
+                identity[0].ProcessIdType == (uint)enum_AD_PROCESS_ID.AD_PROCESS_ID_SYSTEM)
+                return checked((int)identity[0].dwProcessId);
+        }
+        catch (Exception ex) when (ex is COMException or NotSupportedException or NotImplementedException) { }
+        return null;
     }
 }

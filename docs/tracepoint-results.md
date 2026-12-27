@@ -10,6 +10,23 @@ tracepoint_data(groupName: "pricing")
 
 Tracepoint messages stay clean in Visual Studio and results. Expressions use the debuggee language and support debugger format specifiers; standard VS message keywords are supported. Each record contains the evaluated message, exact breakpoint name, group, source location, process/thread, sequence, debugger generation and collection time. `evaluationError` reports expression failures, also displayed inline in the message.
 
+## Values that need a method call
+
+The collector evaluates each hit inside the debugger's breakpoint-hit notification, before the stop completes. There the debugger cannot call methods in the program; it only simulates simple ones. Most values still work, including `DateTime`, culture-formatted `ToString()` overrides and `[DebuggerDisplay]`. A value whose display needs a real call, such as `DateTimeOffset`, comes back as just `{TypeName}` or as an error saying the method "cannot be called in this context".
+
+Such a hit is left to Visual Studio's own tracepoint action, which evaluates the message after the stop with real calls and reports the formatted text as a debug message event. The collector records that text with the hit's name, group, location, process and thread. VS's cost per hit is about 40 ms against about 25 ms for the collector, with seven values.
+
+Every hit is first checked without side effects. In that mode the debugger refuses increments, assignments and calls instead of running them, so nothing has run when a hit is handed off, and each expression runs once per hit. The check runs on every hit, so a value whose type changes between hits (an `object` holding a number on one hit and a `DateTimeOffset` on the next) is routed per hit.
+
+- A value shown as `{TypeName}`, or an error other than a compile error, hands the hit to VS.
+- Compile errors (`error CS0103` and similar) fail the same way in VS and stay with the collector, with `evaluationError` set.
+- An expression the check refuses, such as `{count++}` or a method call like `{offset.ToString()}`, hands the hit to VS. The collector cannot make real calls, and the check ran nothing, so VS runs each expression once.
+- If an expression that passed the check still needs a real call when evaluated, the hit goes to VS too: it passed the side-effect-free check, so nothing in it changed the program.
+- Once a hit of a tracepoint goes to VS, later hits go to VS directly. Editing the message starts over with the collector.
+- For handed-off hits, the record holds VS's text. If VS cannot evaluate a value either, its error appears inline and `evaluationError` is set.
+- A handed-off hit whose text never arrives (for example because the program ended) is recorded with an `evaluationError`. So is a text that lacks the fixed words of the tracepoint's message.
+- A tracepoint inside a method that a message calls is not hit by that call, and VS can then show an outdated result of the call.
+
 ## Select and read
 
 Omit selectors to read the whole VS session, or supply exactly one of:

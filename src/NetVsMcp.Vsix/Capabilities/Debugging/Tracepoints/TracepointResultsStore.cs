@@ -27,8 +27,94 @@ internal sealed class TracepointResultsStore
     private readonly Dictionary<string, Task> drains = new(StringComparer.OrdinalIgnoreCase);
     private bool filesClosed;
     private readonly HashSet<string> dumpPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<HandOff> handOffs = new();
     private int hitFailures;
     private string? lastHitFailure;
+
+    // Tracepoints (exact name, location and message) whose hits go straight to VS's evaluation.
+    // Changing the message makes a new source, which is evaluated by the collector again.
+    private readonly HashSet<TracepointSource> leftToVisualStudio = new();
+
+    // Expressions of a tracepoint whose declared type is always displayed without a call
+    // (TracepointValueFallback.IsSteadyType); later hits skip their side-effect-free check.
+    private readonly Dictionary<TracepointSource, HashSet<string>> steadyExpressions = new();
+
+    internal void MarkSteady(TracepointSource source, string expression)
+    {
+        lock (gate)
+        {
+            if (!steadyExpressions.TryGetValue(source, out var set)) steadyExpressions[source] = set = new HashSet<string>(StringComparer.Ordinal);
+            set.Add(expression);
+        }
+    }
+
+    internal bool IsSteady(TracepointSource source, string expression)
+    {
+        lock (gate) return steadyExpressions.TryGetValue(source, out var set) && set.Contains(expression);
+    }
+
+    internal void LeaveToVisualStudio(TracepointSource source) { lock (gate) leftToVisualStudio.Add(source); }
+    internal bool IsLeftToVisualStudio(TracepointSource source) { lock (gate) return leftToVisualStudio.Contains(source); }
+
+    // A class, not a record: two waiting hits with equal values are still two hits.
+    private sealed class HandOff(TracepointSource source, long? generation, int? processId, uint? threadId)
+    {
+        internal TracepointSource Source { get; } = source;
+        internal long? Generation { get; } = generation;
+        internal int? ProcessId { get; } = processId;
+        internal uint? ThreadId { get; } = threadId;
+    }
+
+    internal const string MissingVisualStudioMessage =
+        "Visual Studio did not report the formatted message for this hit. Capture is incomplete.";
+
+    internal const string UnexpectedVisualStudioMessage =
+        "The text Visual Studio reported does not fit this tracepoint's message. It may belong to another tracepoint.";
+
+    // What VS prints in place of a value it could not evaluate.
+    private const string VisualStudioErrorText = "<EVALUATION ERROR>";
+    internal const string FailedVisualStudioEvaluation = "Visual Studio could not evaluate an expression in this message.";
+
+    // A hit whose values need a real call into the program is left to Visual Studio's own
+    // tracepoint action. VS evaluates it after the stop and reports the formatted text as a
+    // debug message event, which completes the hit here. VS handles one such hit at a time.
+    internal void ExpectVisualStudioMessage(TracepointSource source, long? generation, int? processId, uint? threadId)
+    {
+        lock (gate) handOffs.Add(new(source, generation, processId, threadId));
+    }
+
+    // Takes a message only of VS's own tracepoint action (see DebugExceptionEventObserver).
+    internal bool CompleteVisualStudioMessage(int? processId, uint? threadId, string message)
+    {
+        message = message.TrimEnd('\r', '\n');
+        HandOff hit;
+        HandOff[] lost;
+        bool fits;
+        lock (gate)
+        {
+            // Only hits of the message's own thread, or hits whose thread is unknown.
+            var waiting = handOffs.Where(h => Same(h.ProcessId, processId) && h.ThreadId == threadId).ToArray();
+            if (waiting.Length == 0) waiting = handOffs.Where(h => Same(h.ProcessId, processId) && h.ThreadId is null).ToArray();
+            if (waiting.Length == 0) return false;
+            var index = Array.FindIndex(waiting, h => TracepointMessageTemplate.Fits(h.Source.Message, message));
+            fits = index >= 0;
+            hit = waiting[Math.Max(index, 0)];
+            // VS reports the hits of one thread in order, so it skipped the ones before this.
+            lost = hit.ThreadId is null ? Array.Empty<HandOff>() : waiting.Take(index).ToArray();
+            foreach (var done in lost) handOffs.Remove(done);
+            handOffs.Remove(hit);
+        }
+        foreach (var skipped in lost) CaptureMissing(skipped);
+        var error = !fits ? UnexpectedVisualStudioMessage
+            : message.Contains(VisualStudioErrorText) && !hit.Source.Message.Contains(VisualStudioErrorText) ? FailedVisualStudioEvaluation
+            : null;
+        Capture(hit.Source, message, hit.Generation, hit.ProcessId, hit.ThreadId, error);
+        return true;
+    }
+
+    private void CaptureMissing(HandOff hit) =>
+        Capture(hit.Source, "<error: " + MissingVisualStudioMessage + ">", hit.Generation, hit.ProcessId, hit.ThreadId,
+            MissingVisualStudioMessage);
 
     // The hit has no record, or an incomplete one. Readers learn it from collectionError.
     internal void ReportHitFailure(string error)
@@ -39,6 +125,22 @@ internal sealed class TracepointResultsStore
             lastHitFailure = error;
         }
     }
+
+    // Records an error for handed-off hits whose message never arrived, for example when the
+    // program ends. A null process abandons every waiting hit.
+    internal void AbandonVisualStudioMessages(int? processId)
+    {
+        HandOff[] abandoned;
+        lock (gate)
+        {
+            abandoned = handOffs.Where(h => processId is null || Same(h.ProcessId, processId)).ToArray();
+            handOffs.RemoveAll(h => processId is null || Same(h.ProcessId, processId));
+        }
+        foreach (var hit in abandoned) CaptureMissing(hit);
+    }
+
+    private static bool Same<T>(T? expected, T? actual) where T : struct =>
+        !expected.HasValue || !actual.HasValue || expected.Value.Equals(actual.Value);
 
     // Collection follows the debugging session: it starts with a run and returns to waiting when
     // the session ends. "unavailable" (collection detached) is never replaced here.
@@ -152,6 +254,8 @@ internal sealed class TracepointResultsStore
             var groups = current.GroupBy(s => (NormalizePath(s.File), s.Line)).ToArray();
             sources = groups.Where(g => g.Count() == 1 && !excluded.Contains(g.Key))
                 .ToDictionary(g => g.Key, g => g.Single());
+            leftToVisualStudio.IntersectWith(sources.Values);
+            foreach (var stale in steadyExpressions.Keys.Where(s => !sources.ContainsValue(s)).ToArray()) steadyExpressions.Remove(stale);
             sourceError = groups.Any(g => g.Count() != 1 || excluded.Contains(g.Key))
                 ? "Results cannot be collected for overlapping breakpoints at the same source line. Keep one breakpoint at each tracepoint location."
                 : null;

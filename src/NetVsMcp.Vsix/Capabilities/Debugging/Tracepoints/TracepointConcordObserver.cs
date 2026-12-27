@@ -37,26 +37,42 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         if (subscription is null || position is null) return;
         var source = subscription.Store.FindSource(position.DocumentName, position.TextSpan.StartLine);
         if (source is null) return;
-        // Claim the action before doing any evaluations. Never fall back to VS's action afterward:
-        // a getter or function may have executed even when its evaluation eventually reports an error.
-        eventDescriptor.Suppress();
         subscription.Store.SetStatus(TracepointResultsStore.Collecting);
         var generation = subscription.Generation();
+        int? processId = thread.Process.LivePart?.Id;
+        uint? threadId = thread.SystemPart is null ? null : unchecked((uint)thread.SystemPart.Id);
+        if (subscription.Store.IsLeftToVisualStudio(source))
+        {
+            // An earlier hit of this exact tracepoint needed VS's evaluation. VS shows every value
+            // the collector could show too, so later hits skip the collector and go straight to VS.
+            subscription.Store.ExpectVisualStudioMessage(source, generation, processId, threadId);
+            return;
+        }
         string message;
-        string? error = null;
+        string? error;
         try
         {
+            // This notification cannot run program code: the debugger only simulates simple methods
+            // here. TracepointHitFlow leaves a hit that needs a real call to VS's own action, which
+            // evaluates the message after the stop, before anything in it has run.
             var parts = TracepointMessageTemplate.Parse(source.Message);
             using var evaluator = parts.Any(p => p.Expression || p.Keyword) ? new HitEvaluator(breakpoint, thread, position.DocumentName) : null;
-            message = TracepointMessageTemplate.Render(parts, text => evaluator!.Evaluate(text), keyword => evaluator!.Keyword(keyword), out error);
+            var outcome = TracepointHitFlow.Run(subscription.Store, source, parts, evaluator);
+            if (outcome.HandOff)
+            {
+                // VS prints its own text to the Output window and reports it as a debug message event.
+                subscription.Store.ExpectVisualStudioMessage(source, generation, processId, threadId);
+                return;
+            }
+            message = outcome.Message;
+            error = outcome.Error;
         }
         catch (Exception ex)
         {
             error = ex.Message;
             message = "<error: " + error + ">";
         }
-        int? processId = thread.Process.LivePart?.Id;
-        uint? threadId = thread.SystemPart is null ? null : unchecked((uint)thread.SystemPart.Id);
+        eventDescriptor.Suppress();
         subscription.Store.Capture(source, message, generation, processId, threadId, error);
         try
         {
@@ -71,9 +87,10 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
 
     // A message value is always an expression. Without TreatAsExpression, VB reads "{name}" as a
     // statement (a call of name) and fails with BC30454 "Expression is not a method".
-    internal const DkmEvaluationFlags ValueFlags = DkmEvaluationFlags.TreatAsExpression;
+    internal static DkmEvaluationFlags EvaluationFlags(bool sideEffectFree) =>
+        DkmEvaluationFlags.TreatAsExpression | (sideEffectFree ? DkmEvaluationFlags.NoSideEffects : DkmEvaluationFlags.None);
 
-    private sealed class HitEvaluator : IDisposable
+    private sealed class HitEvaluator : ITracepointHitEvaluator, IDisposable
     {
         // The compiler of each source file, so a hit whose tracepoint is removed meanwhile can still be evaluated.
         private static readonly ConcurrentDictionary<string, DkmCompilerId> Compilers = new(StringComparer.OrdinalIgnoreCase);
@@ -81,22 +98,18 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         private readonly DkmThread thread;
         private readonly DkmStackWalkFrame frame;
         private readonly DkmInspectionSession session;
-        private readonly DkmInspectionContext context;
         private readonly DkmLanguage language;
+        private DkmInspectionContext? checkContext;
+        private DkmInspectionContext? realContext;
         private string[]? stack;
 
         internal HitEvaluator(DkmBoundBreakpoint breakpoint, DkmThread thread, string documentName)
         {
             this.thread = thread;
             frame = thread.GetTopStackFrame();
+            if (frame.RuntimeInstance is null) throw new InvalidOperationException("The tracepoint frame cannot be inspected.");
             language = DkmLanguage.Create(string.Empty, Compiler(breakpoint, documentName));
             session = DkmInspectionSession.Create(thread.Process, null);
-            try
-            {
-                context = DkmInspectionContext.Create(session, frame.RuntimeInstance ?? throw new InvalidOperationException("The tracepoint frame cannot be inspected."), thread, 2000,
-                    ValueFlags, DkmFuncEvalFlags.None, 10, language, null);
-            }
-            catch { session.Close(); throw; }
         }
 
         private static DkmCompilerId Compiler(DkmBoundBreakpoint breakpoint, string documentName)
@@ -105,12 +118,39 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
             catch (ObjectDisposedException) when (Compilers.ContainsKey(documentName)) { return Compilers[documentName]; }
         }
 
-        internal string Evaluate(string text)
+        // Side-effect-free classification. The debugger refuses an increment, assignment or call
+        // instead of running it, and simulates other writes without keeping them, so a checked
+        // value can differ from the program's: it only decides the route and is never shown.
+        public TracepointCheck Check(string text, out bool steady)
         {
-            var expression = DkmLanguageExpression.Create(language, ValueFlags, text, null);
+            var result = EvaluateOnce(text, sideEffectFree: true);
+            var check = TracepointValueFallback.Classify(result.Value, result.Type, result.Failure, result.Refused);
+            steady = check == TracepointCheck.Show && TracepointValueFallback.IsSteadyType(result.Type);
+            return check;
+        }
+
+        // The value shown for the hit.
+        public TracepointEvaluation Evaluate(string text)
+        {
+            var result = EvaluateOnce(text, sideEffectFree: false);
+            return new(result.Value, result.Failure, TracepointValueFallback.NeedsVisualStudioAfterRun(result.Value, result.Type, result.Failure));
+        }
+
+        private DkmInspectionContext Context(bool sideEffectFree)
+        {
+            ref var context = ref sideEffectFree ? ref checkContext : ref realContext;
+            return context ??= DkmInspectionContext.Create(session, frame.RuntimeInstance!, thread, 2000,
+                EvaluationFlags(sideEffectFree), DkmFuncEvalFlags.None, 10, language, null);
+        }
+
+        private (string? Value, string? Type, string? Failure, bool Refused) EvaluateOnce(string text, bool sideEffectFree)
+        {
+            var context = Context(sideEffectFree);
+            var expression = DkmLanguageExpression.Create(language, EvaluationFlags(sideEffectFree), text, null);
             try
             {
-                string? value = null, failure = null;
+                string? value = null, type = null, failure = null;
+                var refused = false;
                 var work = DkmWorkList.Create(null);
                 context.EvaluateExpression(work, expression, frame, result =>
                 {
@@ -119,6 +159,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
                         if (result.ResultObject is DkmSuccessEvaluationResult success)
                         {
                             value = success.Value;
+                            type = success.Type;
                             // The display of a long string is shortened; a message records it in full.
                             if ((success.Flags & DkmEvaluationResultFlags.RawString) != 0 && TracepointStringDisplay.IsShortened(value))
                             {
@@ -130,14 +171,20 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
                                 catch (DkmException) { /* keep the shortened display */ }
                             }
                         }
-                        else failure = (result.ResultObject as DkmFailedEvaluationResult)?.ErrorMessage ??
-                            "Expression evaluation failed (0x" + result.ErrorCode.ToString("X8", CultureInfo.InvariantCulture) + ").";
+                        else if (result.ResultObject is DkmFailedEvaluationResult failed)
+                        {
+                            failure = failed.ErrorMessage ??
+                                "Expression evaluation failed (0x" + result.ErrorCode.ToString("X8", CultureInfo.InvariantCulture) + ").";
+                            // The side-effect-free check marks a refused increment, assignment or call
+                            // this way, in every display language.
+                            refused = (failed.Flags & DkmEvaluationResultFlags.SideEffect) != 0;
+                        }
+                        else failure = "Expression evaluation failed (0x" + result.ErrorCode.ToString("X8", CultureInfo.InvariantCulture) + ").";
                     }
                     finally { result.ResultObject?.Close(); }
                 });
                 work.Execute();
-                if (failure is not null || value is null) throw new InvalidOperationException(failure ?? "Expression evaluation did not complete.");
-                return value;
+                return value is null && failure is null ? (null, null, "Expression evaluation did not complete.", false) : (value, type, failure, refused);
             }
             finally { expression.Close(); }
         }
@@ -146,7 +193,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         {
             string? name = null;
             var work = DkmWorkList.Create(null);
-            context.GetFrameName(work, target, DkmVariableInfoFlags.Names, result => name = result.FrameName);
+            Context(sideEffectFree: true).GetFrameName(work, target, DkmVariableInfoFlags.Names, result => name = result.FrameName);
             work.Execute();
             return name ?? "<unavailable>";
         }
@@ -170,7 +217,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
             finally { walker.Close(); }
         }
 
-        internal string Keyword(string keyword)
+        public string Keyword(string keyword)
         {
             switch (keyword)
             {

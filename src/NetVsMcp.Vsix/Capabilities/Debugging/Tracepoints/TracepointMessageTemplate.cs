@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace NetVsMcp.Vsix.Capabilities.Debugging.Tracepoints;
 
@@ -72,6 +74,25 @@ internal static class TracepointMessageTemplate
         return result;
     }
 
+    // Whether a text can be the message with its values filled in: it holds the fixed words in order.
+    // VS treats escapes its own way, so braces, backslashes and what follows a dollar sign do not count.
+    internal static bool Fits(string message, string text)
+    {
+        IReadOnlyList<TracepointMessagePart> parts;
+        try { parts = Parse(message); }
+        catch (FormatException) { return true; }
+        var words = parts.Where(p => !p.Expression && !p.Keyword)
+            .SelectMany(p => Regex.Split(p.Text, @"\$\w*|[\\{}\s]+")).Where(w => w.Length > 0);
+        var from = 0;
+        foreach (var word in words)
+        {
+            var at = text.IndexOf(word, from, StringComparison.Ordinal);
+            if (at < 0) return false;
+            from = at + word.Length;
+        }
+        return true;
+    }
+
     internal static string Render(IReadOnlyList<TracepointMessagePart> parts, Func<string, string> evaluate,
         Func<string, string> keyword, out string? error)
     {
@@ -82,7 +103,8 @@ internal static class TracepointMessageTemplate
             try { text.Append(part.Expression ? evaluate(part.Text) : part.Keyword ? keyword(part.Text) : part.Text); }
             catch (Exception ex)
             {
-                // A failed evaluation is never retried: it may already have performed a side effect.
+                // A failed evaluation is not retried here. The caller may leave the whole hit to
+                // Visual Studio's own evaluation instead (see TracepointConcordObserver).
                 failures.Add(ex.Message); text.Append("<error: ").Append(ex.Message).Append('>');
             }
         }
