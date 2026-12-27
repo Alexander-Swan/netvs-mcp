@@ -349,6 +349,22 @@ public sealed class TracepointResultsStoreTests
         Assert.Equal("unavailable", store.Read(new()).CollectionStatus);
     }
 
+    [Fact]
+    public void HitFailuresAreReportedUntilTheNextSession()
+    {
+        var store = new TracepointResultsStore();
+        store.BeginCollection();
+        Assert.Null(store.Read(new()).CollectionError);
+        store.ReportHitFailure("first");
+        store.ReportHitFailure("second");
+        store.BeginCollection();
+        store.EndCollection();
+        Assert.StartsWith("2 breakpoint hit(s)", store.Read(new()).CollectionError);
+        Assert.EndsWith("Last error: second", store.Read(new()).CollectionError);
+        store.BeginCollection();
+        Assert.Null(store.Read(new()).CollectionError);
+    }
+
     private static string[] Messages(string path) => System.IO.File.ReadAllLines(path)
         .Select(line => System.Text.Json.JsonDocument.Parse(line).RootElement.GetProperty("message").GetString()!).ToArray();
 }

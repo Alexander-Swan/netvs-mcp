@@ -27,6 +27,18 @@ internal sealed class TracepointResultsStore
     private readonly Dictionary<string, Task> drains = new(StringComparer.OrdinalIgnoreCase);
     private bool filesClosed;
     private readonly HashSet<string> dumpPaths = new(StringComparer.OrdinalIgnoreCase);
+    private int hitFailures;
+    private string? lastHitFailure;
+
+    // The hit has no record, or an incomplete one. Readers learn it from collectionError.
+    internal void ReportHitFailure(string error)
+    {
+        lock (gate)
+        {
+            hitFailures++;
+            lastHitFailure = error;
+        }
+    }
 
     // Collection follows the debugging session: it starts with a run and returns to waiting when
     // the session ends. "unavailable" (collection detached) is never replaced here.
@@ -35,6 +47,11 @@ internal sealed class TracepointResultsStore
         lock (gate)
         {
             filesClosed = false;
+            if (ended)
+            {
+                hitFailures = 0;
+                lastHitFailure = null;
+            }
             ended = false;
             if (Status == WaitingForDebugger) Status = Collecting;
         }
@@ -192,6 +209,14 @@ internal sealed class TracepointResultsStore
         (file is null || string.Equals(file, record.File, StringComparison.OrdinalIgnoreCase)) &&
         (!line.HasValue || line == record.Line);
 
+    private string? CollectionError()
+    {
+        var hitError = hitFailures == 0 ? null
+            : hitFailures + " breakpoint hit(s) could not be processed, so tracepoint records may be missing. Last error: " + lastHitFailure;
+        var errors = new[] { sourceError, Volatile.Read(ref fileError), hitError }.Where(e => e is not null).ToArray();
+        return errors.Length == 0 ? null : string.Join(" ", errors);
+    }
+
     internal TracepointResultsClearResult Clear(TracepointResultsClearRequest request)
     {
         lock (gate)
@@ -226,7 +251,7 @@ internal sealed class TracepointResultsStore
                 "Records retain their captured name, group and location after breakpoint removal. " +
                 "Sequence numbers cover this VS instance; truncation conservatively reports session-wide cleanup. " +
                 "Empty results do not prove no hits.",
-                request.GroupName, records.Count, selected.Length, CollectionError: sourceError is null ? Volatile.Read(ref fileError) : sourceError + " " + Volatile.Read(ref fileError));
+                request.GroupName, records.Count, selected.Length, CollectionError: CollectionError());
         }
     }
 }

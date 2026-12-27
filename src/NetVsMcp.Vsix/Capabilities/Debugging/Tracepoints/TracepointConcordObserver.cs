@@ -25,6 +25,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         {
             // Observer failures must never escape into the debugger's event dispatcher.
             System.Diagnostics.Trace.WriteLine("NetVsMcp: tracepoint collection failed: " + ex.Message);
+            TracepointCollectionBridge.Current?.Store.ReportHitFailure(ex.Message);
         }
     }
 
