@@ -234,4 +234,100 @@ public sealed class TracepointResultsStoreTests
         Assert.Contains("\"groupName\":\"pricing\"", line);
         Assert.DoesNotContain("\"Message\"", line);
     }
+
+    // Regression (review): a retained "pricing" record was not dumped for the "PRICING" source,
+    // although tracepoint_remove and tracepoint_data match groups case-insensitively.
+    [Fact]
+    public async Task DumpMatchesGroupsCaseInsensitively()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            store.Capture(A, "retained", 1, 1, 1);
+            Assert.Equal(1, (await store.DumpAsync(new[] { A with { GroupName = "PRICING" } }, path, default)).Records);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    // Regression: removing one group with a dump exported every retained record whose point had
+    // the same VS name ("Program.cs, line 119 character 9"), including other groups' records.
+    [Fact]
+    public async Task DumpExportsOnlyTheRemovedGroupsRecordsAtASharedName()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            var earlier = A with { GroupName = "earlier" };
+            var ungrouped = A with { GroupName = null };
+            store.Capture(earlier, "earlier", 1, 1, 1);
+            store.Capture(ungrouped, "ungrouped", 1, 1, 1);
+            store.Capture(A, "removed", 1, 1, 1);
+            var dump = await store.DumpAsync(new[] { A }, path, default);
+            Assert.Equal(1, dump.Records);
+            Assert.Contains("\"removed\"", Assert.Single(System.IO.File.ReadAllLines(path)));
+            System.IO.File.WriteAllText(path, string.Empty);
+            Assert.Equal(1, (await store.DumpAsync(new[] { ungrouped }, path, default)).Records);
+            Assert.Contains("\"ungrouped\"", Assert.Single(System.IO.File.ReadAllLines(path)));
+            Assert.Equal(3, store.Read(new()).RetainedRecords);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    // A dump is a snapshot: hits that arrive while it is written stay in memory and are named by ThroughSequence.
+    [Fact]
+    public async Task DumpDuringHitsWritesExactlyTheRecordsUpToItsCutoff()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            for (var i = 0; i < 5_000; i++) store.Capture(A, i.ToString(), 1, 1, 1);
+            using var stop = new System.Threading.CancellationTokenSource();
+            var hits = Task.Run(() => { for (var i = 5_000; !stop.IsCancellationRequested && i < 200_000; i++) store.Capture(A, i.ToString(), 1, 1, 1); });
+            var dump = await store.DumpAsync(new[] { A }, path, default);
+            stop.Cancel();
+            await hits;
+            Assert.Equal(dump.ThroughSequence, dump.Records);
+            Assert.Equal(Enumerable.Range(0, dump.Records).Select(i => i.ToString()), Messages(path));
+            Assert.True(store.Read(new()).RetainedRecords >= dump.Records);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    // Cancelling keeps every record in memory, leaves only whole lines, and frees the destination.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelledDumpKeepsRecordsAndLeavesNoPartialLine(bool beforeStart)
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            var store = new TracepointResultsStore();
+            for (var i = 0; i < 50_000; i++) store.Capture(A, i.ToString(), 1, 1, 1);
+            using var cancel = new System.Threading.CancellationTokenSource();
+            if (beforeStart) cancel.Cancel();
+            var dump = store.DumpAsync(new[] { A }, path, cancel.Token);
+            if (!beforeStart)
+            {
+                var end = DateTime.UtcNow.AddSeconds(10);
+                while (new System.IO.FileInfo(path).Length == 0 && DateTime.UtcNow < end) await Task.Delay(1);
+                cancel.Cancel();
+            }
+            await Task.WhenAny(dump);
+            Assert.True(dump.IsCanceled);
+            var lines = Messages(path);
+            Assert.Equal(beforeStart, lines.Length == 0);
+            Assert.True(lines.Length < 50_000);
+            Assert.Equal(Enumerable.Range(0, lines.Length).Select(i => i.ToString()), lines);
+            Assert.Equal(50_000, store.Read(new()).RetainedRecords);
+            Assert.Equal(50_000, (await store.DumpAsync(new[] { A }, path, default)).Records);
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    private static string[] Messages(string path) => System.IO.File.ReadAllLines(path)
+        .Select(line => System.Text.Json.JsonDocument.Parse(line).RootElement.GetProperty("message").GetString()!).ToArray();
 }

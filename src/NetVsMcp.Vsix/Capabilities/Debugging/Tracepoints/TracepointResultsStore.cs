@@ -52,9 +52,11 @@ internal sealed class TracepointResultsStore
         string path, CancellationToken cancellationToken)
     {
         path = NormalizeOutputPath(path);
-        var selected = new HashSet<(string Name, string File, int Line)>(memorySources
+        // VS names a point after its location, so points of other groups at the same line, removed
+        // earlier but with retained records, share the name. The group tells their records apart.
+        var selected = new HashSet<(string Name, string Group, string File, int Line)>(memorySources
             .Where(source => source.FilePath is null)
-            .Select(source => (source.Name, NormalizePath(source.File), source.Line)));
+            .Select(source => (source.Name, NormalizeGroup(source.GroupName), NormalizePath(source.File), source.Line)));
         TracepointRecord[] snapshot;
         long through;
         lock (gate)
@@ -63,7 +65,7 @@ internal sealed class TracepointResultsStore
                 drains.TryGetValue(path, out var drain) && !drain.IsCompleted || !dumpPaths.Add(path))
                 throw new InvalidOperationException("Dump destination is in use by a tracepoint writer or another dump. Choose a separate file.");
             snapshot = records.Where(record => record.Name is not null && record.File is not null && record.Line.HasValue &&
-                selected.Contains((record.Name, NormalizePath(record.File), record.Line.Value))).ToArray();
+                selected.Contains((record.Name, NormalizeGroup(record.GroupName), NormalizePath(record.File), record.Line.Value))).ToArray();
             through = sequence;
         }
         try
@@ -100,6 +102,8 @@ internal sealed class TracepointResultsStore
     internal string Status { get; private set; } = "waitingForDebugger";
 
     private static string NormalizePath(string file) => file.Replace('\\', '/').ToUpperInvariant();
+    // Groups match case-insensitively everywhere, as in tracepoint_remove and tracepoint_data.
+    private static string NormalizeGroup(string? group) => (group ?? string.Empty).ToUpperInvariant();
 
     internal void SetSources(IEnumerable<TracepointSource> current, IEnumerable<(string File, int Line)> overlapping)
     {
