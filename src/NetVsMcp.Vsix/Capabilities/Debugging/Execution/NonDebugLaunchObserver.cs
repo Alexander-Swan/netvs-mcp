@@ -26,7 +26,9 @@ internal static class NonDebugLaunchObserver
             {
                 try
                 {
-                    var project = dte.Solution.Projects.Item(name);
+                    // Projects.Item resolves only top-level projects; startup projects can sit in solution folders.
+                    var project = FindProject(dte.Solution.Projects, name!);
+                    if (project is null) continue;
                     var configuration = project.ConfigurationManager.ActiveConfiguration;
                     string? Property(string key)
                     {
@@ -48,6 +50,36 @@ internal static class NonDebugLaunchObserver
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException) { }
         return paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static Project? FindProject(EnvDTE.Projects projects, string uniqueName)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        foreach (Project project in projects)
+        {
+            var found = FindProject(project, uniqueName);
+            if (found is not null) return found;
+        }
+        return null;
+    }
+
+    private static Project? FindProject(Project project, string uniqueName)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (project.Kind != EnvDTE80.ProjectKinds.vsProjectKindSolutionFolder)
+        {
+            string? candidate;
+            try { candidate = project.UniqueName; }
+            catch (Exception ex) when (ex is NotImplementedException or System.Runtime.InteropServices.COMException) { return null; }
+            return string.Equals(candidate, uniqueName, StringComparison.OrdinalIgnoreCase) ? project : null;
+        }
+        foreach (ProjectItem item in project.ProjectItems)
+        {
+            if (item.SubProject is null) continue;
+            var found = FindProject(item.SubProject, uniqueName);
+            if (found is not null) return found;
+        }
+        return null;
     }
 
     internal static HashSet<int> ProcessIds()
