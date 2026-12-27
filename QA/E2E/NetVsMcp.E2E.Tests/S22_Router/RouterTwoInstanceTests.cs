@@ -1,0 +1,81 @@
+﻿using NetVsMcp.E2E.Infrastructure.Tools;
+
+namespace NetVsMcp.E2E.Tests.S22_Router;
+
+/// <summary>Router handoff and settings with two instances.</summary>
+public sealed class RouterTwoInstanceTests(RunFixture fixture) : QaSuite(fixture)
+{
+    private const string FiveInstances =
+        "It starts nine Visual Studio instances and moves the router role under load. S22-001 and S22-003 share it.";
+
+    /// <summary>No wrong routing, lost state, hangs or growth beyond budgets.</summary>
+    /// <remarks>Verified by: Analyze-Reliability.ps1 output.</remarks>
+    [QaCase("S22-001", "Sequential and 80 overlapping master transfers", Priority.P1, Fixture.Multi,
+        SlowBecause = FiveInstances)]
+    public Task SequentialAnd80OverlappingMasterTransfers() => Contract(async test =>
+    {
+        try
+        {
+            var target = await RouterCampaign.FunctionalTargetAsync(test.Run);
+            await new RouterCampaign(test, target).TransferTheRole();
+        }
+        finally
+        {
+            await new RouterSteps(test).EndAsync();
+        }
+    });
+
+    /// <summary>No wrong routing, lost state, hangs or growth beyond budgets.</summary>
+    /// <remarks>Verified by: Analyze-Reliability.ps1 output.</remarks>
+    [QaCase("S22-003", "Join during churn and staggered exits", Priority.P1, Fixture.Multi,
+        SlowBecause = FiveInstances)]
+    public Task JoinDuringChurnAndStaggeredExits() => Contract(async test =>
+    {
+        try
+        {
+            await new RouterCampaign(test, RouterCampaign.OwnTarget(test.Run)).JoinAndLeaveDuringChurn();
+        }
+        finally
+        {
+            await new RouterSteps(test).EndAsync();
+        }
+    });
+
+    /// <summary>Every numbered assertion holds and original settings/ownership are restored.</summary>
+    /// <remarks>
+    /// Verified by: Recorded listener/PID identities, UI screenshots, settings before/after, logs and cleanup receipt.
+    /// </remarks>
+    [QaCase("S22-006", "Manual router handoff from status menu and management header", Priority.P1, Fixture.Multi)]
+    public Task ManualRouterHandoffFromStatusMenuAndManagementHeader() => Contract(async test =>
+    {
+        var router = new RouterSteps(test);
+
+        try
+        {
+            await router.HandOffFromTheInterface();
+        }
+        finally
+        {
+            await router.EndAsync();
+        }
+    });
+
+    /// <summary>Every numbered assertion holds and original settings/ownership are restored.</summary>
+    /// <remarks>
+    /// Verified by: Recorded listener/PID identities, UI screenshots, settings before/after, logs and cleanup receipt.
+    /// </remarks>
+    [QaCase("S22-007", "Live settings validation, rollback and panel recovery", Priority.P1, Fixture.Multi)]
+    public Task LiveSettingsValidationRollbackAndPanelRecovery() => Contract(async test =>
+    {
+        var router = new RouterSteps(test);
+
+        try
+        {
+            await router.ChangeSettings();
+        }
+        finally
+        {
+            await router.EndAsync();
+        }
+    });
+}

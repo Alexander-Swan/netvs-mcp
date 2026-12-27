@@ -1,0 +1,2 @@
+# Sample programs inside the tests keep the line ends of their source file, so Git must not convert them.
+NetVsMcp.E2E.*/**/*.cs -text

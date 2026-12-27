@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Release build of the extension. It shares its port with your own Visual Studio, so close that first. The test
+  Visual Studio closes after the run for the same reason.
+-->
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <NETVSMCP_E2E_ROOT_SUFFIX>NetVsMcpFaultsQa</NETVSMCP_E2E_ROOT_SUFFIX>
+      <NETVSMCP_E2E_CONFIGURATION>Release</NETVSMCP_E2E_CONFIGURATION>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

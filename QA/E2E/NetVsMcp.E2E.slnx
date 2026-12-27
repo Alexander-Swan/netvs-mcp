@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/Documentation/">
+    <File Path="README.md" />
+    <File Path="NetVsMcp.E2E.Tests/README.md" />
+  </Folder>
+  <Project Path="NetVsMcp.E2E.Tests/NetVsMcp.E2E.Tests.csproj" />
+  <Project Path="NetVsMcp.E2E.Infrastructure/NetVsMcp.E2E.Infrastructure.csproj" />
+  <Project Path="NetVsMcp.E2E.Infrastructure.Tests/NetVsMcp.E2E.Infrastructure.Tests.csproj" />
+</Solution>

@@ -117,3 +117,9 @@ dotnet test .\tests\NetVsMcp.Vsix.Tests\NetVsMcp.Vsix.Tests.csproj --no-build
 ```
 
 Port **5051 is for contributors only**, used by Debug builds. Normal users use the Release default, **5050**. The configurations have separate pipes, ownership, and analytics. See [contributor setup](docs/SETUP.md#build-from-source). Build and load the VSIX to run the current architecture; no separate broker launch is required.
+
+## Live tests
+
+[`QA/E2E/NetVsMcp.E2E.Tests`](QA/E2E/NetVsMcp.E2E.Tests/README.md) starts a real Visual Studio with the extension, calls its tools and checks what they did. Its README explains how to run, filter and add tests. The project is not part of `NetVsMcp.slnx`.
+
+Their fixture projects, the rules for a run and a description of every test are in [`QA/`](QA/README.md).

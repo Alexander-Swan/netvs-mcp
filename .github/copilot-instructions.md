@@ -1,7 +1,5 @@
 # GitHub Copilot Instructions
 
-This repository includes agent-neutral debugging guidance in `AGENTS.md`.
+Follow the repository-agent instructions in `AGENTS.md`. For Visual Studio tool use, obtain client-facing guidance through `netvs_get_best_practices`; those guides are product assets.
 
-For Visual Studio debugging through NetVsMcp, follow the canonical guide:
-
-- `.agents/skills/debug-visual-studio.md`
+For QA, `QA/README.md` and `QA/RUNBOOK.md` are the sole active authority. Do not substitute retired scripts when it is unavailable.

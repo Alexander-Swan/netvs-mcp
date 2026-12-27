@@ -25,6 +25,7 @@ QA/*
 !QA/README.md
 !QA/RUNBOOK.md
 !QA/FIXTURES.md
+!QA/E2E/
 !QA/fixtures/
 !QA/specifications/
 !QA/smoke/

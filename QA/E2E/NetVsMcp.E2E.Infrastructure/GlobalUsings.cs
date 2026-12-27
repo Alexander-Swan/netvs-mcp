@@ -1,0 +1,12 @@
+global using System.Diagnostics;
+global using System.Globalization;
+global using System.Text;
+global using System.Text.RegularExpressions;
+global using NetVsMcp.E2E.Infrastructure.Checks;
+global using NetVsMcp.E2E.Infrastructure.Fixtures;
+global using NetVsMcp.E2E.Infrastructure.IndependentChecks;
+global using NetVsMcp.E2E.Infrastructure.Mcp;
+global using NetVsMcp.E2E.Infrastructure.Running;
+global using NetVsMcp.E2E.Infrastructure.Scenarios;
+global using NetVsMcp.E2E.Infrastructure.Steps;
+global using NetVsMcp.E2E.Infrastructure.VisualStudio;

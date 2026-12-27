@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Debug build of the extension. Test Explorer uses this file by itself. -->
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <NETVSMCP_E2E_KEEP_VS>1</NETVSMCP_E2E_KEEP_VS>
+      <NETVSMCP_E2E_ROOT_SUFFIX>NetVsMcpFaultsQa</NETVSMCP_E2E_ROOT_SUFFIX>
+      <NETVSMCP_E2E_CONFIGURATION>Debug</NETVSMCP_E2E_CONFIGURATION>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

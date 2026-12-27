@@ -17,3 +17,7 @@ Key behavior:
 - Prefer explicit `sessionId` or `solutionPath` routing when more than one Visual Studio instance is open.
 - Confirm before stopping, terminating, or broadly removing breakpoints unless the user explicitly asked for that action.
 - When finished, deactivate or remove breakpoints created for the investigation and continue execution if the debuggee is paused.
+
+## Quality Assurance
+
+The live tests are the C# project `QA/E2E/NetVsMcp.E2E.Tests`, built on the library `QA/E2E/NetVsMcp.E2E.Infrastructure`, which has its own tests in `QA/E2E/NetVsMcp.E2E.Infrastructure.Tests`; `QA/E2E/README.md` describes their structure and the `README.md` of the first explains how to run, filter and add tests. `QA/` also holds their fixtures and qualification drivers and the rules for a run: read `QA/README.md` and `QA/RUNBOOK.md` first. `QA/` is the sole source of active QA procedures, case definitions and acceptance rules. Skills and legacy paths only redirect there. The former Python and PowerShell runners were removed; do not restore them.
