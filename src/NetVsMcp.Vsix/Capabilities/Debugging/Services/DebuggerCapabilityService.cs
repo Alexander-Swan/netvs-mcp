@@ -1491,6 +1491,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         exceptions.Clear();
+        tracepointResults.EndCollection();
         _ = tracepointResults.FlushFilesAsync();
         RecordExecutionEvent("dbgDesignMode");
     }

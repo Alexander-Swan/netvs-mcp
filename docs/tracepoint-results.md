@@ -20,7 +20,7 @@ Omit selectors to read the whole VS session, or supply exactly one of:
 
 Metadata is captured at the hit and remains readable after breakpoint removal. Later group edits do not relabel historical records. Pass `nextSequence` as `afterSequence` for subsequent pages/hits. Default page size is 100; maximum 500. Reads do not consume records or evaluate expressions again. Sequence numbers span debug restarts and reset when VS closes. Cursors ahead of a new collection are rejected.
 
-`collectionStatus` describes readiness: `waitingForDebugger`, `collecting`, or `unavailable`. `collectionError` explains unsupported/ambiguous source locations. Keep one enabled breakpoint at each collected source line; overlapping breakpoints are reported without guessing group attribution. Collection covers continuing source tracepoints; stopping breakpoints retain normal VS behavior. Empty results never prove no hits.
+`collectionStatus` describes readiness: `waitingForDebugger` (before a debugging session starts and again after it ends), `collecting`, or `unavailable`. `collectionError` explains unsupported/ambiguous source locations. Keep one enabled breakpoint at each collected source line; overlapping breakpoints are reported without guessing group attribution. Collection covers continuing source tracepoints; stopping breakpoints retain normal VS behavior. Empty results never prove no hits.
 
 ## Retention and cleanup
 

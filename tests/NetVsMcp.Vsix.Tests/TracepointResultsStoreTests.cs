@@ -328,6 +328,27 @@ public sealed class TracepointResultsStoreTests
         finally { System.IO.File.Delete(path); }
     }
 
+    // Regression: after the debugger stopped, collectionStatus still reported "collecting".
+    [Fact]
+    public void StatusFollowsTheDebuggingSessionAndKeepsUnavailable()
+    {
+        var store = Fixture();
+        Assert.Equal("waitingForDebugger", store.Read(new()).CollectionStatus);
+        store.SetStatus("collecting");
+        Assert.Equal("collecting", store.Read(new()).CollectionStatus);
+        store.EndCollection();
+        Assert.Equal("waitingForDebugger", store.Read(new()).CollectionStatus);
+        // A late hit or process notification after the end does not report collection again.
+        store.SetStatus("collecting");
+        Assert.Equal("waitingForDebugger", store.Read(new()).CollectionStatus);
+        store.BeginCollection();
+        Assert.Equal("collecting", store.Read(new()).CollectionStatus);
+        store.SetStatus("unavailable");
+        store.EndCollection();
+        store.BeginCollection();
+        Assert.Equal("unavailable", store.Read(new()).CollectionStatus);
+    }
+
     private static string[] Messages(string path) => System.IO.File.ReadAllLines(path)
         .Select(line => System.Text.Json.JsonDocument.Parse(line).RootElement.GetProperty("message").GetString()!).ToArray();
 }

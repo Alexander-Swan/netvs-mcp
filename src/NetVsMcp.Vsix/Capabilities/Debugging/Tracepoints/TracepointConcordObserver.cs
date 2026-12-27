@@ -15,7 +15,7 @@ namespace NetVsMcp.Vsix.Capabilities.Debugging.Tracepoints;
 public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotification, IDkmProcessCreateNotification
 {
     public void OnProcessCreate(DkmProcess process, DkmWorkList workList, DkmEventDescriptor eventDescriptor) =>
-        TracepointCollectionBridge.Current?.Store.SetStatus("collecting");
+        TracepointCollectionBridge.Current?.Store.SetStatus(TracepointResultsStore.Collecting);
 
     public void OnBoundBreakpointHit(DkmBoundBreakpoint breakpoint, DkmThread thread, bool hasException,
         DkmEventDescriptorS eventDescriptor)
@@ -38,7 +38,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         // Claim the action before doing any evaluations. Never fall back to VS's action afterward:
         // a getter or function may have executed even when its evaluation eventually reports an error.
         eventDescriptor.Suppress();
-        subscription.Store.SetStatus("collecting");
+        subscription.Store.SetStatus(TracepointResultsStore.Collecting);
         var generation = subscription.Generation();
         string message;
         string? error = null;

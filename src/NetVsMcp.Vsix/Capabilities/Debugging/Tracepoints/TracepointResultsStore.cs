@@ -28,7 +28,26 @@ internal sealed class TracepointResultsStore
     private bool filesClosed;
     private readonly HashSet<string> dumpPaths = new(StringComparer.OrdinalIgnoreCase);
 
-    internal void BeginCollection() { lock (gate) filesClosed = false; }
+    // Collection follows the debugging session: it starts with a run and returns to waiting when
+    // the session ends. "unavailable" (collection detached) is never replaced here.
+    internal void BeginCollection()
+    {
+        lock (gate)
+        {
+            filesClosed = false;
+            ended = false;
+            if (Status == WaitingForDebugger) Status = Collecting;
+        }
+    }
+
+    internal void EndCollection()
+    {
+        lock (gate)
+        {
+            ended = true;
+            if (Status == Collecting) Status = WaitingForDebugger;
+        }
+    }
 
     private static string NormalizeOutputPath(string path)
     {
@@ -99,7 +118,10 @@ internal sealed class TracepointResultsStore
         }
     }
 
-    internal string Status { get; private set; } = "waitingForDebugger";
+    internal const string WaitingForDebugger = "waitingForDebugger";
+    internal const string Collecting = "collecting";
+    private bool ended;
+    internal string Status { get; private set; } = WaitingForDebugger;
 
     private static string NormalizePath(string file) => file.Replace('\\', '/').ToUpperInvariant();
     // Groups match case-insensitively everywhere, as in tracepoint_remove and tracepoint_data.
@@ -124,7 +146,12 @@ internal sealed class TracepointResultsStore
         lock (gate) return sources.TryGetValue((NormalizePath(file), line), out var source) ? source : null;
     }
 
-    internal void SetStatus(string status) { lock (gate) Status = status; }
+    // A debugger notification that arrives after the session ended must not report collection again.
+    internal void SetStatus(string status)
+    {
+        lock (gate)
+            if (!(ended && status == Collecting)) Status = status;
+    }
 
     internal void Capture(TracepointSource source, string message, long? generation, int? processId, uint? threadId,
         string? evaluationError = null)

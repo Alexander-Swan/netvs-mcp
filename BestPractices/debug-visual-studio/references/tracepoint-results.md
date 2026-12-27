@@ -12,7 +12,7 @@ Select one group, file (optional line), or exact breakpoint name; omit selectors
 
 Pass `nextSequence` as `afterSequence` for the next page or later hits. `hasMore` means a retained backlog. Default page size is 100; maximum is 500. Reads do not consume records. Sequences persist across debug restarts but reset when VS closes.
 
-`collectionStatus` reports readiness; `collectionError` explains unavailable locations. Empty results never prove no hits. Keep one enabled breakpoint per collected source line; overlaps are reported without guessing message/group identity. Stopping breakpoints behave normally.
+`collectionStatus` reports readiness (`waitingForDebugger` before and after a debugging session); `collectionError` explains unavailable locations. Empty results never prove no hits. Keep one enabled breakpoint per collected source line; overlaps are reported without guessing message/group identity. Stopping breakpoints behave normally.
 
 The volatile buffer retains records until cleanup or VS closes, without an additional count/message-length limit. `retainedRecords`/`matchingRecords` report usage; `truncated` conservatively marks session-wide cleanup after the cursor. Clearing the Debug pane preserves these records.
 
