@@ -26,6 +26,9 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
     private readonly TestResultStore testResults = new();
     private readonly NetVsMcp.Contracts.Sessions.SessionEventBuffer? events;
 
+    /// <summary>Runs the attach to a test host, so that the debugger service knows what the session debugs.</summary>
+    internal Action<Action> AttachToTestHost { get; set; } = attach => attach();
+
     public SolutionCapabilityService(AsyncPackage package, NetVsMcp.Contracts.Sessions.SessionEventBuffer? events = null)
     {
         this.package = package;
@@ -609,7 +612,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
                     timeoutSeconds);
             }
 
-            AttachDebugger(localProcess);
+            AttachToTestHost(() => AttachDebugger(localProcess));
             attached = true;
             return new TestDebugResult(
                 true,

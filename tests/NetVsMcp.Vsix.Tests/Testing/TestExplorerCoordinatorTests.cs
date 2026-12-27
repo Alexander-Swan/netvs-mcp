@@ -79,6 +79,7 @@ public sealed class TestExplorerCoordinatorTests
         Assert.Equal("accepted", receipt.Outcome);
         Assert.Null(receipt.TestHostProcessId);
         Assert.True(service.IsActive);
+        Assert.True(service.IsDebugging);
         caller.Cancel(); // The accepted operation must survive its original RPC lifetime.
         Assert.Equal("running", service.Current(receipt.RunId)!.Outcome);
         Assert.Null(service.Current("unrelated-run"));

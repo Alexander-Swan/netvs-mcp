@@ -54,6 +54,11 @@ public sealed class NetVsMcpPackage : AsyncPackage
         buildService = new BuildCapabilityService(this, debuggerService.Events);
         await buildService.InitializeAsync(cancellationToken);
         debuggerService.BuildStartupProjects = buildService.BuildStartupProjectsAsync;
+        var solutionService = new SolutionCapabilityService(this, debuggerService.Events)
+        {
+            AttachToTestHost = debuggerService.StartByAttaching
+        };
+        debuggerService.IsDebuggingExplorerTest = () => solutionService.IsDebuggingExplorerTest;
         var capabilities = new VisualStudioCapabilityCatalog(
             new GeneralIdeCapabilityService(this),
             new EditorCapabilityService(this),
@@ -62,7 +67,7 @@ public sealed class NetVsMcpPackage : AsyncPackage
             buildService,
             debuggerService,
             new AutomationCapabilityService(this),
-            new SolutionCapabilityService(this, debuggerService.Events));
+            solutionService);
         var capabilityRpcTarget = new VisualStudioCapabilityRpcTarget(capabilities, snapshotProvider);
         var notification = new RouterConnectionNotification();
         await LegacyBrokerMigration.RunAsync(cancellationToken);

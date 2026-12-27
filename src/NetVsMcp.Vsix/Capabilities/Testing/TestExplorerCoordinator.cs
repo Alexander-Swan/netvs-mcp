@@ -12,14 +12,16 @@ namespace NetVsMcp.Vsix.Capabilities.Testing;
 
 internal sealed class TestExplorerCoordinator(ITestExplorerAdapter adapter, TestResultStore results, SessionEventBuffer? events)
 {
-    private sealed class Run(string id, CancellationTokenSource cancellation)
+    private sealed class Run(string id, bool debug, CancellationTokenSource cancellation)
     {
+        internal readonly bool Debug = debug;
         internal readonly string Id = id;
         internal readonly CancellationTokenSource Cancellation = cancellation;
     }
     private readonly object gate = new();
     private Run? active;
     internal bool IsActive { get { lock (gate) return active is not null; } }
+    internal bool IsDebugging { get { lock (gate) return active?.Debug == true; } }
 
     internal async Task<TestOperationResult> DiscoverAsync(TestExplorerRequest request, CancellationToken ct)
     {
@@ -33,13 +35,13 @@ internal sealed class TestExplorerCoordinator(ITestExplorerAdapter adapter, Test
     }
 
     internal Task<TestOperationResult> RunAsync(TestExplorerRequest request, string sourceScope, CancellationToken ct) =>
-        ExecuteAsync(request, sourceScope, false, Reserve(request, ct));
+        ExecuteAsync(request, sourceScope, false, Reserve(request, false, ct));
 
     internal async Task<NetVsMcp.Contracts.Projects.TestDebugResult> DebugAsync(TestExplorerRequest request, string sourceScope, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Filter)) throw new ArgumentException("Test Explorer debug requires an exact native test ID or fully qualified name.");
         ct.ThrowIfCancellationRequested();
-        var run = Reserve(request, CancellationToken.None);
+        var run = Reserve(request, true, CancellationToken.None);
         using var preparing = ct.Register(() => Cancel(run.Id));
         // Retain completion independently of the short debug handoff. Exceptions are
         // observed here; failed submission is never reported as an attachment.
@@ -68,7 +70,7 @@ internal sealed class TestExplorerCoordinator(ITestExplorerAdapter adapter, Test
                 "test-explorer", run.Id, run.Cancellation.IsCancellationRequested ? "cancelRequested" : "running") : null;
     }
 
-    private Run Reserve(TestExplorerRequest request, CancellationToken ct)
+    private Run Reserve(TestExplorerRequest request, bool debug, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         RequireProject(request.ProjectName);
@@ -77,7 +79,7 @@ internal sealed class TestExplorerCoordinator(ITestExplorerAdapter adapter, Test
         {
             if (active is not null) throw new InvalidOperationException("An owned Test Explorer run is still active; it was not replaced.");
             if (results.Get(request.RunId) is not null) throw new ArgumentException("This runId is already retained; it was not executed again.");
-            return active = new(request.RunId!, CancellationTokenSource.CreateLinkedTokenSource(ct));
+            return active = new(request.RunId!, debug, CancellationTokenSource.CreateLinkedTokenSource(ct));
         }
     }
 

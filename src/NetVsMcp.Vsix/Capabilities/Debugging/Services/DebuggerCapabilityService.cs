@@ -240,6 +240,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var debugger = await GetDebuggerAsync();
 
         if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode) return await StartAsync(build: null, cancellationToken);
+        EnsureRestartRunsTheSameProgram();
         var dte = await GetDteAsync();
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var generation = execution.ObservedState().Generation.GetValueOrDefault();
@@ -1031,7 +1032,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var process = matches[0];
         try
         {
-            var state = await ExecuteAsync(debugger, () => { ThreadHelper.ThrowIfNotOnUIThread(); process.Attach(); },
+            var state = await ExecuteAsync(debugger, () => { ThreadHelper.ThrowIfNotOnUIThread(); StartByAttaching(() => { ThreadHelper.ThrowIfNotOnUIThread(); process.Attach(); }); },
                 waitForStop: false, newSession: true, cancellationToken);
             return new DebugAttachResult(true, null, DebuggedProcessInfo.FromProcess(process), state);
         }
@@ -1112,8 +1113,12 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var state = await ExecuteAsync(debugger, () =>
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            if (!string.IsNullOrWhiteSpace(request.Engine)) process.Attach2(request.Engine);
-            else process.Attach2(Type.Missing);
+            StartByAttaching(() =>
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                if (!string.IsNullOrWhiteSpace(request.Engine)) process.Attach2(request.Engine);
+                else process.Attach2(Type.Missing);
+            });
         }, waitForStop: false, newSession: true, cancellationToken);
 
         return new DebugAttachResult(true, null, DebuggedProcessInfo.FromProcess(process, transport.Name), state);
@@ -1502,6 +1507,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         tracepointResults.AbandonVisualStudioMessages(null);
         tracepointResults.EndCollection();
         _ = tracepointResults.FlushFilesAsync();
+        startedByAttaching = false;
         RecordExecutionEvent("dbgDesignMode");
     }
 

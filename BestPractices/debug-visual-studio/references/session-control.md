@@ -27,4 +27,6 @@ debug_stop({ "sessionId": "..." })
 
 Use `debug_wait_for_break` when you need an immediate debugger snapshot such as call stack, locals, or watches.
 
+`debug_restart` always starts the startup project, so it refuses a session that `debug_attach` or `test_debug` started: call `debug_stop`, then attach or debug the test again.
+
 Confirm before `debug_stop` unless stopping was explicitly requested.

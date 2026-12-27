@@ -14,6 +14,7 @@ internal sealed partial class SolutionCapabilityService
     private Task<TestExplorerCoordinator>? explorer;
     private volatile TestExplorerCoordinator? explorerInstance;
     internal string ExplorerStatus => explorerInstance is null ? "requiresProbe" : "availableWhenTestExplorerReady";
+    internal bool IsDebuggingExplorerTest => explorerInstance?.IsDebugging == true;
     private void EnsureNoExplorerRun()
     {
         if (explorerInstance?.IsActive == true)
