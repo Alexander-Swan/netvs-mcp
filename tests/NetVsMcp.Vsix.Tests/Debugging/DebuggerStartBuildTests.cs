@@ -79,23 +79,32 @@ public sealed class DebuggerStartBuildTests
         Assert.Equal(0, fixture.GoCalls);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task RestartAndContinuingAPausedProgramDoNotBuild(bool restart)
+    [Fact]
+    public async Task RestartReturnsTheErrorsOfAFailedBuildAndStartsNothing()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        using var fixture = new DebuggerIntegrationFixture();
+        fixture.Service.BuildStartupProjects = _ => Task.FromResult<BuildDiagnosticsCapture?>(Failed);
+
+        var result = await fixture.Service.RestartAsync(CancellationToken.None);
+
+        Assert.Equal(1, fixture.StopCalls);
+        Assert.Equal(0, fixture.GoCalls);
+        Assert.Same(Failed, result.BuildErrors);
+    }
+
+    [Fact]
+    public async Task ContinuingAPausedProgramDoesNotBuild()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         using var fixture = new DebuggerIntegrationFixture();
         fixture.OnGo = fixture.HitTarget;
-        fixture.OnRestart = () => { fixture.EndSession(); fixture.HitTarget(); };
         var builds = 0;
         fixture.Service.BuildStartupProjects = _ => { builds++; return Task.FromResult<BuildDiagnosticsCapture?>(Failed); };
 
-        _ = restart
-            ? await fixture.Service.RestartAsync(CancellationToken.None)
-            : await fixture.Service.StartAsync(CancellationToken.None);
+        await fixture.Service.StartAsync(CancellationToken.None);
 
         Assert.Equal(0, builds);
-        Assert.Equal(1, fixture.GoCalls + fixture.RestartCalls);
+        Assert.Equal(1, fixture.GoCalls);
     }
 }

@@ -14,7 +14,7 @@ debug_stop({ "sessionId": "..." })
 
 `dbgDesignMode` means no active debuggee. `dbgRunMode` means running. `dbgBreakMode` means paused.
 
-`debug_start` builds the startup projects first. If the build fails, it starts nothing and returns `build_failed` with the compiler `errors`: fix them and call it again. If the build is canceled, it returns `build_canceled` instead. No separate build is needed before it. `debug_restart` and `debug_start_without_debugging` do not do this: a failed build there opens a Visual Studio dialog.
+`debug_start` builds the startup projects first. If the build fails, it starts nothing and returns `build_failed` with the compiler `errors`: fix them and call it again. If the build is canceled, it returns `build_canceled` instead. No separate build is needed before it. `debug_restart` does the same after it has stopped the session. `debug_start_without_debugging` does not: a failed build there opens a Visual Studio dialog.
 
 `debug_continue` waits for the next stop or the end of the program, up to `timeoutSeconds` (default 30, at most 240). Read `outcome`:
 
@@ -27,6 +27,6 @@ debug_stop({ "sessionId": "..." })
 
 Use `debug_wait_for_break` when you need an immediate debugger snapshot such as call stack, locals, or watches.
 
-`debug_restart` always starts the startup project, so it refuses a session that `debug_attach` or `test_debug` started: call `debug_stop`, then attach or debug the test again.
+`debug_restart` stops the debuggee and starts a new debug session, so the restarted session supports Hot Reload like any other `debug_start`. It always starts the startup project, so it refuses a session that `debug_attach` or `test_debug` started: call `debug_stop`, then attach or debug the test again.
 
 Confirm before `debug_stop` unless stopping was explicitly requested.

@@ -134,6 +134,13 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var debugger = await GetDebuggerAsync();
         var newSession = debugger.CurrentMode == dbgDebugMode.dbgDesignMode;
+        if (newSession)
+        {
+            startedByAttaching = false;
+            await WaitForPreviousSessionTeardownAsync(cancellationToken);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            newSession = debugger.CurrentMode == dbgDebugMode.dbgDesignMode;
+        }
         var startupDte = await GetDteAsync();
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var initialGeneration = execution.ObservedState().Generation;
@@ -239,38 +246,31 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var debugger = await GetDebuggerAsync();
 
-        if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode) return await StartAsync(build: null, cancellationToken);
-        EnsureRestartRunsTheSameProgram();
-        var dte = await GetDteAsync();
-        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-        var generation = execution.ObservedState().Generation.GetValueOrDefault();
-        var solution = dte.Solution?.FullName;
-        var processId = debugger.CurrentProcess?.ProcessID;
-        // Let VS coordinate engine teardown/relaunch. A manual Stop/Go sequence can
-        // leave the restarted managed engine unable to continue with multiple IDEs.
-        await IssueCommandAsync(debugger,
-            () => { ThreadHelper.ThrowIfNotOnUIThread(); dte.ExecuteCommand("Debug.Restart"); },
-            newSession: false, cancellationToken, validateContext: () =>
-            {
-                ThreadHelper.ThrowIfNotOnUIThread();
-                if (execution.ObservedState().Generation.GetValueOrDefault() != generation ||
-                    !string.Equals(solution, dte.Solution?.FullName, StringComparison.OrdinalIgnoreCase) ||
-                    (processId.HasValue && debugger.CurrentProcess?.ProcessID != processId))
-                    throw new StaleDebugContextException("The debugger or solution changed before restart; no replacement command was issued.");
-            });
-        var wait = System.Diagnostics.Stopwatch.StartNew();
-        while (wait.Elapsed < TimeSpan.FromSeconds(10))
+        if (debugger.CurrentMode != dbgDebugMode.dbgDesignMode)
         {
+            EnsureRestartRunsTheSameProgram();
+            var dte = await GetDteAsync();
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var generation = execution.ObservedState().Generation.GetValueOrDefault();
+            var solution = dte.Solution?.FullName;
+            // Stop and start a fresh session instead of issuing Debug.Restart. That command can end the session without
+            // starting another one, and a session it starts gets no Hot Reload baseline: after an edit, the next continue
+            // applies the change and leaves an engine that rejects continue and stop.
+            await IssueCommandAsync(debugger,
+                () => { ThreadHelper.ThrowIfNotOnUIThread(); debugger.Stop(WaitForDesignMode: true); },
+                newSession: false, cancellationToken, validateContext: () =>
+                {
+                    ThreadHelper.ThrowIfNotOnUIThread();
+                    if (execution.ObservedState().Generation.GetValueOrDefault() != generation ||
+                        !string.Equals(solution, dte.Solution?.FullName, StringComparison.OrdinalIgnoreCase))
+                        throw new StaleDebugContextException("The debugger or solution changed before restart; no stop command was issued.");
+                });
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
             if (!string.Equals(solution, dte.Solution?.FullName, StringComparison.OrdinalIgnoreCase))
                 throw new StaleDebugContextException("The solution changed while restart was pending; inspect the current debugger before issuing another command.");
-            var state = GetDebuggerState(debugger);
-            if (state.Generation.GetValueOrDefault() > generation &&
-                state.Outcome is "running" or "stopped") return state;
-            await Task.Delay(50, cancellationToken).ConfigureAwait(false);
         }
-        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-        return execution.State(debugger.CurrentMode.ToString(), outcome: "timedOut");
+
+        return await StartAsync(cancellationToken);
     }
 
     public async Task<DebuggerStateInfo> StopAsync(CancellationToken cancellationToken)
@@ -1488,6 +1488,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     private void OnExecutionBreak(dbgEventReason reason, ref dbgExecutionAction action)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
+        TrackSessionProcess();
         RecordExecutionEvent("dbgBreakMode", DebuggerBreakReason.Read(dbgDebugMode.dbgBreakMode, () => reason));
         exceptions.Bind(execution.State(eventDebugger?.CurrentMode.ToString() ?? "dbgBreakMode"));
     }
@@ -1498,6 +1499,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         exceptions.Clear();
         tracepointResults.BeginCollection();
         RefreshTracepointSources(eventDebugger!);
+        TrackSessionProcess();
         RecordExecutionEvent("dbgRunMode");
     }
     private void OnExecutionEnd(dbgEventReason reason)
@@ -1507,6 +1509,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         tracepointResults.AbandonVisualStudioMessages(null);
         tracepointResults.EndCollection();
         _ = tracepointResults.FlushFilesAsync();
+        MarkSessionEnded();
         startedByAttaching = false;
         RecordExecutionEvent("dbgDesignMode");
     }

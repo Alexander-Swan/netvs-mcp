@@ -2,7 +2,7 @@
 
 Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 
-31 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+32 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -37,6 +37,7 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 | [S11-C015](#s11-c015--continue-an-exception-thrown-by-a-library-names-the-calling-line) | Continue: an exception thrown by a library names the calling line | P0 | positive | FX-CONTRACTS |
 | [S11-C016](#s11-c016--start-a-failed-build-returns-the-compiler-errors-and-starts-nothing) | Start: a failed build returns the compiler errors and starts nothing | P0 | positive | FX-CONTRACTS |
 | [S11-C017](#s11-c017--start-an-error-in-a-project-the-program-does-not-need-is-no-obstacle) | Start: an error in a project the program does not need is no obstacle | P1 | positive | FX-CONTRACTS |
+| [S11-C018](#s11-c018--restart-a-failed-build-returns-the-compiler-errors) | Restart: a failed build returns the compiler errors | P1 | negative | FX-CONTRACTS |
 
 ### S11-001 — Start, break at breakpoint, continue, stop
 
@@ -867,3 +868,23 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 2. Start the program, which does not need that project.
 
 **Expected result**: The program starts and reaches its breakpoint.
+
+### S11-C018 — Restart: a failed build returns the compiler errors
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `breakpoint_set`, `debug_restart`, `debug_start`, `debug_status`, `debug_wait_for_break`, `dialog_list`, `document_write` |
+| Execution | auto |
+| C# test | [S11_Debugger/StartBuildContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S11_Debugger/StartBuildContractTests.cs) |
+
+**Procedure**
+
+1. Start the program and pause it.
+2. Add a source file that does not compile to its folder and restart.
+
+**Expected result**: The restart returns the compiler error, opens no dialog and starts nothing. The previous session has ended.

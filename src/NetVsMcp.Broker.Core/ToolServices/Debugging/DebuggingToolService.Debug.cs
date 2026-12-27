@@ -847,7 +847,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_restart", Title = "Debug Restart", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Restarts the active debug session. Refused for a session started by debug_attach or test_debug, because a restart starts the startup project. Returns state with mode, breakReason, outcome, pause identity, event cursor and explicit modal/pending outcomes.")]
+    [Description("Stops the active debug session and starts the startup project again. Refused for a session started by debug_attach or test_debug. Returns state with mode, breakReason, outcome, pause identity, event cursor and explicit modal/pending outcomes.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugRestart(string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchValueAsync(
             sessionId,

@@ -58,6 +58,48 @@ public sealed class StartBuildContractTests(RunFixture fixture) : QaSuite(fixtur
             "The corrected program did not start without a separate build.");
     });
 
+    [QaCase("S11-C018", "Restart: a failed build returns the compiler errors", Priority.P1, Fixture.Contracts,
+        Tools = "breakpoint_set debug_restart debug_start debug_status debug_wait_for_break dialog_list "
+            + "document_write")]
+    public Task ARestartWithAFailedBuildReturnsTheCompilerErrors() => Contract(async test =>
+    {
+        var path = test.PathOf("Program.cs");
+        await test.Write(path, Good, save: true);
+        await test.Ok(new BreakpointSet(path, LineOf(Good, "// STOP"), groupName: test.Group));
+        await test.Ok(new DebugStart());
+        await test.WaitForBreak();
+
+        // A new file on disk. An edit in the editor could make Visual Studio apply it by Hot Reload, with a dialog.
+        var broken = test.PathOf("Broken.cs");
+        await File.WriteAllTextAsync(broken, "internal static class Broken { static int Value => missing; }");
+        ToolReply refused;
+
+        try
+        {
+            refused = await test.Try(new DebugRestart());
+        }
+        finally
+        {
+            File.Delete(broken);
+        }
+
+        test.Check(
+            !refused.Succeeded && refused.ErrorCode == "build_failed",
+            "A restart with a compile error was not reported as a failed build.");
+
+        test.Check(
+            refused.Json.Items("errors").Single().GetString("description")?.StartsWith("CS0103") == true,
+            "The reply does not name the compiler error.");
+
+        test.Check(
+            (await test.Ok(new DialogList())).Items("dialogs").Count == 0,
+            "Visual Studio opened a dialog.");
+
+        test.Check(
+            (await test.Ok(new DebugStatus())).GetString("mode") == "dbgDesignMode",
+            "Something was started although the build failed.");
+    });
+
     [QaCase("S11-C017", "Start: an error in a project the program does not need is no obstacle",
         Priority.P1, Fixture.Contracts,
         Tools = "breakpoint_set debug_start debug_wait_for_break document_write solution_add_project")]
