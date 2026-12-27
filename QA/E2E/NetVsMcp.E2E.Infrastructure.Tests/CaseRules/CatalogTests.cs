@@ -48,7 +48,7 @@ public sealed class CatalogTests
     private static readonly HashSet<string> Strengthened =
     [
         "S02-006", "S04-008", "S05-005", "S06-002", "S09-001", "S12-003", "S12-006", "S12-DT01",
-        "S13-001", "S13-007", "S14-D05", "S15-005",
+        "S13-001", "S13-007", "S14-D05", "S14-G04", "S15-005",
         "SMK-008",
     ];
 

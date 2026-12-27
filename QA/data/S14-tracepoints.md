@@ -786,8 +786,9 @@ Creation, formatting, side effects and VS hand-off, retention, files, dumps, lif
 | # | Tool | Arguments | Expected |
 |---|---|---|---|
 | 1 | `tracepoint_set` | `{"documentPath": "${fx.program}", "line": "${fx.tpLine}", "message": "{i}", "groupName": "${case.group}"}` | point created |
-| 2 | `tracepoint_remove` | `{"groupName": "${case.group}", "filePath": "Z:/no/dir/g04.jsonl"}` | failure |
-| 3 | `breakpoint_group_list` | `{"groupName": "${case.group}"}` | the point is kept |
+| 2 | `tracepoint_remove` | `{"groupName": "${case.group}", "filePath": "Z:/no/dir/g04.jsonl"}` | rejected: the folder does not exist |
+| 3 | `tracepoint_remove` | `{"groupName": "${case.group}", "filePath": "${run.root}"}` | rejected: a folder is not a file |
+| 4 | `breakpoint_group_list` | `{"groupName": "${case.group}"}` | the point is kept |
 
 **Expected result**: As specified in ../specifications/tracepoint-matrix.md section G row G04.
 

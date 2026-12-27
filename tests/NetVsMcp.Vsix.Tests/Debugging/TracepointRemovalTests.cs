@@ -55,8 +55,12 @@ public sealed class TracepointRemovalTests
         var line = fixture.AddTracepoint("memory", "pricing");
         var store = Store(fixture);
         store.Capture(new("memory", "pricing", fixture.Source, line, "message"), "retained", 1, 1, 1);
-        await Assert.ThrowsAnyAsync<IOException>(() => fixture.Service.RemoveTracepointsAsync(
-            new(Name: "memory", FilePath: Path.Combine(fixture.Source, "invalid.jsonl")), CancellationToken.None));
+        using (new FileStream(fixture.Source, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await Assert.ThrowsAnyAsync<IOException>(() => fixture.Service.RemoveTracepointsAsync(
+                new(Name: "memory", FilePath: fixture.Source), CancellationToken.None));
+        }
+
         Assert.Single(store.Read(new()).Records);
         Assert.Equal(1, (await fixture.Service.RemoveTracepointsAsync(new(Name: "memory"), CancellationToken.None)).Removed);
     }

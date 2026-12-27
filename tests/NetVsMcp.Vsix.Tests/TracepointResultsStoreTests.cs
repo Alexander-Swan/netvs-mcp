@@ -445,6 +445,22 @@ public sealed class TracepointResultsStoreTests
         finally { System.IO.File.Delete(path); }
     }
 
+    // S14-G04: the caller can correct both, so neither is a server fault.
+    [Fact]
+    public async Task AFolderOrAMissingFolderIsARequestError()
+    {
+        var store = new TracepointResultsStore();
+        var folder = System.IO.Path.GetTempPath();
+        var missing = System.IO.Path.Combine(folder, Guid.NewGuid().ToString("N"), "trace.jsonl");
+
+        foreach (var path in new[] { folder, folder.TrimEnd('\\'), missing })
+        {
+            Assert.Contains("filePath", Assert.Throws<ArgumentException>(() => store.PrepareFile(path)).Message);
+            var error = await Assert.ThrowsAsync<ArgumentException>(() => store.DumpAsync(new[] { A }, path, default));
+            Assert.Contains("filePath", error.Message);
+        }
+    }
+
     private static string[] Messages(string path) => System.IO.File.ReadAllLines(path)
         .Select(line => System.Text.Json.JsonDocument.Parse(line).RootElement.GetProperty("message").GetString()!).ToArray();
 }

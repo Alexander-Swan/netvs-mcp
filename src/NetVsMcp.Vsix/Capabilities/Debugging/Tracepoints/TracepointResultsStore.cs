@@ -174,7 +174,12 @@ internal sealed class TracepointResultsStore
             path.StartsWith("\\", StringComparison.Ordinal) && !path.StartsWith("\\\\", StringComparison.Ordinal) ||
             path.Length > 1 && path[1] == ':' && (path.Length < 3 || path[2] != '\\' && path[2] != '/'))
             throw new ArgumentException("filePath must be absolute.");
-        return Path.GetFullPath(path);
+        var full = Path.GetFullPath(path);
+        if (Directory.Exists(full) || path.EndsWith("\\", StringComparison.Ordinal) || path.EndsWith("/", StringComparison.Ordinal))
+            throw new ArgumentException($"filePath '{path}' is a directory: name a .jsonl file inside it.");
+        if (!Directory.Exists(Path.GetDirectoryName(full)))
+            throw new ArgumentException($"filePath '{path}' is not usable: its parent directory does not exist.");
+        return full;
     }
 
     internal string PrepareFile(string path)

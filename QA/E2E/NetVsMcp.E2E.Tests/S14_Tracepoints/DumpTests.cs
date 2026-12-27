@@ -122,8 +122,13 @@ public sealed class DumpTests(RunFixture fixture) : QaSuite(fixture)
 
         await test.Call(
             new TracepointRemove(groupName: "${case.group}", filePath: "Z:/no/dir/g04.jsonl"),
-            expect: "failure",
-            check: ["err", "$text ~ g04.jsonl"]);
+            expect: "rejected: the folder does not exist",
+            check: ["err:invalid_request", "$text ~ g04.jsonl"]);
+
+        await test.Call(
+            new TracepointRemove(groupName: "${case.group}", filePath: "${run.root}"),
+            expect: "rejected: a folder is not a file",
+            check: ["err:invalid_request", "$text ~ filePath"]);
 
         await test.Call(
             new BreakpointGroupList(groupName: "${case.group}"),
