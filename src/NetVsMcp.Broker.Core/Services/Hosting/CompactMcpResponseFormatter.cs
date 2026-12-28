@@ -192,6 +192,7 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
             "dialog_list" => Collection(obj, "dialogs", true),
             "vs_events" => Events(obj),
             "debug_run_to" => ShapeDebugRunTo(obj),
+            "debug_continue" or "debug_step" => ShapeDebugStop(obj),
             "debug_source_evidence" => ShapeDebugSourceEvidence(obj, args),
             "test_debug" => TestDebug(obj),
             "vs_context_snapshot" => Context(obj),
@@ -282,6 +283,17 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
         if (String(obj["state"]?["mode"]) == "dbgBreakMode") Remove(obj, "state", "context");
         if (obj["results"] is JsonArray results && results.All(r => r is JsonObject row && row.Count == 1 && row["expression"] is JsonObject))
             obj["results"] = ExpressionMap(new JsonArray(results.Select(r => Copy(r!["expression"])).ToArray()));
+        return obj;
+    }
+
+    private static JsonNode? ShapeDebugStop(JsonObject obj)
+    {
+        if (obj["stoppedAt"] is not JsonObject frame) return obj;
+        obj.Remove("stoppedAt");
+        obj["location"] = Copy(frame["location"]);
+        obj["function"] = Copy(frame["functionName"]);
+        if (frame["frameIndex"]?.GetValue<int>() > 1) obj["frameIndex"] = Copy(frame["frameIndex"]);
+        foreach (var key in new[] { "location", "function" }) if (obj[key] is null) obj.Remove(key);
         return obj;
     }
 

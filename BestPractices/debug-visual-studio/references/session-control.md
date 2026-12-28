@@ -6,7 +6,7 @@ debug_start({ "sessionId": "..." })
 debug_start_without_debugging({ "sessionId": "..." })
 debug_restart({ "sessionId": "..." })
 debug_break({ "sessionId": "..." })
-debug_continue({ "sessionId": "..." })
+debug_continue({ "timeoutSeconds": 30, "sessionId": "..." })
 debug_step({ "stepKind": "Into", "sessionId": "..." })
 debug_wait_for_break({ "timeoutSeconds": 30, "include": ["callStack"], "sessionId": "..." })
 debug_stop({ "sessionId": "..." })
@@ -15,6 +15,15 @@ debug_stop({ "sessionId": "..." })
 `dbgDesignMode` means no active debuggee. `dbgRunMode` means running. `dbgBreakMode` means paused.
 
 `debug_start` builds the startup projects first. If the build fails, it starts nothing and returns `build_failed` with the compiler `errors`: fix them and call it again. If the build is canceled, it returns `build_canceled` instead. No separate build is needed before it. `debug_restart` and `debug_start_without_debugging` do not do this: a failed build there opens a Visual Studio dialog.
+
+`debug_continue` waits for the next stop or the end of the program, up to `timeoutSeconds` (default 30, at most 240). Read `outcome`:
+
+- `stopped`: `location` (`file:line:column`), `function` and `breakReason` describe the new pause, `stopId` and `generation` identify it. `debug_step` returns the same.
+- `exited`: the program ended.
+- `timedOut`: the program still runs. Wait on with `debug_wait_for_break`; do not continue again.
+- `running`: only with `timeoutSeconds: 0`, which returns as soon as the program runs. Use it when the program needs your next call, such as a click, a request or console input, to reach the stop.
+
+`location` is missing when no frame has source. With `frameIndex`, the stop itself is in code without source, such as a library that threw, and `location` is the nearest caller.
 
 Use `debug_wait_for_break` when you need an immediate debugger snapshot such as call stack, locals, or watches.
 

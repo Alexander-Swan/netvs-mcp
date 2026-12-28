@@ -393,7 +393,9 @@ internal sealed class BrokerToolService : BrokerToolServiceBase
         string? sessionId = null,
         string? solutionName = null,
         string? solutionPath = null,
-        CancellationToken cancellationToken = default) => Debugging.DebugContinue(sessionId, solutionName, solutionPath, cancellationToken);
+        CancellationToken cancellationToken = default,
+        int timeoutSeconds = global::NetVsMcp.Broker.Core.ToolServices.Debugging.DebuggingToolService.DefaultContinueTimeoutSeconds) =>
+        Debugging.DebugContinue(sessionId, solutionName, solutionPath, cancellationToken, timeoutSeconds);
 
     public Task<ToolResponse<DebuggerStateInfo>> DebugBreak(
         string? sessionId = null,

@@ -9,6 +9,9 @@ Read this entrypoint, then relevant references. User/project instructions take p
 - Confirm before `debug_stop`, `process_terminate`, or broad breakpoint removal unless explicitly requested.
 - Prefer `debug_snapshot` or `debug_wait_for_break` over repeated control and inspection calls.
 - Prefer stepping or moving a breakpoint to expose live values before manual evaluation. Keep locals opt-in; use watches for targeted values.
+- `debug_continue` waits for the next stop and returns its file and line; `debug_step` returns them too. Neither needs a `debug_wait_for_break` or a call stack after it.
+- When the program needs your next call to reach the stop (a click, a request, console input), use `debug_continue` with `timeoutSeconds: 0`, make that call, then `debug_wait_for_break`.
+- `debug_wait_for_break` never resumes; if already paused, it returns that pause at once.
 - Call stacks default to two frames; request `maxFrames` only for deeper callers.
 - Frame-dependent tools accept optional `stackFrame` (1-based) and `threadId`; omit both for the selected frame. Explicit inspection preserves selection. See `references/inspection.md` for targeting and version requirements.
 - Use `debug_select_frame` to change selection; refresh frame indices after stepping or switching threads.

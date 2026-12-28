@@ -25,7 +25,13 @@ While paused, `state.breakReason` reports `breakpoint`, `stepCompleted`, `except
 Wait for a breakpoint server-side instead of asking the user to tell you when it hits:
 
 ```json
-debug_continue({ "sessionId": "..." })
+debug_continue({ "timeoutSeconds": 30, "sessionId": "..." })
+```
+
+The reply has the file, line and function of the stop. When the program needs another call of yours to get there, or for a snapshot with the stop, resume without waiting and wait separately:
+
+```json
+debug_continue({ "timeoutSeconds": 0, "sessionId": "..." })
 debug_wait_for_break({ "timeoutSeconds": 30, "include": ["callStack"], "sessionId": "..." })
 ```
 

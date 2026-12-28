@@ -123,18 +123,32 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_continue", Title = "Debug Continue", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Continues debugging in the routed VS session. Invalidates the old stopId before resuming and waits up to ten seconds for a new notification. Inspect outcome: running, stopped, exited, or timedOut. Use debug_wait_for_break for the next pause. A timed-out or canceled wait does not undo the command. Returns state with mode, breakReason, outcome, pause identity, event cursor and explicit modal/pending outcomes.")]
+    [Description("Continues debugging in the routed VS session and waits for the next stop or the end of the program, up to timeoutSeconds. outcome: stopped (with location as file:line:column, function and breakReason), exited, or timedOut while the program still runs: use debug_wait_for_break to keep waiting; never continue again for that. Set timeoutSeconds to 0 when the program needs your next call, such as a click or a request, to reach the stop; it then returns running. A timed-out or canceled wait does not undo the command. frameIndex appears when the stop has no source and location is its nearest caller. Returns state with mode, pause identity and explicit modal/pending outcomes.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugContinue(
         string? sessionId = null,
         string? solutionName = null,
         string? solutionPath = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        [Description("Seconds to wait for the next stop or the end of the program, 0-240. Zero returns as soon as the program runs.")]
+        int timeoutSeconds = DefaultContinueTimeoutSeconds)
     {
-        return DispatchValueAsync(
+        if (timeoutSeconds is < 0 or > MaximumContinueTimeoutSeconds)
+            return Task.FromResult(FailWithCode<DebuggerStateInfo>(
+                $"timeoutSeconds must be 0-{MaximumContinueTimeoutSeconds}. To wait longer, call debug_wait_for_break afterwards.", ToolErrorCodes.InvalidRequest));
+
+        return DispatchDebugValueAsync(
             sessionId,
             solutionName,
             solutionPath,
-            static (connection, ct) => connection.DebugContinueAsync(ct),
+            async (connection, session, ct) =>
+            {
+                var eventCursor = _runtime.DialogOperations.CaptureEventCursor(session);
+                var state = await connection.DebugContinueAsync(ct);
+                _runtime.DialogOperations.RememberState(session, state);
+                state = await WaitWhileRunningAsync(connection, session, state, eventCursor, timeoutSeconds * 1000L, ct);
+                // Same fields whether the stop came at once or after a wait; debug_status supplies the event cursor.
+                return await WithStopLocationAsync(connection, state with { EventCursor = null }, ct);
+            },
             cancellationToken);
     }
 
@@ -157,7 +171,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_step", Title = "Debug Step", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Steps the paused debugger in the routed VS session. Waits up to ten seconds for a new pause or session end, rather than returning the old break state. outcome=stopped carries a new stopId; exited means debugging ended; timedOut preserves the observed mode and does not cancel execution. Refresh debug_status or use debug_wait_for_break before inspection after a timeout. Returns state with mode, breakReason, outcome, pause identity, event cursor and explicit modal/pending outcomes.")]
+    [Description("Steps the paused debugger in the routed VS session. Waits up to ten seconds for a new pause or session end, rather than returning the old break state. outcome=stopped carries a new stopId; exited means debugging ended; timedOut preserves the observed mode and does not cancel execution. Refresh debug_status or use debug_wait_for_break before inspection after a timeout. A stop includes its location as file:line:column and its function; frameIndex appears when the stop has no source and location is its nearest caller. Returns state with mode, breakReason, outcome, pause identity and explicit modal/pending outcomes.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugStep(
         DebugStepKind stepKind = DebugStepKind.Over,
         string? sessionId = null,
@@ -179,7 +193,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
             sessionId,
             solutionName,
             solutionPath,
-            (connection, ct) => connection.DebugStepAsync(request, ct),
+            async (connection, ct) => await WithStopLocationAsync(connection, await connection.DebugStepAsync(request, ct), ct),
             cancellationToken);
     }
 
@@ -345,12 +359,65 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
         _runtime.DialogOperations.RememberState(session, state);
 
         var stopwatch = Stopwatch.StartNew();
-        while ((state.Mode == "dbgRunMode" || state.Outcome == "pending") && stopwatch.ElapsedMilliseconds < settleTimeoutMilliseconds)
+        while (IsRunning(state) && stopwatch.ElapsedMilliseconds < settleTimeoutMilliseconds)
         {
             state = await _runtime.DialogOperations.WaitForDebugStateAsync(session, connection, state, eventCursor, cancellationToken);
         }
 
         return state;
+    }
+
+    internal const int DefaultContinueTimeoutSeconds = 30;
+    private const int MaximumContinueTimeoutSeconds = 240; // below the dispatcher's own five-minute limit
+    private static readonly TimeSpan StopLocationTimeout = TimeSpan.FromSeconds(1);
+
+    private static bool IsRunning(DebuggerStateInfo state) => state.Mode == "dbgRunMode" || state.Outcome == "pending";
+
+    /// <summary>Waits for the next stop, the end of the program or a dialog. Zero does not wait and keeps the outcome as observed.</summary>
+    private async Task<DebuggerStateInfo> WaitWhileRunningAsync(IVisualStudioSessionRpc connection, VsSessionInfo session,
+        DebuggerStateInfo state, DialogAwareSessionDispatcher.EventCursor eventCursor, long timeoutMilliseconds, CancellationToken cancellationToken)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (IsRunning(state) && stopwatch.ElapsedMilliseconds < timeoutMilliseconds)
+            state = await _runtime.DialogOperations.WaitForDebugStateAsync(session, connection, state, eventCursor, cancellationToken);
+        return IsRunning(state) && timeoutMilliseconds > 0 ? state with { Outcome = "timedOut" } : state;
+    }
+
+    /// <summary>Adds where the debugger stopped. The command has already run, so a failed read only leaves the location out.</summary>
+    private static async Task<DebuggerStateInfo> WithStopLocationAsync(IVisualStudioSessionRpc connection, DebuggerStateInfo state,
+        CancellationToken cancellationToken)
+    {
+        if (state.Mode != "dbgBreakMode" || state.Outcome is "pending" or "timedOut" or "unknown") return state;
+        var request = new DebugFrameInspectionRequest
+        {
+            ExpectedStopId = state.StopId, ExpectedGeneration = state.Generation, CallStack = new CallStackRequest { MaxFrames = 1 }
+        };
+        var stopwatch = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                return state with { StoppedAt = StopLocation(await InspectDebugFrameAsync(connection, request, cancellationToken)) };
+            }
+            catch (StreamJsonRpc.RemoteRpcException ex) when ((int?)ex.ErrorCode == VsRpcErrorCodes.InspectionUnavailable &&
+                stopwatch.Elapsed < StopLocationTimeout)
+            {
+                await Task.Delay(50, cancellationToken); // A pause can be reported before its frames can be read.
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                return state;
+            }
+        }
+    }
+
+    /// <summary>The top frame when it has source; otherwise the frame Visual Studio selected, such as the caller of a framework method that threw.</summary>
+    private static CallStackFrameInfo? StopLocation(DebugFrameInspectionResult inspection)
+    {
+        var top = inspection.CallStack?.Frames.FirstOrDefault();
+        return StringGuard.IsNullOrEmpty(top?.File) && inspection.Context is { File: { Length: > 0 } file, Line: { } line } selected
+            ? new CallStackFrameInfo(selected.FunctionName, file, line, 0, selected.FrameIndex)
+            : top;
     }
 
     private static readonly string[] DebugSnapshotKnownIncludeKeys =
@@ -451,13 +518,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
                     };
 
                     _runtime.DialogOperations.RememberState(session, state);
-                    var stopwatch = Stopwatch.StartNew();
-                    while ((state.Mode == "dbgRunMode" || state.Outcome == "pending") && stopwatch.ElapsedMilliseconds < settleTimeoutMilliseconds)
-                    {
-                        state = await _runtime.DialogOperations.WaitForDebugStateAsync(session, connection, state, eventCursor, ct);
-                    }
-                    if (settleTimeoutMilliseconds > 0 && (state.Mode == "dbgRunMode" || state.Outcome == "pending"))
-                        state = state with { Outcome = "timedOut" };
+                    state = await WaitWhileRunningAsync(connection, session, state, eventCursor, settleTimeoutMilliseconds, ct);
                 }
 
                 var timedOut = state.Outcome == "timedOut";

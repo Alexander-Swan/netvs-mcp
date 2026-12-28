@@ -64,11 +64,20 @@ elsewhere, `loaded` when symbols are associated but their path is unknown, or an
 
 ## Execution and supporting tools
 
-Execution tools return observed debugger state directly. Run-to retains requested and hit
-locations separately, process/thread identity when available, and owned-cleanup evidence.
-Launch without debugging returns newly observed exact-startup-path process IDs (a scalar for
-one, an array for several); unsupported/unobservable profiles return an explicit
-`launched`/`processIdUnavailable` result, never an inferred PID.
+Execution tools return observed debugger state directly. When `debug_continue` or `debug_step`
+ends in a stop, the state also has its `location` and `function`:
+
+```json
+{ "mode": "dbgBreakMode", "breakReason": "breakpoint", "outcome": "stopped", "generation": 1,
+  "stopId": "...", "location": "App/Program.cs:32:9", "function": "App.Program.Main" }
+```
+
+`frameIndex` is added when the stopped frame has no source and `location` is the nearest caller.
+A stop whose frames cannot be read has neither field; the command still succeeded. Run-to
+retains requested and hit locations separately, process/thread identity when available, and
+owned-cleanup evidence. Launch without debugging returns newly observed exact-startup-path
+process IDs (a scalar for one, an array for several); unsupported/unobservable profiles return
+an explicit `launched`/`processIdUnavailable` result, never an inferred PID.
 
 Build tools return build identity/outcome; status reads retain state/error count. Compilation
 failure is an observed build outcome. Diagnostics group as `errors`, `warnings`, and `messages`,

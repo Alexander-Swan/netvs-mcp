@@ -38,6 +38,32 @@ public sealed class DebuggingToolOutputTests
         }
     }
 
+    [Theory]
+    [InlineData("debug_continue")]
+    [InlineData("debug_step")]
+    public void ContinueAndStepReturnTheStopLocationBesideTheState(string tool)
+    {
+        var stopped = new DebuggerStateInfo("dbgBreakMode", BreakReason: "breakpoint", Outcome: "stopped", Generation: 1, StopId: "next");
+        var (top, _) = Output(tool, stopped with { StoppedAt = new("App.Program.Main", "App/Program.cs", 32, 9, 1, true) });
+        Assert.Equal("App/Program.cs:32:9", top!["location"]!.GetValue<string>());
+        Assert.Equal("App.Program.Main", top["function"]!.GetValue<string>());
+        Assert.Null(top["frameIndex"]);
+        Assert.Null(top["stoppedAt"]);
+        Assert.Equal("next", top["stopId"]!.GetValue<string>());
+
+        var (caller, _) = Output(tool, stopped with { StoppedAt = new("App.Program.Main", "App/Program.cs", 40, 0, 4) });
+        Assert.StartsWith("App/Program.cs:40:", caller!["location"]!.GetValue<string>());
+        Assert.Equal(4, caller["frameIndex"]!.GetValue<int>());
+
+        var (native, _) = Output(tool, stopped with { StoppedAt = new("ntdll.dll!NtWaitForSingleObject", null, 0, 0, 1) });
+        Assert.Null(native!["location"]);
+        Assert.Equal("ntdll.dll!NtWaitForSingleObject", native["function"]!.GetValue<string>());
+
+        var (unread, _) = Output(tool, stopped);
+        Assert.Null(unread!["location"]);
+        Assert.Null(unread["function"]);
+    }
+
     [Fact]
     public void TracepointResultsPreserveCursorCollectionStatusAndMessageEvidence()
     {

@@ -54,6 +54,8 @@ public sealed record DebuggerStateInfo(
     VsSessionEventCursor? EventCursor = null,
     /// <summary>Verified new startup process IDs observed after a launch without debugging; null when unavailable.</summary>
     IReadOnlyList<int>? LaunchedProcessIds = null,
+    /// <summary>Where a continue or step stopped: the top frame, or the caller Visual Studio shows when the top frame has no source. Null elsewhere.</summary>
+    CallStackFrameInfo? StoppedAt = null,
     /// <summary>Set by a debug start only when the build before it failed, so nothing was started: the errors of that build.</summary>
     BuildDiagnosticsCapture? BuildErrors = null);
 

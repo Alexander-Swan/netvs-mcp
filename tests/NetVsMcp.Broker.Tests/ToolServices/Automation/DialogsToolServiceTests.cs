@@ -384,6 +384,31 @@ public sealed class DialogsToolServiceTests : BrokerToolServiceTestBase
 
 
     [Fact]
+    public async Task DebugContinue_ReturnsADialogThatOpensWhileItWaits()
+    {
+        var backend = new FakeDialogAutomationService { CurrentDialogs = [] };
+        var runtime = CreateRuntime(backend);
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First"));
+        var running = new DebuggerStateInfo("dbgRunMode", Outcome: "running", Generation: 1);
+        var session = new FakeVisualStudioSessionRpc("Program.cs")
+        {
+            DebugContinueState = running,
+            DebugStatusHandler = _ =>
+            {
+                backend.CurrentDialogs = [new("late", "Breakpoint condition", "Cannot evaluate", [new("ok", "OK", true)])];
+                return Task.FromResult(running);
+            }
+        };
+        runtime.Connections.AddOrUpdate("vs-1", session);
+        var response = await runtime.Tools.DebugContinue(sessionId: "vs-1").WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("dbgModalBlock", response.Value!.Mode);
+        Assert.Equal("late", Assert.Single(response.Value.Dialogs!).DialogId);
+        Assert.Null(response.Value.StoppedAt);
+        Assert.Equal(1, session.DebugExecutionCommands);
+    }
+
+
+    [Fact]
     public async Task DebugWaitForBreak_DetectsDialogAppearingDuringPolling()
     {
         var backend = new FakeDialogAutomationService { CurrentDialogs = [] };

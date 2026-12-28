@@ -1128,10 +1128,13 @@ public abstract class BrokerToolServiceTestBase
             return Task.FromResult(new DebuggerStateInfo("Design"));
         }
 
+        public DebuggerStateInfo? DebugContinueState { get; init; }
+        public DebuggerStateInfo? DebugStepState { get; init; }
+
         public Task<DebuggerStateInfo> DebugContinueAsync(CancellationToken cancellationToken)
         {
             DebugExecutionCommands++;
-            return Task.FromResult(new DebuggerStateInfo("Run"));
+            return Task.FromResult(DebugContinueState ?? new DebuggerStateInfo("Run"));
         }
 
         public Task<DebuggerStateInfo> DebugBreakAsync(CancellationToken cancellationToken)
@@ -1144,7 +1147,7 @@ public abstract class BrokerToolServiceTestBase
             CancellationToken cancellationToken)
         {
             LastDebugStepRequest = request;
-            return Task.FromResult(new DebuggerStateInfo(DebugStatusMode));
+            return Task.FromResult(DebugStepState ?? new DebuggerStateInfo(DebugStatusMode));
         }
 
         public bool? BreakpointDependencyEnforced { get; set; }
