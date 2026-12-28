@@ -36,10 +36,16 @@ public sealed class RefactoringTests(RunFixture fixture) : QaSuite(fixture)
     /// <summary>Revert restores byte-identical text.</summary>
     /// <remarks>Verified by: Hash before/after.</remarks>
     [QaCase("S06-007", "Code actions list, preview, apply, revert", Priority.P0, Fixture.Console,
-        Tools = "code_actions_apply code_actions_list code_actions_preview code_actions_revert",
+        Tools = "code_actions_apply code_actions_list code_actions_preview code_actions_revert code_workspace_symbols",
         VerifiedBy = typeof(FilesUnchangedCheck))]
     public Task CodeActionsListPreviewApplyRevert() => Run(async test =>
     {
+        await test.Call(
+            new CodeWorkspaceSymbols("RenamedQa"),
+            expect: "none: Visual Studio has read the files that were restored after the rename case; until then every "
+                + "action is refused as stale",
+            check: ["poll:20", "ok", "$text !~ Program.cs"]);
+
         await test.Call(
             new CodeActionsList("${fx.actionFile}", "${fx.actionLine}", "${fx.actionColumn}"),
             expect: "wait up to 30 seconds for the C# workspace; select the Convert to hex action at the marked "

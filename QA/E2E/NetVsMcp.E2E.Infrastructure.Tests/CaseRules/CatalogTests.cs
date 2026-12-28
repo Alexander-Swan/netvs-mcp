@@ -44,10 +44,11 @@ public sealed class CatalogTests
     /// Cases that the review of 2026-12-26 made stricter: they read back what they changed, look at real data and name
     /// the error they expect. The catalog's weaker steps are no longer the reference. S12-003 and S12-DT01 read the
     /// members of an expansion in the documented form as well; S12-C022 alone judges the form.
+    /// S06-007 first waits until Visual Studio has read the files that an earlier case restored.
     /// </summary>
     private static readonly HashSet<string> Strengthened =
     [
-        "S02-006", "S04-008", "S05-005", "S06-002", "S09-001", "S12-003", "S12-006", "S12-DT01",
+        "S02-006", "S04-008", "S05-005", "S06-002", "S06-007", "S09-001", "S12-003", "S12-006", "S12-DT01",
         "S13-001", "S13-007", "S14-D05", "S14-G04", "S15-005",
         "SMK-008",
     ];

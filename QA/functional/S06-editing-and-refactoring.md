@@ -202,10 +202,11 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 
 | # | Tool | Arguments | Expected |
 |---|---|---|---|
-| 1 | `code_actions_list` | `{"documentPath": "${fx.actionFile}", "line": "${fx.actionLine}", "column": "${fx.actionColumn}"}` | wait up to 30 seconds for the C# workspace; select the Convert to hex action at the marked numeric literal, never an assumed first index — capture: actionId |
-| 2 | `code_actions_preview` | `{"documentPath": "${fx.actionFile}", "line": "${fx.actionLine}", "column": "${fx.actionColumn}", "actionId": "${actionId}"}` | diff converts 123 to 0x7B without applying |
-| 3 | `code_actions_apply` | `{"documentPath": "${fx.actionFile}", "line": "${fx.actionLine}", "column": "${fx.actionColumn}", "actionId": "${actionId}"}` | applied — capture: recoveryId |
-| 4 | `code_actions_revert` | `{"recoveryId": "${recoveryId}"}` | reverted |
+| 1 | `code_workspace_symbols` | `{"query": "RenamedQa"}` | none: Visual Studio has read the files that were restored after the rename case; until then every action is refused as stale |
+| 2 | `code_actions_list` | `{"documentPath": "${fx.actionFile}", "line": "${fx.actionLine}", "column": "${fx.actionColumn}"}` | wait up to 30 seconds for the C# workspace; select the Convert to hex action at the marked numeric literal, never an assumed first index — capture: actionId |
+| 3 | `code_actions_preview` | `{"documentPath": "${fx.actionFile}", "line": "${fx.actionLine}", "column": "${fx.actionColumn}", "actionId": "${actionId}"}` | diff converts 123 to 0x7B without applying |
+| 4 | `code_actions_apply` | `{"documentPath": "${fx.actionFile}", "line": "${fx.actionLine}", "column": "${fx.actionColumn}", "actionId": "${actionId}"}` | applied — capture: recoveryId |
+| 5 | `code_actions_revert` | `{"recoveryId": "${recoveryId}"}` | reverted |
 
 **Expected result**: Revert restores byte-identical text.
 
