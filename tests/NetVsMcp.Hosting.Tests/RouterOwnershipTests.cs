@@ -97,6 +97,82 @@ public sealed class RouterOwnershipTests
     }
 
     [Fact]
+    public async Task AClosingFollowerLeavesTheRouterToTheNextInstance()
+    {
+        var options = CreateOptions();
+        var mutex = "Local\\netvs-test-" + Guid.NewGuid().ToString("N");
+        BrokerRuntime Create() => new(options, new SessionRegistry());
+        using var closing = new CancellationTokenSource();
+        using var router = new ExtensionRouterHost(mutex, Create);
+        using var follower = new ExtensionRouterHost(mutex, Create);
+        using var next = new ExtensionRouterHost(mutex, Create);
+        var followerWasRouter = false;
+        follower.StateChanged += (_, _) => followerWasRouter |= follower.IsRouter;
+        follower.StopWhen(closing.Token);
+        router.Start();
+        await UntilAsync(() => router.IsRouter);
+        follower.Start();
+        next.Start();
+
+        closing.Cancel();
+        await UntilAsync(() => follower.Completion.IsCompleted);
+        router.Dispose();
+
+        await UntilAsync(() => next.IsRouter);
+        Assert.False(followerWasRouter);
+    }
+
+    [Fact]
+    public async Task ARouterThatBeginsToCloseHandsOver()
+    {
+        var options = CreateOptions();
+        var mutex = "Local\\netvs-test-" + Guid.NewGuid().ToString("N");
+        BrokerRuntime Create() => new(options, new SessionRegistry());
+        using var closing = new CancellationTokenSource();
+        using var router = new ExtensionRouterHost(mutex, Create);
+        using var next = new ExtensionRouterHost(mutex, Create);
+        router.StopWhen(closing.Token);
+        router.Start();
+        await UntilAsync(() => router.IsRouter);
+        next.Start();
+
+        closing.Cancel();
+
+        await UntilAsync(() => next.IsRouter);
+        Assert.False(router.IsRouter);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AClosingInstanceGivesTheRouterUpEvenWhenItsWorkHangs(bool hangsInStart)
+    {
+        var options = CreateOptions();
+        var mutex = "Local\\netvs-test-" + Guid.NewGuid().ToString("N");
+        using var release = new ManualResetEventSlim();
+        using var entered = new ManualResetEventSlim();
+        void Hang() { entered.Set(); release.Wait(); }
+        BrokerRuntime CreateHanging()
+        {
+            if (hangsInStart) Hang();
+            var runtime = new BrokerRuntime(options, new SessionRegistry());
+            runtime.Stopped += (_, _) => { if (!hangsInStart) Hang(); };
+            return runtime;
+        }
+        using var closing = new ExtensionRouterHost(mutex, CreateHanging) { ClosingLimit = TimeSpan.FromMilliseconds(200) };
+        using var next = new ExtensionRouterHost(mutex, () => new(options, new SessionRegistry()));
+        closing.Start();
+        await UntilAsync(() => hangsInStart ? entered.IsSet : closing.IsRouter);
+        next.Start();
+
+        closing.Dispose();
+
+        try { await UntilAsync(() => next.IsRouter); }
+        finally { release.Set(); }
+        Assert.False(closing.IsRouter);
+    }
+
+    [Fact]
     public async Task AbandonedMutexDoesNotPreventRouterRecovery()
     {
         var options = CreateOptions();

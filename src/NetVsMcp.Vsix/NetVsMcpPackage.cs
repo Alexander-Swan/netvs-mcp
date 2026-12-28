@@ -73,6 +73,7 @@ public sealed class NetVsMcpPackage : AsyncPackage
         await LegacyBrokerMigration.RunAsync(cancellationToken);
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         routerHost = new ExtensionRouterHost();
+        routerHost.StopWhen(VsShellUtilities.ShutdownToken);
         var shell = await GetServiceAsync(typeof(SVsShell)) as IVsShell;
         var infoBarFactory = await GetServiceAsync(typeof(SVsInfoBarUIFactory)) as IVsInfoBarUIFactory;
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);

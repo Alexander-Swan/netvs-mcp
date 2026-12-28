@@ -33,12 +33,21 @@ public sealed class ExtensionRouterHost : IDisposable
         }) { IsBackground = true, Name = "NetVsMcp router ownership" };
     }
 
+    /// <summary>How long a start or stop of the router may hold the lease once Visual Studio closes.</summary>
+    internal TimeSpan ClosingLimit { get; set; } = TimeSpan.FromSeconds(5);
+
     public bool IsRouter => runtime?.IsHttpEndpointRunning == true;
     public Task Completion => completion.Task;
     public string? LastError { get; private set; }
     public HttpPortConflictException? PortConflict { get; private set; }
     public event EventHandler? StateChanged;
     public void Start() => worker.Start();
+
+    /// <summary>
+    /// Gives the lease up, and never takes it again, once Visual Studio begins to close. The package is disposed only
+    /// late in the shutdown: an instance that took the lease before that served nobody and kept it until its process ended.
+    /// </summary>
+    public void StopWhen(CancellationToken closing) => closing.Register(Dispose);
 
     private static BrokerRuntime CreateRuntime()
     {
@@ -84,7 +93,7 @@ public sealed class ExtensionRouterHost : IDisposable
                 while (!stop.WaitOne(0))
                 {
                     try { candidate = StartRuntime(preference); }
-                    catch (Exception ex) when (rollback is not null && settingsPath is not null)
+                    catch (Exception ex) when (rollback is not null && settingsPath is not null && !stop.WaitOne(0))
                     {
                         configurationError = "Settings could not be applied; the previous port and directories were restored. " + ex.Message;
                         new BrokerSettingsStore(settingsPath).Update(current => current with
@@ -108,14 +117,16 @@ public sealed class ExtensionRouterHost : IDisposable
                     var reason = WaitHandle.WaitAny([stop, reconfigure, handoff]);
                     settingsPath = candidate.Options.EffectiveSettingsFilePath;
                     lock (changeGate) { rollback = rollbackSettings; rollbackSettings = null; }
-                    candidate.StopAsync().GetAwaiter().GetResult();
+                    var stopping = candidate;
                     candidate = null;
+                    StopRuntime(stopping);
                     runtime = null;
                     if (reason != 1) break;
                     configurationError = null;
                     // Keep the ownership mutex throughout a settings reconnect.
                 }
             }
+            catch (OperationCanceledException) when (stop.WaitOne(0)) { }
             catch (Exception ex)
             {
                 LastError = ex.Message;
@@ -128,7 +139,7 @@ public sealed class ExtensionRouterHost : IDisposable
                 // Release ownership only after the listener, requests and persistence have stopped.
                 if (candidate is not null)
                 {
-                    try { candidate.StopAsync().GetAwaiter().GetResult(); }
+                    try { StopRuntime(candidate); }
                     catch (Exception ex) { Trace.TraceWarning("NetVsMcp router shutdown failed: {0}", ex); }
                 }
                 runtime = null;
@@ -140,6 +151,32 @@ public sealed class ExtensionRouterHost : IDisposable
     }
 
     private BrokerRuntime StartRuntime(RouterOwnershipPreference preference)
+    {
+        var starting = Task.Run(() => CreateAndStart(preference));
+        if (EndsUnlessClosing(starting)) return starting.GetAwaiter().GetResult();
+        _ = starting.ContinueWith(late => late.Result.StopAsync(), CancellationToken.None,
+            TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+        throw new OperationCanceledException("Visual Studio closed while the router was starting.");
+    }
+
+    private void StopRuntime(BrokerRuntime stopping)
+    {
+        var stopped = Task.Run(stopping.StopAsync);
+        if (EndsUnlessClosing(stopped)) stopped.GetAwaiter().GetResult();
+        else Trace.TraceWarning("NetVsMcp gave the router up before all of its requests ended, because Visual Studio closes.");
+    }
+
+    /// <summary>
+    /// Waits for the work, but only for a limited time once Visual Studio closes. The work can then depend on a UI
+    /// thread that never answers again, and the next instance must not wait for that.
+    /// </summary>
+    private bool EndsUnlessClosing(Task work)
+    {
+        var ended = ((IAsyncResult)work).AsyncWaitHandle;
+        return WaitHandle.WaitAny([ended, stop]) == 0 || ended.WaitOne(ClosingLimit);
+    }
+
+    private BrokerRuntime CreateAndStart(RouterOwnershipPreference preference)
     {
         var next = createRuntime();
         next.RestartRequested = previous =>
