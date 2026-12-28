@@ -468,13 +468,13 @@ Breakpoint set/list/enable/remove, groups, hit counts, conditions, dependencies.
 | Type | positive |
 | Endpoint | /mcp and /mcp-wu |
 | Fixture | FX-CONTRACTS |
-| Tools | `breakpoint_list`, `breakpoint_set`, `editor_goto_line`, `execute_command`, `ui_click`, `ui_send_keys` |
+| Tools | `breakpoint_list`, `breakpoint_set`, `editor_goto_line`, `execute_command`, `toolwindow_hide`, `ui_click`, `ui_send_keys` |
 | Execution | auto |
 | C# test | [S13_Breakpoints/SameLineContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S13_Breakpoints/SameLineContractTests.cs) |
 
 **Procedure**
 
-1. Set a breakpoint for hit 2.
+1. Hide the NetVsMcp tool window if it is open, and set a breakpoint for hit 2.
 2. Change the hit count to 7 in Visual Studio's own window, with mouse and keyboard.
 
 **Expected result**: `breakpoint_list` shows 7.

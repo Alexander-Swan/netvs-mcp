@@ -21,6 +21,25 @@ namespace NetVsMcp.Vsix.Tests.Debugging;
 /// </summary>
 public class DebuggerModelsTests
 {
+    // Regression: an unfiltered breakpoint was listed with hitCount 1 and hitCountType "1".
+    [Theory]
+    [InlineData(dbgHitCountType.dbgHitCountTypeNone, "none")]
+    [InlineData(dbgHitCountType.dbgHitCountTypeEqual, "equals")]
+    [InlineData(dbgHitCountType.dbgHitCountTypeGreaterOrEqual, "greaterThanOrEqual")]
+    [InlineData(dbgHitCountType.dbgHitCountTypeMultiple, "multiple")]
+    public void HitCountTypesUseTheNamesBreakpointSetAccepts(dbgHitCountType type, string expected)
+    {
+        Assert.Equal(expected, BreakpointMetadata.HitCountTypeName(type));
+        Assert.Equal(expected, BreakpointMetadata.HitCountTypeName((int)type));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not a number")]
+    [InlineData(99)]
+    public void UnreadableHitCountTypesAreLeftUnset(object? value) =>
+        Assert.Null(BreakpointMetadata.HitCountTypeName(value));
+
     [Fact]
     public void DebugExpressionInfo_NullEvaluationPreservesExpressionAndExplainsMissingContext()
     {

@@ -113,12 +113,16 @@ public sealed class SameLineContractTests(RunFixture fixture) : QaSuite(fixture)
 
     [QaCase("S13-C010", "Breakpoints: the list has the hit count the user set in Visual Studio", Priority.P1,
         Fixture.Contracts,
-        Tools = "breakpoint_list breakpoint_set editor_goto_line execute_command ui_click ui_send_keys")]
+        Tools = "breakpoint_list breakpoint_set editor_goto_line execute_command toolwindow_hide ui_click " +
+            "ui_send_keys")]
     public Task TheListHasTheHitCountOfTheUser() => Contract(async test =>
     {
         RequireEnglish(test);
         var (path, line) = await PrepareAsync(test);
         var studio = $"{test.Run.Main.Identity.Id}";
+
+        // A floating window of the extension lies above the main one and would take the keys.
+        await test.Try(new ToolwindowHide("NetVsMcp"));
         await test.Ok(new BreakpointSet(path, line, hitCount: 2, hitCountType: "equals", groupName: test.Group));
         await test.Ok(new EditorGotoLine(path, line, 13));
         await test.Ok(new ExecuteCommand("EditorContextMenus.CodeWindow.Breakpoint.BreakpointConditions"));

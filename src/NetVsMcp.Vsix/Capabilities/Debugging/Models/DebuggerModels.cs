@@ -417,8 +417,19 @@ internal sealed class BreakpointMetadata
         ThreadHelper.ThrowIfNotOnUIThread();
 
         var metadata = TryReadTag(breakpoint);
-        metadata.HitCount ??= TryGetIntProperty(breakpoint, "HitCountTarget") ?? TryGetIntProperty(breakpoint, "HitCount");
-        metadata.HitCountType ??= TryGetProperty(breakpoint, "HitCountType")?.ToString();
+        // VS's own hit-count setting wins over the stored request. A breakpoint without a hit-count
+        // filter reports neither field instead of the raw enum ("1") and its default target.
+        var hitCountType = HitCountTypeName(ReadHitCountType(breakpoint));
+        if (hitCountType == "none")
+        {
+            metadata.HitCount = null;
+            metadata.HitCountType = null;
+        }
+        else
+        {
+            metadata.HitCount = ReadHitCountTarget(breakpoint) ?? metadata.HitCount;
+            metadata.HitCountType = hitCountType ?? metadata.HitCountType;
+        }
         var message = breakpoint is EnvDTE80.Breakpoint2 native ? native.Message : TryGetProperty(breakpoint, "Message")?.ToString();
         if (message is not null && message.StartsWith("[NetVsMcp.Trace:", StringComparison.Ordinal) &&
             message.Length >= "[NetVsMcp.Trace:".Length + 33 + "[/NetVsMcp.Trace]".Length &&
@@ -481,11 +492,36 @@ internal sealed class BreakpointMetadata
     private static string? EmptyToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private static int? TryGetIntProperty(Breakpoint breakpoint, string propertyName)
+    // The names breakpoint_set accepts for hitCountType; null when VS reports nothing readable.
+    internal static string? HitCountTypeName(object? value)
+    {
+        if (value is null) return null;
+        try
+        {
+            return (dbgHitCountType)Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture) switch
+            {
+                dbgHitCountType.dbgHitCountTypeNone => "none",
+                dbgHitCountType.dbgHitCountTypeEqual => "equals",
+                dbgHitCountType.dbgHitCountTypeGreaterOrEqual => "greaterThanOrEqual",
+                dbgHitCountType.dbgHitCountTypeMultiple => "multiple",
+                _ => null,
+            };
+        }
+        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException) { return null; }
+    }
+
+    private static int? ReadHitCountTarget(Breakpoint breakpoint)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var value = TryGetProperty(breakpoint, propertyName);
-        return value is int integer ? integer : null;
+        try { return breakpoint.HitCountTarget; }
+        catch { return null; }
+    }
+
+    private static object? ReadHitCountType(Breakpoint breakpoint)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try { return breakpoint.HitCountType; }
+        catch { return null; }
     }
 
     private static object? TryGetProperty(Breakpoint breakpoint, string propertyName)
