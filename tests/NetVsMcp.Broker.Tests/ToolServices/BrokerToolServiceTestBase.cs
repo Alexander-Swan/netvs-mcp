@@ -408,9 +408,16 @@ public abstract class BrokerToolServiceTestBase
             CancellationToken cancellationToken)
         {
             LastSymbolsDocumentPath = documentPath;
+            if (NextSymbolsFailure is { } failure)
+            {
+                return Task.FromResult(ToolResponse<IReadOnlyCollection<string>>.Fail(failure));
+            }
+
             IReadOnlyCollection<string> symbols = ["Editor", "Editor.Run"];
             return Task.FromResult(ToolResponse<IReadOnlyCollection<string>>.Ok(symbols));
         }
+
+        public string? NextSymbolsFailure { get; set; }
 
         public Task<ExecuteCommandResult> ExecuteCommandAsync(
             ExecuteCommandRequest request,

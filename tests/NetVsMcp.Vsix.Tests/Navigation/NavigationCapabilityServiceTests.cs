@@ -111,4 +111,25 @@ public class Widget
         Assert.False(result.Truncated);
         Assert.Empty(result.Symbols);
     }
+
+    [Theory]
+    [InlineData("C#", true, true)]
+    [InlineData("Visual Basic", true, true)]
+    [InlineData("F#", true, false)]
+    [InlineData("F#", false, false)]
+    [InlineData("C#", false, false)]
+    public void HasRoslynOutline_OnlyForCSharpAndVisualBasicSyntax(string language, bool supportsSyntaxTree, bool expected) =>
+        Assert.Equal(expected, NavigationCapabilityService.HasRoslynOutline(language, supportsSyntaxTree));
+
+    [Theory]
+    [InlineData(@"C:\src\QaFs\Program.fs", "F# is not supported")]
+    [InlineData(@"C:\src\QaCpp\main.cpp", "C++ is not supported")]
+    [InlineData(@"C:\src\notes.txt", "this file is not one of its documents")]
+    public void OutlineUnavailableMessage_NamesTheBoundaryAndTheFile(string path, string expected)
+    {
+        var message = NavigationCapabilityService.OutlineUnavailableMessage(path);
+        Assert.Contains(path, message);
+        Assert.Contains(expected, message);
+        Assert.Contains("C# and Visual Basic", message);
+    }
 }

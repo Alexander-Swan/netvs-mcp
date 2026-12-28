@@ -325,7 +325,8 @@ internal static class DocumentSymbolInfoFactory
         var containingType = symbol.ContainingType?.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
 
         return new DocumentSymbolInfo(
-            symbol.Name,
+            // An anonymous type has no name of its own.
+            symbol.Name is { Length: > 0 } name ? name : symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
             symbol.Kind.ToString(),
             file,
             line,

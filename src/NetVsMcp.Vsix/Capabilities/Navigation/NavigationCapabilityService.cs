@@ -417,13 +417,33 @@ internal sealed class NavigationCapabilityService : INavigationCapabilityService
         }
 
         var document = FindWorkspaceDocument(workspace.CurrentSolution, resolvedPath);
-        if (document is null)
+        // F# projects add their files to the workspace too, but without syntax trees Roslyn can read.
+        if (document is null || !HasRoslynOutline(document.Project.Language, document.SupportsSyntaxTree))
         {
-            return new DocumentSymbolsResult(resolvedPath, Array.Empty<DocumentSymbolInfo>());
+            throw new NotSupportedException(OutlineUnavailableMessage(resolvedPath));
         }
 
         var symbols = await ReadDeclaredSymbolsAsync(document, cancellationToken);
         return new DocumentSymbolsResult(resolvedPath, symbols);
+    }
+
+    internal static bool HasRoslynOutline(string language, bool supportsSyntaxTree) =>
+        supportsSyntaxTree && (language == LanguageNames.CSharp || language == LanguageNames.VisualBasic);
+
+    /// <summary>Outlines come from the Roslyn workspace, which holds C# and Visual Basic documents only: say so
+    /// rather than return an empty outline that reads as "this file declares nothing".</summary>
+    internal static string OutlineUnavailableMessage(string path)
+    {
+        var extension = System.IO.Path.GetExtension(path);
+        var language = extension.ToLowerInvariant() switch
+        {
+            ".fs" or ".fsi" or ".fsx" => "F#",
+            ".cpp" or ".cc" or ".cxx" or ".c" or ".h" or ".hpp" => "C++",
+            _ => null,
+        };
+        return $"No outline for '{path}': symbols come from the Roslyn workspace, which reads C# and Visual Basic documents only" +
+            (language is null ? ", and this file is not one of its documents." : $"; {language} is not supported.") +
+            " Use document_read or editor_find to inspect it.";
     }
 
     private async Task<DTE?> GetDteAsync()

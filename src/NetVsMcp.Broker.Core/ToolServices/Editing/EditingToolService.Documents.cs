@@ -53,14 +53,14 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
             workspacePath: GetInferredWorkspacePath(documentPath, sessionId, solutionName, solutionPath));
         var dispatch = await _runtime.Dispatcher.DispatchAsync(
             target,
-            async (connection, ct) =>
-            {
-                var response = await connection.ListDocumentSymbolsAsync(documentPath.Trim(), ct);
-                return new DocumentOutlineResult(documentPath.Trim(), response.Value ?? []);
-            },
+            (connection, ct) => connection.ListDocumentSymbolsAsync(documentPath.Trim(), ct),
             cancellationToken);
 
-        var response = ToValueToolResponse(dispatch);
+        // A document Visual Studio cannot outline (F#, C++) fails with the reason, never as an empty outline.
+        var symbols = ToToolResponse(dispatch);
+        var response = symbols.Success
+            ? ToolResponse<DocumentOutlineResult>.Ok(new DocumentOutlineResult(documentPath.Trim(), symbols.Value ?? []), symbols.Message)
+            : new ToolResponse<DocumentOutlineResult>(false, default, symbols.Message, symbols.Metadata);
         AuditToolResult(nameof(DocumentOutline), target, response.Success, dispatch.Session?.SessionId, response.Message, dispatch.FailureReason.ToString());
         return response;
     }

@@ -278,6 +278,21 @@ public sealed class DocumentsToolServiceTests : BrokerToolServiceTestBase
         Assert.Contains("Editor.Run", response.Value!.Symbols);
     }
 
+    [Fact]
+    public async Task DocumentOutline_ReportsADocumentThatCannotBeOutlined()
+    {
+        var runtime = CreateRuntime();
+        var session = new FakeVisualStudioSessionRpc("Editor.cs") { NextSymbolsFailure = "QaFs/Program.fs is not in the Roslyn workspace; F# is not supported." };
+        runtime.Sessions.Register(CreateRegistration("vs-1", "NetVsMcp"));
+        runtime.Connections.AddOrUpdate("vs-1", session);
+
+        var response = await runtime.Tools.DocumentOutline("QaFs/Program.fs", sessionId: "vs-1");
+
+        Assert.False(response.Success);
+        Assert.Null(response.Value);
+        Assert.Contains("F# is not supported", response.Message, StringComparison.Ordinal);
+    }
+
 
     [Fact]
     public async Task OpenRelevantFiles_DeduplicatesAndRoutesFiles()
