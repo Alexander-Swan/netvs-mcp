@@ -5,10 +5,17 @@ Read this entrypoint, then relevant references. User/project instructions take p
 ## First Rules
 
 - Use explicit routing when multiple VS sessions may match.
-- Prefer `build_and_get_errors` when you need post-build diagnostics.
-- For non-waiting builds, use `build_status`, `errors_list`, or output tools to check progress and results.
+- `build_and_get_errors` builds, waits, and returns that build's diagnostics in one call.
 - Confirm before package install/update/uninstall unless explicitly requested.
 - Report exit codes/messages from package operations instead of retrying blindly.
+
+## Tool Order
+
+Only calls that need an earlier call or state are listed; other calls have no required order.
+
+- After a non-waiting build, `errors_list` and `output_read` are complete only once `build_status` reports it finished.
+- `build_configuration_set` affects only builds started after it.
+- `build_cancel` only requests cancellation; `build_status` confirms it.
 
 ## Reference Files
 
@@ -16,6 +23,7 @@ Read references with `netvs_get_best_practices(guide, file)`; use this guide unl
 
 | Task | Read |
 | --- | --- |
+| Interpret results or reconcile a timeout, cancellation, or blocking dialog | Guide `manage-visual-studio`, file `references/results-recovery.md` |
 | Build, rebuild, clean, cancel, status, or configuration | `references/building.md` |
 | Read errors or output panes | `references/errors-output.md` |
 | Inspect or mutate Visual Studio Task List items | `references/task-list.md` |

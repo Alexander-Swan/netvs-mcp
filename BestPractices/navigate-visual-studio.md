@@ -4,11 +4,17 @@ Read this entrypoint, then relevant references. User/project instructions take p
 
 ## First Rules
 
-- Use explicit solution routing (`solutionPath`, then `solutionName`) when multiple VS windows may match; use `sessionId` only to target a specific running instance.
+- Pass an explicit route when multiple VS windows may match.
 - Navigation, `diagnostics_*`, and breakpoint tools use `documentPath`; document/editor tools, including `document_diagnostics`, use `path`.
 - `line` and `column` are 1-based.
-- Prefer agent-native filesystem search for ordinary repo text search; use Visual Studio search when its loaded-solution behavior matters.
-- Prefer preview tools before broad renames or code-action applies.
+- `find_in_files` covers the loaded solution and unsaved editor text; filesystem search sees saved files only.
+
+## Tool Order
+
+Only calls that need an earlier call or state are listed; other calls have no required order.
+
+- `code_actions_preview` and `code_actions_apply` need an `actionId` from `code_actions_list` at the same position; `code_actions_revert` needs the `recoveryId` from apply.
+- Position-based tools need a current `line`/`column`; edits can move it.
 
 ## Reference Files
 
@@ -16,6 +22,7 @@ Read references with `netvs_get_best_practices(guide, file)`; use this guide unl
 
 | Task | Read |
 | --- | --- |
+| Interpret results, errors, or an uncertain mutation outcome | Guide `manage-visual-studio`, file `references/results-recovery.md` |
 | Path, document, line, and column conventions | `references/path-position.md` |
 | Definition, references, implementation, or symbol context | `references/symbol-position.md` |
 | Document symbols, outline, or workspace symbols | `references/symbol-lists.md` |

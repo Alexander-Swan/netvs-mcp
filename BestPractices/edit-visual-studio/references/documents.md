@@ -1,6 +1,6 @@
 # Documents And Paths
 
-Document/editor tools use `path`, not `documentPath`. Paths may be absolute or relative to the routed solution file's directory. Prefer forward slashes.
+Document/editor tools use `path`, not `documentPath`. Paths may be absolute or relative to the routed solution file's directory. Use forward slashes.
 
 ```json
 document_active({ "sessionId": "..." })
@@ -16,7 +16,7 @@ document_close({ "path": "Project/File.cs", "policy": "Save", "allowDirtyDiscard
 document_read({ "path": "Project/File.cs", "startLine": 40, "lineCount": 25, "sessionId": "..." })
 ```
 
-The result reports `startLine`, returned `lineCount`, `totalLines`, and `truncated` when some of the document was omitted. Each response includes up to 65,536 UTF-16 code units of text. When that limit cuts the requested range short, use `nextLine` and `nextColumn` as the next request's `startLine` and `startColumn`. If you specified `lineCount`, adjust it to keep the same end line. Each read captures its own buffer; restart if it changes between pages.
+The result reports `startLine`, returned `lineCount`, `totalLines`, and `truncated` when some of the document was omitted. Each response includes up to 65,536 UTF-16 code units of text. When that limit cuts the requested range short, use `nextLine` and `nextColumn` as the next request's `startLine` and `startColumn`; no `nextLine` means the requested range is complete, even when `truncated` is true. If you specified `lineCount`, adjust it to keep the same end line. Each read captures its own buffer; restart if it changes between pages.
 
 Preserves line endings. Empty documents have one line; trailing newlines start empty final lines. Starting beyond EOF returns empty text and `lineCount: 0`.
 

@@ -10,4 +10,4 @@ nuget_update({ "projectName": "NetVsMcp.Broker", "packageId": "Polly", "version"
 nuget_uninstall({ "projectName": "NetVsMcp.Broker", "packageId": "Polly", "sessionId": "..." })
 ```
 
-`project_dependencies` reads project XML directly. `nuget_search` queries nuget.org. Install/update/uninstall run `dotnet` under the hood and can be slow or mutating, so confirm unless explicitly requested.
+`project_dependencies` and `nuget_list` read project XML directly; versions kept centrally come from the nearest `Directory.Packages.props`. `nuget_search` queries nuget.org. Install/update/uninstall run `dotnet` under the hood and can be slow or mutating, so confirm unless explicitly requested.

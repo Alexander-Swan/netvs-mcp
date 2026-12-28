@@ -12,6 +12,6 @@ symbol_context({ "documentPath": "...", "line": 590, "column": 24, "contextLines
 
 `code_go_to_definition` moves the active Visual Studio editor as a side effect. `code_find_references` does not navigate.
 
-`find_implementations` reports `Supported: false` when implementation lookup is unavailable for the language or symbol kind.
+Implementation lookup fails with an MCP error and explanation when unavailable for the language or symbol kind; an unsupported query is not an empty set of implementations.
 
 `symbol_context` combines a document read, definition lookup, references lookup, and a small snippet. Use it as a first look. If referencesTruncated is true, use `code_find_references` for the full search.

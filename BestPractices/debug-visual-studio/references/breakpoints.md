@@ -1,12 +1,12 @@
 # Breakpoints And Tracepoints
 
 ```json
-breakpoint_set({ "documentPath": "D:\\Work\\App\\Program.cs", "line": 42, "sessionId": "..." })
+breakpoint_set({ "documentPath": "D:\\Work\\App\\Program.cs", "line": 42, "groupName": "investigation", "sessionId": "..." })
 breakpoint_list({ "sessionId": "..." })
-breakpoint_remove({ "documentPath": "...", "line": 42, "sessionId": "..." })
-breakpoint_enable({ "documentPath": "...", "line": 42, "enabled": false, "sessionId": "..." })
+breakpoint_remove({ "name": "<unique exact name returned by breakpoint_set>", "sessionId": "..." })
+breakpoint_enable({ "name": "<unique exact owned name>", "enabled": false, "sessionId": "..." })
 breakpoint_group_list({ "sessionId": "..." })
-breakpoint_group_enable({ "groupName": "scenario-name", "enabled": false, "continueExecution": true, "sessionId": "..." })
+breakpoint_group_enable({ "groupName": "scenario-name", "enabled": false, "continueExecution": false, "sessionId": "..." })
 breakpoint_group_remove({ "groupName": "scenario-name", "sessionId": "..." })
 ```
 
@@ -16,9 +16,13 @@ Use `dependsOnBreakpointName` with the exact, unique name of an existing stoppin
 
 Pass literal code conditions, not HTML-encoded text: use `count > 3`, `a && b`, and `x => x.Id == id`.
 
-For inspection, prefer a breakpoint on or after the line where the needed values are available. Do not stop before variables are declared and then manually reconstruct their values when stepping or moving the breakpoint would expose the live runtime values.
+For inspection, set the breakpoint on or after the line where the needed values are available. Do not stop before variables are declared and then manually reconstruct their values when stepping or moving the breakpoint would expose the live runtime values.
+
+For known values over many hits, use a continuing `tracepoint_set` instead of repeatedly stopping, reading, and continuing. Use a stopping breakpoint when the question needs paused stack/locals, expansion, stepping or exception evidence. Both kinds affect timing; keep conditions and expressions focused and avoid side effects unless intended. Native dependent breakpoints follow Visual Studio's enable/re-arm behavior; the configured link does not establish that a prerequisite remains satisfied forever after one hit.
 
 Group breakpoints created for one investigation. When finished, disable or remove only the breakpoints you created. Clear that investigation's collected messages with `tracepoint_data_clear` unless preservation is requested; removing tracepoints does not clear their results. Then continue execution if the debuggee is paused and the user did not ask to stop.
+
+Group enable/disable preserves execution unless `continueExecution: true` is explicitly requested. Use that option only when continuing is intended, not merely to change breakpoint state.
 
 If a breakpoint does not bind, use `module_list` in break mode to check the loaded binary path and symbol association, then request symbol-search diagnostics if needed. See `modules-symbols.md`; loaded symbols alone do not guarantee a bindable source line.
 

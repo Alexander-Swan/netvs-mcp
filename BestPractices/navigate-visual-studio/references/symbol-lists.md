@@ -10,4 +10,6 @@ code_workspace_symbols({ "query": "BrokerToolService", "maxResults": 100, "sessi
 
 `code_document_symbols` and `document_outline` call the same underlying symbol listing; choose the response shape that is easier to consume.
 
-`code_workspace_symbols` requires a non-empty `query`; `Truncated: true` means more matches existed than `maxResults`.
+`code_workspace_symbols` requires a non-empty `query`; `truncated: true` means more matches existed than `maxResults`. Untruncated compact results can be arrays; truncated results retain an object with `symbols` and truncation evidence.
+
+Document outlines require a file available in the Roslyn workspace (currently C#/VB). F#/C++ or files not yet loaded into that workspace fail with a reason; an outline failure does not prove that the file contains no symbols. For a newly added supported file, wait briefly for project/workspace loading and retry the read; do not recreate the file or change languages to hide the failure.

@@ -1,6 +1,6 @@
 # Paused-State Inspection
 
-Inspect in `dbgBreakMode`. Prefer stepping/moving breakpoints to expose live values before manual evaluation; missing locals may be undeclared/uninitialized. Use `debug_eval_many` or snapshot watches for targeted values.
+Inspect in `dbgBreakMode`. Step or move the breakpoint to where values are live; missing locals may be undeclared/uninitialized. Use `debug_eval_many` or snapshot watches for targeted values.
 
 ## Target A Frame
 

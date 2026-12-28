@@ -8,9 +8,9 @@ debug_snapshot({ "include": ["watch"], "watchExpressions": ["order.Total", "orde
 immediate_execute({ "statement": "someExpression", "sessionId": "..." })
 ```
 
-`immediate_execute` uses VS expression evaluation, not keystrokes, and requires debugging.
+`immediate_execute` uses VS expression evaluation, not keystrokes, and requires a paused debugger (`dbgBreakMode`).
 
-`watch_add` saves unevaluable watches as `$unavailable` and evaluates immediately when paused. Prefer snapshot `watchExpressions` for one-off inspection without changing saved watches.
+`watch_add` saves unevaluable watches as `$unavailable` and evaluates immediately when paused. Snapshot `watchExpressions` evaluate once without changing saved watches.
 
 `watch_add`, `watch_list`, and `immediate_execute` accept 1-based `stackFrame`. Omit it for the selected frame; explicit targeting requires a pause and preserves selection:
 

@@ -4,7 +4,7 @@ The management UI lives in Visual Studio. The separate broker window and Windows
 
 ## Status-bar menu
 
-The **NetVsMcp (N)** status item shows the number of connected sessions. Click it for:
+The NetVsMcp status item shows the number of connected sessions without parentheses: `R5` on the master (router) instance and `5` on other instances when five sessions are connected. Click it for:
 
 - **Open NetVsMcp:** open the management window.
 - **Settings:** open directly on the Settings tab.

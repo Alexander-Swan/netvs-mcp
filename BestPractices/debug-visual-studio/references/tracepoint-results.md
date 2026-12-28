@@ -1,6 +1,10 @@
 # Collected Tracepoint Results
 
-Create related tracepoints with `tracepoint_set(message: ..., groupName: ...)`. Messages stay unchanged in Visual Studio and collected results.
+Create related tracepoints with `tracepoint_set(message: ..., groupName: ...)`. Messages stay unchanged in Visual Studio and collected results. Values use debugger formatting: strings arrive quoted and escaped (`name="Ann"`).
+
+Use tracepoints when the question is about repeated values or execution order and does not require paused inspection. For example, create a point at the line where `order.Total` is available, with message `order={order.Id} total={order.Total}`, a unique investigation group, and the exact `session`. Start/continue the authorized target, read that group's results, then remove the owned points and clear the group's retained data. Use a stopping breakpoint if the evidence calls for a stack, locals or interactive inspection.
+
+Route tracepoint tools with a single optional `session` selector: a session ID, exact solution name, or full solution path. Ambiguous matches require a unique session ID.
 
 ```text
 tracepoint_data(groupName: "pricing", session: "...")
@@ -12,11 +16,11 @@ Select one group, file (optional line), or exact breakpoint name; omit selectors
 
 Values whose display needs a method call in the program (for example `DateTimeOffset`, or an object shown through its own `ToString`) are evaluated by Visual Studio's own tracepoint action and still recorded. Function evaluation adds overhead; exact latency depends on the target and debugger. The collector first probes without side effects, so handing off a message such as `{count++} {offset}` does not execute its increment twice. Increments, assignments and calls such as `{offset.ToString()}` go to Visual Studio from the first hit. Values whose type changes between hits are checked per hit until the tracepoint is handed off; later hits stay with Visual Studio until the message changes. Plain fields and side-effect-free expressions disturb the program least. An unresolved handed-off hit is recorded with `evaluationError`; do not treat it as a valid value.
 
-Pass `nextSequence` as `afterSequence` for the next page or later hits. `hasMore` means a retained backlog. Default page size is 100; maximum is 500. Reads do not consume records. Sequences persist across debug restarts but reset when VS closes.
+Pass `nextSequence` as `afterSequence` for the next page or later hits. `hasMore: true` means a retained backlog; false flags may be omitted. Keep the same selectors while paging. Default page size is 100; maximum is 500. Reads do not consume records. Sequences persist across debug restarts but reset when VS closes. A returned record's compact `location` includes file, line and column; do not expect separate source fields in MCP output.
 
 `collectionStatus` reports readiness (`waitingForDebugger` before and after a debugging session); `collectionError` explains unavailable locations. Empty results never prove no hits. With several fast threads Visual Studio now and then reports a run of hits with later values, or leaves out the last hits of a thread that ends, without an error; do not use record counts as exact visit counts there. Keep one enabled breakpoint per collected source line; overlaps are reported without guessing message/group identity. Stopping breakpoints behave normally.
 
-The volatile buffer retains records until cleanup or VS closes, without an additional count/message-length limit. `retainedRecords`/`matchingRecords` report usage; `truncated` conservatively marks session-wide cleanup after the cursor. Clearing the Debug pane preserves these records.
+The volatile buffer retains records until cleanup or VS closes, without an additional count/message-length limit. Scope points with conditions/hit counts, consume and clear completed investigations, and use file output for long captures, since memory use is unbounded. `retainedRecords`/`matchingRecords` report usage; `truncated` conservatively marks session-wide cleanup after the cursor. Clearing the Debug pane preserves these records.
 
 ```text
 tracepoint_data_clear(groupName: "pricing", session: "...")

@@ -7,7 +7,7 @@ rename_symbol_preview({ "documentPath": "...", "line": 590, "column": 24, "newNa
 rename_symbol_apply({ "documentPath": "...", "line": 590, "column": 24, "newName": "NewName", "sessionId": "..." })
 ```
 
-Check `Supported` before trusting preview changes. Follow broad renames with a build.
+Check MCP `isError` and inspect the preview's file-grouped changes before applying. Unsupported or unresolved symbols fail explicitly; they do not represent an empty successful preview. Rename apply recomputes changes from the supplied symbol position/name; it has no code-action-style prepared receipt, so keep the workspace stable and review again after intervening edits. Follow broad renames with a build.
 
 Use call hierarchy to inspect callers, callees, or both:
 
@@ -25,8 +25,8 @@ code_actions_preview({ "documentPath": "...", "line": 590, "column": 24, "action
 code_actions_apply({ "documentPath": "...", "line": 590, "column": 24, "actionId": "<same ID>", "sessionId": "..." })
 ```
 
-Call `code_actions_list` first, then preview and apply the returned `actionId` with the same route and position/span. IDs bind the original action to its workspace snapshot, expire after two minutes, and cannot be reused after apply. Preview prepares the exact transformation without applying it; any workspace change invalidates it. Structural/custom operations are explicitly unsupported. Actions with nested interactive choices are filtered out. Legacy `index`-only apply recomputes actions and has no stale-selection protection.
+Call `code_actions_list` first, then preview and apply the returned `actionId` with the same route and position/span. IDs bind the original action to its workspace snapshot, expire after two minutes, and cannot be reused after apply. Preview prepares the exact transformation without applying it; any workspace change invalidates it. Structural/custom operations are explicitly unsupported. Actions with nested interactive choices are filtered out. Other nested choices are listed one per action, titled `Parent > choice` as in the lightbulb's submenus; titles follow the VS UI language. Legacy `index`-only apply recomputes actions and has no stale-selection protection.
 
-Inspect the returned `success`, `outcome`, changed document versions, and any `recoveryId`, including on partial or unknown outcomes. Never replay apply to recover a lost response. To revert verified owned changes, use `code_actions_revert` with that receipt and the same route. Receipts are single-use, expire after 15 minutes, are bounded to 32 entries, and disappear on VS restart. Later workspace source/project changes reject recovery; inspect current buffers instead of using broad IDE undo. Preview, verified IDs, and recovery require an updated extension.
+Inspect MCP `isError`, `outcome`, changed document versions when retained, and any `recoveryId`, including on partial or unknown outcomes. Compact success can omit `success` and version details. Never replay apply to recover a lost response. To revert verified owned changes, use `code_actions_revert` with that receipt and the same route. Receipts are single-use, expire after 15 minutes, are bounded to 32 entries, and disappear on VS restart. Later workspace source/project changes reject recovery; inspect current buffers instead of using broad IDE undo. Preview, verified IDs, and recovery require an updated extension.
 
 Successful code-action previews group edits by file with line:column ranges. Verified apply and revert results return affected files and any recovery ID. Partial results retain observed changes and version evidence.

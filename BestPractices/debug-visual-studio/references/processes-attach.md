@@ -18,4 +18,4 @@ debug_attach({ "transport": "SSH", "transportQualifier": "dev-box:22", "processI
 
 Transport names are matched against Visual Studio's registered transport list. Availability depends on installed VS workloads.
 
-Remote transport calls can block on native Visual Studio dialogs, especially unfamiliar SSH host-key or credential prompts. If a remote attach appears to hang or times out, ask the user to check that Visual Studio instance instead of repeating the call.
+Remote transport calls can block on native Visual Studio dialogs, especially unfamiliar SSH host-key or credential prompts. Inspect `dialog_list` on the routed session; ask the user to resolve trust/credential decisions when needed. A timeout does not prove the attach stopped: settle any retained operation and inspect `process_list_debugged` before issuing another attach. See [results and recovery](../../manage-visual-studio/references/results-recovery.md).

@@ -14,5 +14,7 @@ toolwindow_hide({ "caption": "Output", "sessionId": "..." })
 Use `execute_command` only when a dedicated NetVsMcp tool does not exist:
 
 ```json
-execute_command({ "commandName": "Build.RebuildSolution", "arguments": null, "sessionId": "..." })
+execute_command({ "commandName": "View.SolutionExplorer", "arguments": null, "sessionId": "..." })
 ```
+
+For rebuilding, use `rebuild_solution` so its build identity and completion can be observed. A DTE command can return before its effects finish; reconcile its domain state and any retained operation instead of repeating it after a timeout.

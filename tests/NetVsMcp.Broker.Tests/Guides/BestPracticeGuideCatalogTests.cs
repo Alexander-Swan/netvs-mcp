@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using NetVsMcp.Broker.Core.ToolServices;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts.Routing;
 
@@ -71,6 +73,38 @@ public sealed class BestPracticeGuideCatalogTests
 
         Assert.False(response.Success);
         Assert.Null(response.Value);
+    }
+
+    [Fact]
+    public void EveryGuide_StatesToolOrderWithExistingTools()
+    {
+        var runtime = CreateRuntime();
+        var toolNames = BrokerToolService.DiscoveryDescriptors.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var guide in runtime.Tools.NetVsGetBestPractices().Value!.Guides)
+        {
+            var text = runtime.Tools.NetVsGetBestPractices(guide.Name).Value!.Content!.Text;
+            var order = Regex.Match(text, @"## Tool Order\r?\n(.*?)\r?\n## ", RegexOptions.Singleline).Groups[1].Value;
+            Assert.Contains("need", order);
+
+            var named = Regex.Matches(order, "`([a-z]+(?:_[a-z]+)+)`").Select(match => match.Groups[1].Value).ToArray();
+            Assert.NotEmpty(named);
+            Assert.All(named, name => Assert.Contains(name, toolNames));
+        }
+    }
+
+    [Fact]
+    public void GuidesAndToolDescriptions_DoNotRankTools()
+    {
+        var runtime = CreateRuntime();
+        var texts = runtime.Tools.NetVsGetBestPractices().Value!.Guides
+            .SelectMany(guide => guide.Files.Select(file =>
+                (file.Path, Text: runtime.Tools.NetVsGetBestPractices(guide.Name, file.Path).Value!.Content!.Text)))
+            .Concat(BrokerToolService.DiscoveryDescriptors.Select(tool => (Path: tool.Name, Text: tool.Description)));
+
+        Assert.All(texts, item => Assert.False(
+            Regex.IsMatch(item.Text ?? string.Empty, @"\bprefer", RegexOptions.IgnoreCase),
+            $"{item.Path} ranks tools; say what each tool does and what it depends on."));
     }
 
     private static BrokerRuntime CreateRuntime()

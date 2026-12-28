@@ -16,7 +16,7 @@ On upgrade from the old architecture, the extension removes the legacy broker's 
 
 ## Management and settings
 
-Click **NetVsMcp (N)** in the VS status bar to open its menu. **Settings** opens the Settings tab directly; **Make this instance master** transfers router ownership without opening the window. It is disabled when this instance is already master or disconnected.
+The NetVsMcp status-bar item shows the connected session count: `R5` on the master (router) instance and `5` on other instances when five sessions are connected. Click it to open its menu. **Settings** opens the Settings tab directly; **Make this instance master** transfers router ownership without opening the window. It is disabled when this instance is already master or disconnected.
 
 **Tools > NetVsMcp** provides:
 

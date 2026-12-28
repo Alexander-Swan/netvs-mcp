@@ -17,4 +17,6 @@ Use the Solution Explorer display name; if ambiguous, use `project_list`'s uniqu
 
 `project_add_file` requires an existing file. `project_remove_file` removes the project item but does not delete the file from disk.
 
-`project_add_reference` and `project_remove_reference` accept `referenceType: "assembly"` or `"project"`. Confirm before changing references unless explicitly requested.
+SDK-style projects can include new files automatically. Inspect project membership before adding; an already-included file is rejected. Project information includes available `language`, evaluated `targetFramework`/multi-target frameworks and `outputType`; unavailable fields may be omitted. After opening or closing a solution by `sessionId`, refresh its solution identity before continuing with solution-based routes.
+
+`project_add_reference` and `project_remove_reference` accept `referenceType: "assembly"` or `"project"`. For a project reference, `reference` is a solution project name or a project file path (absolute, relative to the referencing project, or relative to the solution); a reference that resolves to no existing project file is rejected. Confirm before changing references unless explicitly requested.

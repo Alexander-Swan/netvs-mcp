@@ -7,6 +7,8 @@ The broker serves tools over two MCP endpoints:
 
 If a client is connected only to `/mcp`, `ui_*` and `web_*` calls fail as missing tools. Confirm the second MCP server connection before troubleshooting individual automation calls.
 
-Automation results are nested: the outer `ToolResponse` covers routing/RPC; the inner `AutomationResult` has `Supported`, `Success`, `Message`, `Text`, and `Metadata`.
+`netvs_get_best_practices` is a default-endpoint tool. A client connected only to `/mcp-wu` can read the advertised `guide://netvsmcp/...` MCP resources, or connect to `/mcp` for the guide tool. For example, the UI reference resource is `guide://netvsmcp/automate-visual-studio/references/ui-automation.md`. Do not interpret a guide tool absent from `/mcp-wu` as an unavailable automation backend.
 
-Check `Metadata.backend`. High-fidelity backends include `uia`, `cdp`, and `windows-console`. Lower-fidelity fallbacks include `sendkeys`, `sendkeys-fallback`, `browser-shell-uia`, `http-fetch`, and `visual-studio-output`.
+Automation results retain an outer `success`/`value` envelope for routing/RPC. The inner `value` has `supported`, `success`, `message`, `text`, and `metadata`. Check MCP `isError` and both levels: outer success does not prove that the requested automation action succeeded. `text` can itself contain serialized JSON or base64 rather than plain prose.
+
+Check `value.metadata.backend`. Backends include `uia`, `uia-input`, `uia-value-pattern`, `uia-invoke-pattern`, `cdp`, and `windows-console`. Lower-fidelity fallbacks include `sendkeys`, `sendkeys-fallback`, `browser-shell-uia`, `http-fetch`, and `visual-studio-output`. Inspect the actual backend before interpreting evidence; a fetched HTML document does not prove the rendered browser DOM or JavaScript state.

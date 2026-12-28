@@ -11,9 +11,9 @@ test_results_page({ "runId": "<from test_run_and_get_results>", "offset": 0, "ma
 test_run_and_get_results({ "projectName": "App.Tests", "filter": null, "sessionId": "..." })
 ```
 
-`projectName` is optional on CLI discover/run; omit it to target the solution. Test Explorer requires it. Prefer `test_run_and_get_results` for a batch summary and a small failure sample.
+`projectName` is optional on CLI discover/run; omit it to target the solution. Test Explorer requires it. `test_run_and_get_results` returns a batch summary and a small failure sample. The CLI backend reads saved files only: save edits first.
 
-Use `test_debug` only for a specific test or subset. `filter` is required so the whole suite is not launched under the debugger by accident. After attach succeeds, use normal debug tools. When finished, prefer detaching from the returned test host process if you only need cleanup.
+Use `test_debug` only for a specific test or subset. `filter` is required so the whole suite is not launched under the debugger by accident. After attach succeeds, use normal debug tools. When finished, detach from the returned test host process if it should continue.
 
 Inspect the single test outcome from `test_run`. For batch runs, inspect the run outcome and runner exit code, then page retained cases using the exact `runId`. Never rerun a test solely to recover expired output.
 

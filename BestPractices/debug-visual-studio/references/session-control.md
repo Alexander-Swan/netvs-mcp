@@ -29,4 +29,8 @@ Use `debug_wait_for_break` when you need an immediate debugger snapshot such as 
 
 `debug_restart` stops the debuggee and starts a new debug session, so the restarted session supports Hot Reload like any other `debug_start`. It always starts the startup project, so it refuses a session that `debug_attach` or `test_debug` started: call `debug_stop`, then attach or debug the test again.
 
+Treat restart as an execution mutation, not a read/retry loop. With `dbgModalBlock`, answer the owned dialog within authorization and settle the returned `operationId` using `debug_status` before examining `operation.result` or issuing another restart. A modal response can have no top-level `generation`. After completion obtain the new generation/process and discard earlier pause/frame identities. See [results and recovery](../../manage-visual-studio/references/results-recovery.md).
+
+Continue, step, and paused-state inspection require `dbgBreakMode`; use `debug_break` only when a pause is needed and authorized. `debug_stop` in design mode returns the already-stopped state. A wait timeout does not stop execution; read the returned mode before deciding what to do next.
+
 Confirm before `debug_stop` unless stopping was explicitly requested.

@@ -13,6 +13,8 @@ exception_settings_set({ "exceptionName": "System.InvalidOperationException", "b
 
 Some debug engines do not expose thread freeze/thaw or stack frames through EnvDTE. Report `supported: false` and use available state.
 
+`exception_settings_get` returns settings keyed by exception name. A name that exists in several groups is keyed `<groupName>/<name>` instead; pass only `<name>` as `exceptionName`.
+
 When setting an exception that is not found and `breakOnThrown` is true, the VSIX attempts to create it under Common Language Runtime Exceptions.
 
 For locals or expressions on another thread preserving debugger selection, pass optional `threadId` and `stackFrame` to inspection tools. `threadId` alone uses frame 1; both omitted use the selected frame. See `inspection.md` for targeting, snapshot scope, and version requirements. Use `thread_switch` only for persistent selection changes.

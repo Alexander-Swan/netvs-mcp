@@ -5,10 +5,17 @@ Read this entrypoint, then relevant references. User/project instructions take p
 ## First Rules
 
 - Document/editor tools use `path`, not `documentPath`.
-- Paths may be absolute or relative to the routed solution file's directory; prefer forward slashes.
+- Paths may be absolute or relative to the routed solution file's directory; use forward slashes.
 - Line and column values are 1-based.
-- Use safe-edit previews when the user should review a diff, when the blast radius is uncertain, or when build-verified apply is useful.
-- Use direct editor tools for small, unambiguous, already-agreed changes.
+- Safe edits hold a reviewable diff until approval; direct editor tools apply at once and leave the buffer unsaved unless asked to save.
+
+## Tool Order
+
+Only calls that need an earlier call or state are listed; other calls have no required order.
+
+- `edit_approve` and `edit_reject` need the `editId` from `edit_preview`.
+- `editor_insert` and `editor_replace` need current positions; read again after an edit that moves lines.
+- CLI tests need saved files: use `document_save` or a save option first.
 
 ## Reference Files
 
@@ -16,12 +23,13 @@ Read references with `netvs_get_best_practices(guide, file)`; use this guide unl
 
 | Task | Read |
 | --- | --- |
+| Interpret results or recover from an error, dialog, or uncertain edit outcome | Guide `manage-visual-studio`, file `references/results-recovery.md` |
 | Open, read, list, close, or understand path conventions | `references/documents.md` |
 | Insert, replace, write, or save immediately | `references/direct-edits.md` |
 | Get or set editor selection | `references/selection.md` |
 | Format, cleanup, or organize imports | `references/formatting.md` |
-| Preview, approve, reject, or build-verify pending edits | `references/safe-edit.md` |
-| Search text through the editor or Visual Studio Find in Files | `references/search.md` |
+| Preview, approve, reject, and verify pending edits | `references/safe-edit.md` |
+| Search text in a document or across the loaded solution | `references/search.md` |
 | Read compiler diagnostics tied to the live document version | Guide `navigate-visual-studio`, file `references/search-diagnostics.md` |
 
 ## Covered Tools

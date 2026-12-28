@@ -5,4 +5,4 @@ editor_find({ "query": "TODO", "path": "Project/File.cs", "matchCase": false, "w
 find_in_files({ "query": "TODO", "rootPath": "src/Project", "filePattern": "*.cs", "maxResults": 100, "sessionId": "..." })
 ```
 
-Use `editor_find` for one document; `find_in_files` for VS solution/folder search. Prefer agent-native filesystem search without a need for VS semantics.
+Use `editor_find` for one document; `find_in_files` for the loaded solution's files (or a folder), including unsaved editor text. Both take .NET regular expressions with `useRegex` and return `contextLines` of context. `maxResults` is capped at 1,000; when `truncated` is true, narrow `rootPath`, `filePattern`, or `query`.
