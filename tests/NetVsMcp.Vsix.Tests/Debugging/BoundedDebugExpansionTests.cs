@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -72,6 +73,48 @@ public class BoundedDebugExpansionTests
         var result = BoundedDebugExpansion.Expand(new FakeValue("root"), new() { Expression = "root", BudgetMilliseconds = 1 }, default, elapsed);
         Assert.Null(result.Root.Name);
         Assert.Equal("timeBudget", result.Root.TruncationReason);
+    }
+
+    private sealed class SlowList(int count, int readDelay = 0) : IDebugValue
+    {
+        public string Name => "list";
+        public string Type => "fixture";
+        public string Value { get { Thread.Sleep(readDelay); return "list"; } }
+        public bool IsValid => true;
+        public int ChildCount => count;
+        public IDebugValue Child(int index)
+        {
+            Thread.Sleep(5);
+            return new FakeValue("item" + (index - 1));
+        }
+    }
+
+    [Fact]
+    public void PagesCutByTheTimeBudgetSkipNoChild()
+    {
+        var names = new List<string?>();
+        int? offset = 0;
+        for (var page = 0; offset is not null && page < 50; page++)
+        {
+            var root = BoundedDebugExpansion.Expand(new SlowList(12), new() { Expression = "list", BudgetMilliseconds = 3, ChildOffset = offset.Value }, default).Root;
+            names.AddRange(root.Children.Select(child => child.Name));
+            offset = root.NextOffset;
+        }
+        Assert.Null(offset);
+        Assert.Equal(Enumerable.Range(0, 12).Select(i => "item" + i), names);
+    }
+
+    [Fact]
+    public void APageWithoutTimeForAnyChildSaysWhereToContinue()
+    {
+        var elapsed = Stopwatch.StartNew();
+        Thread.Sleep(10);
+        var before = BoundedDebugExpansion.Expand(new SlowList(12), new() { Expression = "list", BudgetMilliseconds = 1, ChildOffset = 4 }, default, elapsed).Root;
+        Assert.Equal(4, before.NextOffset);
+        var during = BoundedDebugExpansion.Expand(new SlowList(12, readDelay: 10), new() { Expression = "list", BudgetMilliseconds = 5, ChildOffset = 4 }, default).Root;
+        Assert.Equal("timeBudget", during.TruncationReason);
+        Assert.Empty(during.Children);
+        Assert.Equal(4, during.NextOffset);
     }
 
     [Fact]

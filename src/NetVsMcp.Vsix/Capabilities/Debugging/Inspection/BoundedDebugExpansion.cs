@@ -48,11 +48,13 @@ internal static class BoundedDebugExpansion
             int? next = null;
             try
             {
-                if (OutOfTime()) reasons.Add("timeBudget");
+                // A child already fetched is always read: the page's nextOffset is past it.
+                // Out of time before any child: the offset still tells the caller where to continue.
+                if (depth == 0 && OutOfTime()) { next = offset; reasons.Add("timeBudget"); }
                 else
                 {
                     name = Clip(value.Name); type = Clip(value.Type); text = Clip(value.Value); valid = value.IsValid;
-                    if (OutOfTime()) reasons.Add("timeBudget");
+                    if (OutOfTime()) { if (valid) next = offset; reasons.Add("timeBudget"); }
                     else if (valid)
                     {
                         var total = value.ChildCount;

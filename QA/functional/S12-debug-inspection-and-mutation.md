@@ -2,7 +2,7 @@
 
 Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 
-37 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+38 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -41,6 +41,7 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 | [S12-C020](#s12-c020--debugger-manual-pause-returns-modules-in-the-wait-result) | Debugger: manual pause returns modules in the wait result | P0 | positive | FX-CONTRACTS |
 | [S12-C021](#s12-c021--debugger-ended-sessions-omit-snapshot-modules-and-reject-module_list) | Debugger: ended sessions omit snapshot modules and reject module_list | P0 | positive | FX-CONTRACTS |
 | [S12-014](#s12-014--hot-reload-changes-a-method-that-has-run-before) | Hot Reload changes a method that has run before | P1 | positive | FX-CONSOLE |
+| [S12-015](#s12-015--expansion-pages-cut-by-their-time-budget-skip-no-element) | Expansion pages cut by their time budget skip no element | P1 | positive | FX-CONSOLE |
 | [S12-C022](#s12-c022--expansion-members-come-directly-a-part-of-them-with-its-continuation) | Expansion: members come directly, a part of them with its continuation | P1 | positive | FX-CONTRACTS |
 | [S12-C023](#s12-c023--stops-a-location-has-the-column-of-the-statement) | Stops: a location has the column of the statement | P2 | positive | FX-CONTRACTS |
 
@@ -1065,6 +1066,26 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 3. Continue once.
 
 **Expected result**: The counter is 2 before and 8 after: the third call used the new code.
+
+### S12-015 — Expansion pages cut by their time budget skip no element
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONSOLE |
+| Tools | `breakpoint_set`, `debug_expand`, `debug_start`, `debug_wait_for_break`, `startup_project_set` |
+| Execution | auto |
+| C# test | [S12_Inspection/ExpansionPagingTests.cs](../E2E/NetVsMcp.E2E.Tests/S12_Inspection/ExpansionPagingTests.cs) |
+
+**Procedure**
+
+1. Stop where a list of 10,000 elements is in scope.
+2. Read 20 pages with `budgetMilliseconds: 100`, each from the `nextOffset` of the one before.
+
+**Expected result**: The pages together have every element once and in order, although their time ran out.
 
 ### S12-C022 — Expansion: members come directly, a part of them with its continuation
 
