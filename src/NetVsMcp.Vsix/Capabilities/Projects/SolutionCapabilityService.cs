@@ -213,23 +213,16 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         var project = ResolveProject(dte, request.ProjectName);
         var projectPath = RequireProjectPath(project);
         await SaveBeforeEditingProjectFileAsync(project, projectPath, cancellationToken);
-        var document = XDocument.Load(projectPath, LoadOptions.PreserveWhitespace);
-        var root = document.Root ?? throw new InvalidOperationException("Project file has no root element.");
+        var projectFile = ProjectFileXml.Load(projectPath);
+        var root = projectFile.Document.Root ?? throw new InvalidOperationException("Project file has no root element.");
         var referenceType = NormalizeReferenceType(request.ReferenceType);
         var referenceItemName = referenceType == "project" ? "ProjectReference" : "Reference";
         var include = ResolveReferenceInclude(projectPath, request.Reference, referenceType);
 
         if (!HasItem(root, referenceItemName, include))
         {
-            var itemGroup = GetOrCreateItemGroup(root);
-            var item = new XElement(root.Name.Namespace + referenceItemName, new XAttribute("Include", include));
-            if (referenceType == "assembly" && !string.IsNullOrWhiteSpace(request.HintPath))
-            {
-                item.Add(new XElement(root.Name.Namespace + "HintPath", request.HintPath.Trim()));
-            }
-
-            itemGroup.Add(item);
-            document.Save(projectPath);
+            projectFile.AddItem(referenceItemName, include, referenceType == "assembly" ? EmptyToNull(request.HintPath) : null);
+            projectFile.Save(projectPath);
             NotifyProjectFileChanged(projectPath);
         }
 
@@ -244,14 +237,16 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         var project = ResolveProject(dte, request.ProjectName);
         var projectPath = RequireProjectPath(project);
         await SaveBeforeEditingProjectFileAsync(project, projectPath, cancellationToken);
-        var document = XDocument.Load(projectPath, LoadOptions.PreserveWhitespace);
-        var root = document.Root ?? throw new InvalidOperationException("Project file has no root element.");
+        var projectFile = ProjectFileXml.Load(projectPath);
+        var root = projectFile.Document.Root ?? throw new InvalidOperationException("Project file has no root element.");
         var referenceType = NormalizeReferenceType(request.ReferenceType);
         var referenceItemName = referenceType == "project" ? "ProjectReference" : "Reference";
-        var removed = RemoveItems(root, referenceItemName, request.Reference);
+        var references = FindReferences(root, referenceItemName, request.Reference);
+        var removed = references.Length;
         if (removed > 0)
         {
-            document.Save(projectPath);
+            projectFile.RemoveItems(references);
+            projectFile.Save(projectPath);
             NotifyProjectFileChanged(projectPath);
         }
 
@@ -788,21 +783,6 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         return arguments.ToString();
     }
 
-    private static XElement GetOrCreateItemGroup(XElement root)
-    {
-        var itemGroup = root.Elements().FirstOrDefault(element =>
-            element.Name.LocalName == "ItemGroup" &&
-            !element.Attributes().Any(attribute => attribute.Name.LocalName == "Condition"));
-        if (itemGroup is not null)
-        {
-            return itemGroup;
-        }
-
-        itemGroup = new XElement(root.Name.Namespace + "ItemGroup");
-        root.Add(itemGroup);
-        return itemGroup;
-    }
-
     private static bool HasItem(XElement root, string itemName, string include)
     {
         return root.Descendants()
@@ -810,10 +790,10 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             .Any(element => string.Equals(element.Attribute("Include")?.Value, include, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static int RemoveItems(XElement root, string itemName, string reference)
+    private static XElement[] FindReferences(XElement root, string itemName, string reference)
     {
         var normalizedReference = reference.Trim();
-        var matches = root.Descendants()
+        return root.Descendants()
             .Where(element => element.Name.LocalName == itemName)
             .Where(element =>
             {
@@ -823,13 +803,6 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
                     string.Equals(Path.GetFileName(include ?? string.Empty), normalizedReference, StringComparison.OrdinalIgnoreCase);
             })
             .ToArray();
-
-        foreach (var match in matches)
-        {
-            match.Remove();
-        }
-
-        return matches.Length;
     }
 
     // Tools that rewrite the project file on disk (references, dotnet add/remove package) must not save the
