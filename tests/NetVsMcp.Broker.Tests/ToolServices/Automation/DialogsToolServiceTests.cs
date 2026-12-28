@@ -7,6 +7,7 @@ using NetVsMcp.Contracts.Automation;
 using NetVsMcp.Contracts.Debugging;
 using NetVsMcp.Contracts.Protocol;
 using NetVsMcp.Contracts.Routing;
+using NetVsMcp.Contracts.Sessions;
 
 namespace NetVsMcp.Broker.Tests.ToolServices.Automation;
 
@@ -419,6 +420,39 @@ public sealed class DialogsToolServiceTests : BrokerToolServiceTestBase
         Assert.Equal("late", Assert.Single(response.Value.Dialogs!).DialogId);
         Assert.Null(response.Value.StoppedAt);
         Assert.Equal(1, session.DebugExecutionCommands);
+    }
+
+
+    [Fact]
+    public async Task DebugEventWait_ChecksForDialogsAtAStopButNotWhenTheProgramOnlyRuns()
+    {
+        var backend = new FakeDialogAutomationService { CurrentDialogs = [] };
+        var runtime = CreateRuntime(backend);
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First"));
+        var routed = runtime.Sessions.ListSessions().Single();
+        var session = new FakeVisualStudioSessionRpc("Program.cs");
+        var publisher = new SessionEventBuffer("vs-1");
+        runtime.Sessions.Events.Accept(publisher.Snapshot());
+        var cursor = runtime.DialogOperations.CaptureEventCursor(routed);
+        var running = new DebuggerStateInfo("dbgRunMode", Outcome: "running", Generation: 1, ExecutionSequence: 2);
+
+        Task<DebuggerStateInfo> NextAsync(string kind, DebuggerStateInfo? state)
+        {
+            publisher.Publish(kind, state);
+            runtime.Sessions.Events.Accept(publisher.Snapshot());
+            return runtime.DialogOperations.WaitForDebugStateAsync(routed, session, running, cursor, CancellationToken.None);
+        }
+
+        Assert.Equal("dbgRunMode", (await NextAsync("debugger", running)).Mode);
+        Assert.Equal("dbgRunMode", (await NextAsync("window.activeChanged", null)).Mode);
+        Assert.Equal(0, backend.Calls);
+
+        var stop = new DebuggerStateInfo("dbgBreakMode", Outcome: "stopped", StopId: "stop", Generation: 1, ExecutionSequence: 2);
+        Assert.Equal("stop", (await NextAsync("debugger", stop)).StopId);
+        Assert.Equal(1, backend.Calls);
+
+        backend.CurrentDialogs = [new("condition", "Breakpoint condition", "Cannot evaluate", [new("ok", "OK", true)])];
+        Assert.Equal("dbgModalBlock", (await NextAsync("debugger", stop with { StopId = "blocked" })).Mode);
     }
 
 

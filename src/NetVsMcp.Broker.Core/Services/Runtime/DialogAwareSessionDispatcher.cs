@@ -169,9 +169,14 @@ internal sealed class DialogAwareSessionDispatcher(
             RememberState(session, snapshot.Debugger);
             return snapshot.Debugger;
         }
-        var found = await ProbeAsync(session.ProcessId, ct);
-        if (found.Count > 0) return ModalState(session, found);
         var observation = batch.Events.LastOrDefault(item => item.Debugger is not null);
+        // The dialog check takes a few hundred milliseconds, so events that only confirm the program runs skip it.
+        // A stop and a quiet second are checked here; DispatchAsync also checks every second while this call is pending.
+        if (batch.Events.Count == 0 || observation is { Debugger.Mode: not "dbgRunMode" })
+        {
+            var found = await ProbeAsync(session.ProcessId, ct);
+            if (found.Count > 0) return ModalState(session, found);
+        }
         if (observation is null) return current;
         var state = observation.Debugger! with
         {
