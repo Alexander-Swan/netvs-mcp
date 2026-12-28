@@ -60,20 +60,84 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_hot_reload_apply", Title = "Debug Hot Reload Apply", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Requests pending code changes via Hot Reload (Debug.ApplyCodeChanges) in the routed VS session. Requires an active debug session. Success means the command returned without throwing and no compile errors were reported; it does not verify runtime behavior. If paused, step or continue to a fresh stop before checking updated values. Returns true on success; failures are MCP errors retaining compilation/initialization evidence.")]
-    public Task<ToolResponse<HotReloadApplyResult>> DebugHotReloadApply(
+    [Description("Requests pending code changes via Hot Reload (Debug.ApplyCodeChanges) in the routed VS session. Requires an active debug session. Success means the command returned without throwing, no compile errors were reported and no dialog (such as a Hot Reload rejection) opened in that VS shortly after; it does not verify runtime behavior. A dialog that opens fails with dialog_blocked and its IDs. When VS dialogs cannot be listed, the result is true with metadata.rejectionCheck=unavailable: check dialog_list. If paused, step or continue to a fresh stop before checking updated values. Failures are MCP errors retaining compilation/initialization evidence.")]
+    public async Task<ToolResponse<HotReloadApplyResult>> DebugHotReloadApply(
         string? sessionId = null,
         string? solutionName = null,
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        return DispatchValueAsync(
+        // One session for the apply and for the dialog check, even if active routing changes meanwhile.
+        VsSessionInfo? applied = null;
+        HashSet<string>? before = null;
+        var response = await DispatchDebugValueAsync(
             sessionId,
             solutionName,
             solutionPath,
-            static (connection, ct) => connection.DebugHotReloadApplyAsync(ct),
+            async (connection, session, ct) =>
+            {
+                applied = session;
+                before = await TryListDialogIdsAsync(session.ProcessId, ct);
+                return await connection.DebugHotReloadApplyAsync(ct);
+            },
             cancellationToken);
+        if (!response.Success || applied is null)
+            return response;
+
+        // VS reports a rejected apply ("Hot Reload - Changes not supported") only through a modal dialog shown after
+        // the command returns. Any dialog that was not open before the apply counts, whatever its (localized) title.
+        var deadline = Stopwatch.StartNew();
+        var checkFailed = before is null;
+        while (!checkFailed && deadline.Elapsed < HotReloadDialogWindow)
+        {
+            IReadOnlyList<NetVsMcp.Contracts.Automation.DialogInfo> found;
+            try { found = await _dialogs.ListAsync(applied.ProcessId, cancellationToken); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { checkFailed = true; break; }
+            var opened = found.Where(d => !before!.Contains(d.DialogId)).ToArray();
+            if (opened.Length > 0)
+                return HotReloadDialogFailure(opened, applied.SessionId);
+            await Task.Delay(HotReloadDialogPoll, cancellationToken);
+        }
+
+        if (!checkFailed)
+            return response;
+        var metadata = response.Metadata?.ToDictionary(pair => pair.Key, pair => pair.Value) ?? new Dictionary<string, string>();
+        metadata["rejectionCheck"] = "unavailable";
+        metadata["nextActions"] = "Visual Studio's dialogs could not be listed, so a Hot Reload rejection dialog may be open: check dialog_list.";
+        return response with { Metadata = metadata };
     }
+
+    private async Task<HashSet<string>?> TryListDialogIdsAsync(int processId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await _dialogs.ListAsync(processId, cancellationToken)).Select(d => d.DialogId).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    private ToolResponse<HotReloadApplyResult> HotReloadDialogFailure(
+        IReadOnlyList<NetVsMcp.Contracts.Automation.DialogInfo> opened, string sessionId)
+    {
+        var dialog = opened.FirstOrDefault(d => d.Title.StartsWith("Hot Reload", StringComparison.OrdinalIgnoreCase)) ?? opened[0];
+        var reason = dialog.Message.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Skip(1).FirstOrDefault() ?? dialog.Message;
+        var failed = FailWithCode<HotReloadApplyResult>(
+            $"Visual Studio opened a dialog after applying the code changes ({dialog.Title}): {reason.Trim()} " +
+            "The changes were likely not applied. Its dialog is still open: answer it with dialog_respond (IDs in metadata.dialogs), then undo the edit or restart debugging.",
+            ToolErrorCodes.DialogBlocked);
+        var metadata = failed.Metadata!.ToDictionary(pair => pair.Key, pair => pair.Value);
+        metadata["sessionId"] = sessionId;
+        metadata["dialogs"] = System.Text.Json.JsonSerializer.Serialize(opened, HotReloadDialogJson);
+        return failed with { Metadata = metadata };
+    }
+
+    internal static TimeSpan HotReloadDialogWindow { get; set; } = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan HotReloadDialogPoll = TimeSpan.FromMilliseconds(250);
+    private static readonly System.Text.Json.JsonSerializerOptions HotReloadDialogJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_get_mode", Title = "Debug Get Mode", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]

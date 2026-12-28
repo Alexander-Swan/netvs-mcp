@@ -1096,8 +1096,11 @@ public abstract class BrokerToolServiceTestBase
             return DebugStatusHandler?.Invoke(cancellationToken) ?? Task.FromResult(new DebuggerStateInfo(DebugStatusMode));
         }
 
+        public Action? OnHotReloadApply { get; set; }
+
         public Task<HotReloadApplyResult> DebugHotReloadApplyAsync(CancellationToken cancellationToken)
         {
+            OnHotReloadApply?.Invoke();
             return Task.FromResult(new HotReloadApplyResult(true, "Applied code changes.", Array.Empty<ErrorListItemInfo>()));
         }
 

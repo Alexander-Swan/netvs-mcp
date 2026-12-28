@@ -76,6 +76,101 @@ public sealed class DialogsToolServiceTests : BrokerToolServiceTestBase
         Assert.Equal("Unknown dialog.", response.Message);
     }
 
+    [Fact]
+    public async Task DebugHotReloadApply_ReportsVisualStudioRejectionDialog()
+    {
+        var backend = new FakeDialogAutomationService { CurrentDialogs = [] };
+        var runtime = CreateRuntime(backend);
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First", processId: 100));
+        runtime.Connections.AddOrUpdate("vs-1", new FakeVisualStudioSessionRpc("Program.cs"));
+
+        // No dialog: the apply stays a success.
+        Assert.True((await runtime.Tools.DebugHotReloadApply(sessionId: "vs-1")).Success);
+
+        // A dialog already open before the apply is not attributed to it.
+        backend.CurrentDialogs = [new("old", "Visual Studio", "Earlier message", [new("ok", "OK", true)])];
+        Assert.True((await runtime.Tools.DebugHotReloadApply(sessionId: "vs-1")).Success);
+
+        var session = new FakeVisualStudioSessionRpc("Program.cs");
+        runtime.Connections.AddOrUpdate("vs-1", session);
+        backend.CurrentDialogs = [];
+        session.OnHotReloadApply = () => backend.CurrentDialogs = [new("hr", "Hot Reload - Changes not supported",
+            "Your changes cannot be applied as they are not supported by Hot Reload:\r\nApplying source changes while the application is running is not supported by the runtime.",
+            [new("close", "Close", true)])];
+        var rejected = await runtime.Tools.DebugHotReloadApply(sessionId: "vs-1");
+        Assert.False(rejected.Success);
+        Assert.Equal(ToolErrorCodes.DialogBlocked, rejected.Metadata!["error_code"]);
+        Assert.Contains("not supported by the runtime", rejected.Message);
+        Assert.Contains("\"dialogId\":\"hr\"", rejected.Metadata["dialogs"]);
+        Assert.Equal("vs-1", rejected.Metadata["sessionId"]);
+    }
+
+    [Fact]
+    public async Task DebugHotReloadApply_ReportsALocalizedDialogThatOpensAfterTheApply()
+    {
+        var backend = new FakeDialogAutomationService { CurrentDialogs = [] };
+        var runtime = CreateRuntime(backend);
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First", processId: 100));
+        var session = new FakeVisualStudioSessionRpc("Program.cs")
+        {
+            OnHotReloadApply = () => backend.CurrentDialogs = [new("hr", "Rechargement à chaud - Modifications non prises en charge",
+                "Vos modifications ne peuvent pas être appliquées :\r\nCe changement n'est pas pris en charge.", [new("close", "Fermer", true)])]
+        };
+        runtime.Connections.AddOrUpdate("vs-1", session);
+
+        var rejected = await runtime.Tools.DebugHotReloadApply(sessionId: "vs-1");
+
+        Assert.False(rejected.Success);
+        Assert.Equal(ToolErrorCodes.DialogBlocked, rejected.Metadata!["error_code"]);
+        Assert.Contains("n'est pas pris en charge", rejected.Message);
+    }
+
+    [Fact]
+    public async Task DebugHotReloadApply_MarksTheResultUnverifiedWhenDialogsCannotBeListed()
+    {
+        var runtime = CreateRuntime(new FakeDialogAutomationService { FailListing = true });
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First", processId: 100));
+        runtime.Connections.AddOrUpdate("vs-1", new FakeVisualStudioSessionRpc("Program.cs"));
+
+        var response = await runtime.Tools.DebugHotReloadApply(sessionId: "vs-1");
+
+        Assert.True(response.Success);
+        Assert.Equal("unavailable", response.Metadata!["rejectionCheck"]);
+        Assert.Contains("dialog_list", response.Metadata["nextActions"]);
+    }
+
+    [Fact]
+    public async Task DebugHotReloadApply_ChecksDialogsInTheSessionThatApplied()
+    {
+        var backend = new FakeDialogAutomationService { CurrentDialogs = [] };
+        var runtime = CreateRuntime(backend);
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First", @"C:\Code\First\First.slnx", isActive: true, processId: 100));
+        runtime.Sessions.Register(CreateRegistration("vs-2", "Second", @"C:\Code\Second\Second.slnx", isActive: false, processId: 200));
+        string? switchFailure = null;
+        var first = new FakeVisualStudioSessionRpc("Program.cs")
+        {
+            // While the apply runs, the user activates the other VS window.
+            OnHotReloadApply = () =>
+            {
+                foreach (var (id, active) in new[] { ("vs-1", false), ("vs-2", true) })
+                {
+                    var update = runtime.Sessions.Update(new VsSessionUpdate(id, null, null, null, DebuggerMode.Run, active));
+                    if (!update.Success) switchFailure = update.Message;
+                }
+            }
+        };
+        runtime.Connections.AddOrUpdate("vs-1", first);
+        runtime.Connections.AddOrUpdate("vs-2", new FakeVisualStudioSessionRpc("Program.cs"));
+
+        var response = await runtime.Tools.DebugHotReloadApply();
+
+        Assert.Null(switchFailure);
+        Assert.Equal("vs-2", runtime.Sessions.Resolve(null).Session?.SessionId);
+        Assert.True(response.Success, response.Message);
+        Assert.Equal(100, backend.ProcessId);
+    }
+
+
     private sealed class FakeDialogAutomationService : IDialogAutomationService
     {
         public int ProcessId { get; private set; }

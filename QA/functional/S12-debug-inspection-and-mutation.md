@@ -2,7 +2,7 @@
 
 Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 
-38 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+39 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -42,6 +42,7 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 | [S12-C021](#s12-c021--debugger-ended-sessions-omit-snapshot-modules-and-reject-module_list) | Debugger: ended sessions omit snapshot modules and reject module_list | P0 | positive | FX-CONTRACTS |
 | [S12-014](#s12-014--hot-reload-changes-a-method-that-has-run-before) | Hot Reload changes a method that has run before | P1 | positive | FX-CONSOLE |
 | [S12-015](#s12-015--expansion-pages-cut-by-their-time-budget-skip-no-element) | Expansion pages cut by their time budget skip no element | P1 | positive | FX-CONSOLE |
+| [S12-016](#s12-016--hot-reload-reports-a-change-that-visual-studio-rejects) | Hot Reload reports a change that Visual Studio rejects | P1 | negative | FX-CONSOLE |
 | [S12-C022](#s12-c022--expansion-members-come-directly-a-part-of-them-with-its-continuation) | Expansion: members come directly, a part of them with its continuation | P1 | positive | FX-CONTRACTS |
 | [S12-C023](#s12-c023--stops-a-location-has-the-column-of-the-statement) | Stops: a location has the column of the statement | P2 | positive | FX-CONTRACTS |
 
@@ -1086,6 +1087,26 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 2. Read 20 pages with `budgetMilliseconds: 100`, each from the `nextOffset` of the one before.
 
 **Expected result**: The pages together have every element once and in order, although their time ran out.
+
+### S12-016 — Hot Reload reports a change that Visual Studio rejects
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-CONSOLE |
+| Tools | `breakpoint_set`, `debug_hot_reload_apply`, `debug_start`, `debug_wait_for_break`, `dialog_list`, `editor_replace`, `startup_project_set` |
+| Execution | auto |
+| C# test | [S12_Inspection/HotReloadRejectionTests.cs](../E2E/NetVsMcp.E2E.Tests/S12_Inspection/HotReloadRejectionTests.cs) |
+
+**Procedure**
+
+1. Stop in the program and give one of its classes another base class.
+2. Apply Hot Reload.
+
+**Expected result**: The apply fails with `dialog_blocked` and names the dialog that Visual Studio opened; `dialog_list` lists the same dialog.
 
 ### S12-C022 — Expansion: members come directly, a part of them with its continuation
 
