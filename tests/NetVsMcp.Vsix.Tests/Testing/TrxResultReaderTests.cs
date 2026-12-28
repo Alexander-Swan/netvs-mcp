@@ -40,4 +40,17 @@ public class TrxResultReaderTests
         var results = outcome is null ? Array.Empty<TestResultInfo>() : new[] { new TestResultInfo("test", outcome, null, null) };
         Assert.Equal(expected, TrxResultReader.Classify(exit, results));
     }
+
+    [Fact]
+    public void SkippedTestsAreReportedAsSkippedAndDoNotMakeARunIncomplete()
+    {
+        var results = TrxResultReader.Read(XDocument.Parse("""
+            <TestRun xmlns="urn:trx"><Results>
+              <UnitTestResult testId="case-1" testName="Runs" outcome="Passed" />
+              <UnitTestResult testId="case-2" testName="IsSkipped" outcome="NotExecuted" />
+            </Results></TestRun>
+            """));
+        Assert.Equal(new[] { "Passed", "Skipped" }, results.Select(r => r.Outcome));
+        Assert.Equal("completed", TrxResultReader.Classify(0, results));
+    }
 }
