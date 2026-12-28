@@ -143,7 +143,16 @@ internal sealed class DialogAutomationService : IDialogAutomationService
             return true;
         var owner = GetWindow(handle, 4 /* GW_OWNER */);
         GetWindowThreadProcessId(owner, out var ownerPid);
-        return owner != 0 && ownerPid == processId && !IsWindowEnabled(owner);
+        // The main window has no owner. Searching its contents below would slow down every dialog check.
+        if (owner == 0 || ownerPid != processId) return false;
+        if (!IsWindowEnabled(owner)) return true;
+        // Some VS Hot Reload error windows report IsModal=false and leave the owner
+        // enabled, yet an editor/EnC operation waits for their response. Identify the
+        // actual workflow controls, not a localized title or an arbitrary tool window.
+        return root.Current.ClassName == "Window" &&
+            new[] { "CommitErrorMessageTextBlock", "EditButton", "DisableButton", "StopButton" }
+            .All(id => root.FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.AutomationIdProperty, id)) is not null);
     }
 
     private delegate bool EnumWindowsCallback(nint handle, nint parameter);

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -17,6 +18,62 @@ public sealed class DialogAutomationServiceTests
         {
             protected override string GetClassNameCore() => "FloatingWindow";
         }
+    }
+
+    [Fact]
+    public async Task HotReloadWorkflowIsDiscoverableWithoutNativeModalFlags()
+    {
+        var ready = new TaskCompletionSource<Window>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            // As in Visual Studio, the window belongs to a main window that stays enabled. The main window has the
+            // same class name, but it is no dialog, whatever it contains. (ShowInTaskbar = false would give it a hidden owner.)
+            var owner = new Window { Title = "Workflow owner", Width = 240, Height = 120 };
+            owner.Content = WorkflowControls(owner);
+            owner.Show();
+            var window = new Window { Title = "Localized workflow", Width = 300, Height = 200, ShowInTaskbar = false, Owner = owner };
+            window.Content = WorkflowControls(window);
+            window.Loaded += (_, _) => ready.TrySetResult(window);
+            window.Closed += (_, _) => Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Send);
+            window.Show();
+            Dispatcher.Run();
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        var window = await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        try
+        {
+            await Task.Run(() =>
+            {
+                var service = new DialogAutomationService();
+                var listed = service.List(Environment.ProcessId, default);
+                Assert.DoesNotContain(listed, d => d.Title == "Workflow owner");
+                var dialog = Assert.Single(listed, d => d.Title == "Localized workflow");
+                var button = Assert.Single(dialog.Buttons, b => b.Name == "DisableButton");
+                Assert.True(service.Respond(Environment.ProcessId, dialog.DialogId, button.ButtonId, default));
+            }).WaitAsync(TimeSpan.FromSeconds(15));
+        }
+        finally
+        {
+            if (window.Dispatcher.HasShutdownStarted == false)
+                await window.Dispatcher.InvokeAsync(window.Close, DispatcherPriority.Send);
+        }
+    }
+
+    private static StackPanel WorkflowControls(Window window)
+    {
+        var panel = new StackPanel();
+        var message = new TextBlock { Text = "Changes could not be applied" };
+        AutomationProperties.SetAutomationId(message, "CommitErrorMessageTextBlock");
+        panel.Children.Add(message);
+        foreach (var id in new[] { "EditButton", "DisableButton", "StopButton" })
+        {
+            var button = new Button { Content = id };
+            AutomationProperties.SetAutomationId(button, id);
+            button.Click += (_, _) => window.Close();
+            panel.Children.Add(button);
+        }
+        return panel;
     }
 
     [Fact]
