@@ -517,7 +517,30 @@ internal sealed class UiAutomationCapabilityService
     {
         var current = element.Current;
         var bounds = current.BoundingRectangle;
-        return $"type={current.ControlType.ProgrammaticName}; name=\"{current.Name}\"; automationId=\"{current.AutomationId}\"; class=\"{current.ClassName}\"; bounds={bounds.X:0},{bounds.Y:0},{bounds.Width:0},{bounds.Height:0}";
+        var text = $"type={current.ControlType.ProgrammaticName}; name=\"{current.Name}\"; automationId=\"{current.AutomationId}\"; class=\"{current.ClassName}\"; bounds={bounds.X:0},{bounds.Y:0},{bounds.Width:0},{bounds.Height:0}";
+        // Inputs expose their content only through ValuePattern; without it a caller cannot verify ui_set_value or typing.
+        if (TryReadValue(element) is { } value) text += $"; value=\"{FormatValue(value)}\"";
+        if (!current.IsEnabled) text += "; enabled=false";
+        return text;
+    }
+
+    internal const int MaxSerializedValueLength = 200;
+
+    internal static string FormatValue(string value)
+    {
+        var singleLine = value.Replace("\r", "\\r").Replace("\n", "\\n").Replace("\"", "\\\"");
+        return singleLine.Length <= MaxSerializedValueLength ? singleLine : singleLine.Substring(0, MaxSerializedValueLength) + "...";
+    }
+
+    private static string? TryReadValue(AutomationElement element)
+    {
+        try
+        {
+            if (!element.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern)) return null;
+            var valuePattern = (ValuePattern)pattern;
+            return valuePattern.Current.IsReadOnly && string.IsNullOrEmpty(valuePattern.Current.Value) ? null : valuePattern.Current.Value;
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException) { return null; }
     }
 
     private static System.Windows.Point Center(System.Windows.Rect rectangle) =>
