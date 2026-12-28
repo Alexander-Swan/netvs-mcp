@@ -933,7 +933,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             ?? throw new InvalidOperationException("Visual Studio DTE2 service is unavailable.");
     }
 
-    private static IEnumerable<Project> EnumerateProjects(Solution? solution)
+    internal static IEnumerable<Project> EnumerateProjects(Solution? solution)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
@@ -955,6 +955,8 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
+        // VS adds this container once a file outside every project was opened; it is not a project of the solution.
+        if (string.Equals(project.Kind, EnvDTE.Constants.vsProjectKindMisc, StringComparison.OrdinalIgnoreCase)) yield break;
         if (project.Kind != ProjectKinds.vsProjectKindSolutionFolder)
         {
             yield return project;
@@ -1058,8 +1060,54 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             fullName,
             GetProjectKind(project),
             !string.IsNullOrWhiteSpace(fullName),
-            TryGetProperty(project, "Language"),
-            TryGetProperty(project, "OutputFileName"));
+            NonEmpty(TryGetProperty(project, "Language")) ?? LanguageFromProjectFile(fullName),
+            TryGetProperty(project, "OutputFileName"),
+            ReadBuildProperty(project, "TargetFramework") ?? ReadBuildProperty(project, "TargetFrameworks")
+                ?? NonEmpty(TryGetProperty(project, "TargetFrameworkMoniker")),
+            ReadBuildProperty(project, "OutputType") ?? OutputTypeName(TryGetProperty(project, "OutputType")));
+    }
+
+    private static string? NonEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    /// <summary>SDK-style projects leave the DTE Language property empty: name the language from the project file.</summary>
+    internal static string? LanguageFromProjectFile(string? projectFile) =>
+        Path.GetExtension(projectFile ?? string.Empty).ToLowerInvariant() switch
+        {
+            ".csproj" => "CSharp",
+            ".vbproj" => "VisualBasic",
+            ".fsproj" => "FSharp",
+            ".vcxproj" => "C++",
+            _ => null,
+        };
+
+    /// <summary>The DTE OutputType property is a prjOutputType number.</summary>
+    internal static string? OutputTypeName(string? dteValue) => dteValue switch
+    {
+        "0" => "WinExe",
+        "1" => "Exe",
+        "2" => "Library",
+        _ => NonEmpty(dteValue),
+    };
+
+    /// <summary>An evaluated MSBuild property, so values from Directory.Build.props and SDK defaults are included.</summary>
+    private static string? ReadBuildProperty(Project project, string name)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try
+        {
+            if (Package.GetGlobalService(typeof(Microsoft.VisualStudio.Shell.Interop.SVsSolution)) is Microsoft.VisualStudio.Shell.Interop.IVsSolution solution &&
+                solution.GetProjectOfUniqueName(project.UniqueName, out var hierarchy) == Microsoft.VisualStudio.VSConstants.S_OK &&
+                hierarchy is Microsoft.VisualStudio.Shell.Interop.IVsBuildPropertyStorage storage &&
+                storage.GetPropertyValue(name, null, (uint)Microsoft.VisualStudio.Shell.Interop._PersistStorageType.PST_PROJECT_FILE, out var value) == Microsoft.VisualStudio.VSConstants.S_OK)
+            {
+                return NonEmpty(value);
+            }
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException or InvalidOperationException or NotImplementedException)
+        {
+        }
+
+        return null;
     }
 
     private static string? GetProjectName(Project project)

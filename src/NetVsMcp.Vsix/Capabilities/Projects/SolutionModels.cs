@@ -103,8 +103,12 @@ internal sealed class ProjectInfo
         string? kind,
         bool isLoaded,
         string? language,
-        string? outputFileName)
+        string? outputFileName,
+        string? targetFramework = null,
+        string? outputType = null)
     {
+        TargetFramework = targetFramework;
+        OutputType = outputType;
         Name = name;
         UniqueName = uniqueName;
         FullName = fullName;
@@ -121,6 +125,8 @@ internal sealed class ProjectInfo
     public bool IsLoaded { get; }
     public string? Language { get; }
     public string? OutputFileName { get; }
+    public string? TargetFramework { get; }
+    public string? OutputType { get; }
 }
 
 internal sealed class StartupProjectResult

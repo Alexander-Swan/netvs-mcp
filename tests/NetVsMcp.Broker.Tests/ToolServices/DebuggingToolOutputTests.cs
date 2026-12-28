@@ -222,6 +222,16 @@ public sealed class DebuggingToolOutputTests
         Assert.Equal("10", partial["$value"]!["Id"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("QaTests", true)]
+    [InlineData("App.Test", true)]
+    [InlineData("app-tests", true)]
+    [InlineData("Contest", false)]
+    [InlineData("LatestNews", false)]
+    [InlineData("QaConsole", false)]
+    public void ATestProjectIsKnownByItsNameNotItsFolder(string name, bool expected) => Assert.Equal(expected,
+        NetVsMcp.Broker.Core.ToolServices.Projects.ProjectsToolService.IsLikelyTestProject(name, $"C:/repo/Tests/{name}/{name}.csproj"));
+
     [Fact]
     public void BreakpointGroupsPreserveTracepointsAndExactIdentifiers()
     {

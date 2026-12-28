@@ -192,4 +192,24 @@ Failed!  - Failed: 1
             File.Delete(path);
         }
     }
+
+    [Theory]
+    [InlineData(@"C:\src\QaConsole\QaConsole.csproj", "CSharp")]
+    [InlineData(@"C:\src\QaVb\QaVb.VBPROJ", "VisualBasic")]
+    [InlineData(@"C:\src\QaFs\QaFs.fsproj", "FSharp")]
+    [InlineData(@"C:\src\QaCpp\QaCpp.vcxproj", "C++")]
+    [InlineData(@"C:\src\Web\Web.esproj", null)]
+    [InlineData(null, null)]
+    public void LanguageFromProjectFile_NamesTheLanguageOfSdkProjects(string? path, string? expected) =>
+        Assert.Equal(expected, SolutionCapabilityService.LanguageFromProjectFile(path));
+
+    [Theory]
+    [InlineData("0", "WinExe")]
+    [InlineData("1", "Exe")]
+    [InlineData("2", "Library")]
+    [InlineData("Exe", "Exe")]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void OutputTypeName_MapsTheDteNumber(string? value, string? expected) =>
+        Assert.Equal(expected, SolutionCapabilityService.OutputTypeName(value));
 }

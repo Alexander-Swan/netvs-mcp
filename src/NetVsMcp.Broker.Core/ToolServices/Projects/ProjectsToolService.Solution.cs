@@ -229,7 +229,7 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
                 var projects = await connection.ProjectListAsync(ct);
                 var startup = await connection.StartupProjectGetAsync(ct);
                 var testProjects = projects.Projects
-                    .Where(project => IsLikelyTestProject(project.Name) || IsLikelyTestProject(project.UniqueName) || IsLikelyTestProject(project.FullName))
+                    .Where(project => IsLikelyTestProject(project.Name, project.FullName))
                     .ToArray();
                 return new SolutionOverviewResult(solution, projects, startup, testProjects);
             },
@@ -332,11 +332,26 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
     }
 
 
-    private static bool IsLikelyTestProject(string? value)
+    private static readonly System.Text.RegularExpressions.Regex TestWord =
+        new(@"Tests?(?![a-z])|(?<![A-Za-z])tests?(?![A-Za-z])", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>By its name or its test SDK. The folders above a project say nothing about it.</summary>
+    internal static bool IsLikelyTestProject(string? name, string? projectPath)
     {
-        return !StringGuard.IsNullOrWhiteSpace(value) &&
-            (value.Contains(".Tests", StringComparison.OrdinalIgnoreCase) ||
-             value.Contains("Test", StringComparison.OrdinalIgnoreCase));
+        if (name is not null && TestWord.IsMatch(name)) return true;
+        try
+        {
+            if (projectPath is null || !File.Exists(projectPath)) return false;
+            var root = XDocument.Load(projectPath).Root;
+            return root is not null &&
+                (root.Attribute("Sdk")?.Value.StartsWith("MSTest.Sdk", StringComparison.OrdinalIgnoreCase) == true ||
+                 root.Descendants().Any(element =>
+                    element.Name.LocalName == "PackageReference" &&
+                        string.Equals(element.Attribute("Include")?.Value, "Microsoft.NET.Test.Sdk", StringComparison.OrdinalIgnoreCase) ||
+                    element.Name.LocalName == "IsTestProject" &&
+                        string.Equals(element.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Xml.XmlException) { return false; }
     }
 
     private static ProjectDependencyReadResult ReadProjectDependencies(string projectPath)

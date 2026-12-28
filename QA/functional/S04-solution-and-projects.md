@@ -2,7 +2,7 @@
 
 Open/close, overview, project files, references, startup project, configuration.
 
-19 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+20 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -25,6 +25,7 @@ Open/close, overview, project files, references, startup project, configuration.
 | [S04-C008](#s04-c008--files-the-path-that-added-a-file-also-removes-it) | Files: the path that added a file also removes it | P1 | positive | FX-FULL |
 | [S04-C009](#s04-c009--references-a-reference-and-a-file-added-right-after-it-are-both-kept) | References: a reference and a file added right after it are both kept | P1 | positive | FX-CONTRACTS |
 | [S04-C010](#s04-c010--projects-an-unknown-project-is-the-callers-mistake) | Projects: an unknown project is the caller's mistake | P1 | negative | FX-CONTRACTS |
+| [S04-C011](#s04-c011--projects-a-file-outside-every-project-adds-none) | Projects: a file outside every project adds none | P2 | positive | FX-FULL |
 
 ### S04-001 — Solution info, overview and project list
 
@@ -454,3 +455,23 @@ Open/close, overview, project files, references, startup project, configuration.
 1. Call each tool with the name of a project that the solution does not have.
 
 **Expected result**: Every call is refused as an invalid request that names the project, not as a fault in Visual Studio.
+
+### S04-C011 — Projects: a file outside every project adds none
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P2 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-FULL |
+| Tools | `document_close`, `document_open`, `project_list` |
+| Execution | auto |
+| C# test | [S04_Projects/MiscellaneousFilesTests.cs](../E2E/NetVsMcp.E2E.Tests/S04_Projects/MiscellaneousFilesTests.cs) |
+
+**Procedure**
+
+1. Read `project_list`.
+2. Open a file of the solution folder that belongs to no project, and read `project_list` again.
+
+**Expected result**: Both lists have the same projects, without Miscellaneous Files.

@@ -47,7 +47,11 @@ public sealed record ProjectInfo(
     string? Kind,
     bool IsLoaded,
     string? Language,
-    string? OutputFileName);
+    string? OutputFileName,
+    /// <summary>The evaluated TargetFramework (or TargetFrameworks for a multi-targeted project), e.g. net10.0.</summary>
+    string? TargetFramework = null,
+    /// <summary>The evaluated OutputType: Exe, WinExe or Library.</summary>
+    string? OutputType = null);
 
 public sealed class ProjectReferenceRequest
 {
