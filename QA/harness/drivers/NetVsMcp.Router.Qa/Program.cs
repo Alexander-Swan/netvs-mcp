@@ -460,11 +460,22 @@ sealed class StressRun(QaOptions options)
                 var original = state.Status.Sessions.FirstOrDefault(s => s.Session.ProcessId == originalRouter);
                 if (original is not null)
                 {
-                    await Management((rpc, ct) => rpc.RequestRouterHandoffAsync(original.Session.SessionId, ct));
+                    var accepted = await Management((rpc, ct) => rpc.RequestRouterHandoffAsync(original.Session.SessionId, ct));
+                    Log("restore-requested", new { originalRouter, from = state.RouterProcessId, accepted });
                     var deadline = DateTime.UtcNow.AddSeconds(10);
+                    var seen = "";
                     while (DateTime.UtcNow < deadline)
                     {
-                        try { if ((await Snapshot()).RouterProcessId == originalRouter) { ownershipRestored = true; break; } } catch { }
+                        string now;
+                        try
+                        {
+                            var owner = (await Snapshot()).RouterProcessId;
+                            now = "Owner " + owner;
+                            if (owner == originalRouter) { ownershipRestored = true; break; }
+                        }
+                        catch (Exception ex) { now = ex.GetType().Name + ": " + ex.Message; }
+                        // Without this a failed restoration leaves no trace of who held the router meanwhile.
+                        if (now != seen) { seen = now; Log("restore-wait", new { state = now }); }
                         await Task.Delay(100);
                     }
                     if (!ownershipRestored) failure ??= "The original live master could not be restored.";
