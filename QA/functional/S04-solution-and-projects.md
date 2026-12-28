@@ -23,6 +23,7 @@ Open/close, overview, project files, references, startup project, configuration.
 | [S04-C006](#s04-c006--references-the-first-one-gets-its-own-line-and-leaves-nothing-behind) | References: the first one gets its own line and leaves nothing behind | P2 | positive | FX-CONTRACTS |
 | [S04-C007](#s04-c007--overview-only-projects-with-tests-are-test-projects) | Overview: only projects with tests are test projects | P1 | positive | FX-FULL |
 | [S04-C008](#s04-c008--files-the-path-that-added-a-file-also-removes-it) | Files: the path that added a file also removes it | P1 | positive | FX-FULL |
+| [S04-C009](#s04-c009--references-a-reference-and-a-file-added-right-after-it-are-both-kept) | References: a reference and a file added right after it are both kept | P1 | positive | FX-CONTRACTS |
 
 ### S04-001 — Solution info, overview and project list
 
@@ -413,3 +414,23 @@ Open/close, overview, project files, references, startup project, configuration.
 2. Remove it by the same path.
 
 **Expected result**: The path that added the file also removes it.
+
+### S04-C009 — References: a reference and a file added right after it are both kept
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `execute_command`, `project_add_file`, `project_add_reference`, `solution_add_project` |
+| Execution | auto |
+| C# test | [S04_Projects/ReferenceFileContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S04_Projects/ReferenceFileContractTests.cs) |
+
+**Procedure**
+
+1. Add a project without references.
+2. Three times in a row: add an assembly reference, add a file from outside the project's folder right away, and save all.
+
+**Expected result**: After each round the project file has every reference and file added so far.

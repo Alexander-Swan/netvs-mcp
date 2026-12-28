@@ -164,6 +164,36 @@ public sealed class ReferenceFileContractTests(RunFixture fixture) : QaSuite(fix
             "Removing the only reference left something behind:\n" + await SharedFile.ReadAllTextAsync(project));
     });
 
+    /// <summary>An edit on disk and an edit in Visual Studio must not undo each other.</summary>
+    [QaCase("S04-C009", "References: a reference and a file added right after it are both kept", Priority.P1,
+        Fixture.Contracts, Tools = "execute_command project_add_file project_add_reference solution_add_project")]
+    public Task AReferenceAndAFileAddedRightAfterItAreBothKept() => Contract(async test =>
+    {
+        var project = await AddProjectAsync(test, "Edited", Encoding.UTF8.GetBytes(Library));
+        string[] references = ["System.Xml", "System.Data", "System.Drawing"];
+
+        for (var count = 1; count <= references.Length; count++)
+        {
+            // Outside the project's folder, so that the project file has to name it.
+            var file = test.Run.Files.PathOf($"Edited{count}.txt");
+            await File.WriteAllTextAsync(file, "edited");
+
+            await test.Ok(new ProjectAddReference("Edited", references[count - 1], "assembly"));
+            await test.Ok(new ProjectAddFile("Edited", file));
+            await test.Ok(new ExecuteCommand("File.SaveAll"));
+
+            var text = await SharedFile.ReadAllTextAsync(project);
+
+            test.Check(
+                references.Take(count).All(name => text.Contains($"\"{name}\"")),
+                $"Round {count}: a reference is gone from the project file:\n{text}");
+
+            test.Check(
+                text.Contains($"Edited{count}.txt"),
+                $"Round {count}: the added file is not in the project file:\n{text}");
+        }
+    });
+
     /// <summary>Cleanup removes files the fixture does not have.</summary>
     private static async Task<string> AddProjectAsync(ContractSteps test, string name, byte[] content)
     {

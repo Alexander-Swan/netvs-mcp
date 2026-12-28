@@ -167,6 +167,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         var dte = await GetDteAsync();
         var project = FindProject(dte.Solution, request.ProjectName)
             ?? throw new InvalidOperationException($"Project '{request.ProjectName}' was not found or is unsupported.");
+        await WaitForProjectFileReloadAsync(TryGetProjectPath(project), cancellationToken);
         project.ProjectItems.AddFromFile(filePath);
         return ProjectInfoFromProject(project);
     }
@@ -195,6 +196,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         }
 
         var itemPath = GetProjectItemPath(item) ?? request.FilePath;
+        await WaitForProjectFileReloadAsync(TryGetProjectPath(project), cancellationToken);
         item.Remove();
         TrySaveProject(project);
         return new ProjectFileResult(true, "File removed from project.", ProjectInfoFromProject(project), itemPath);
@@ -207,6 +209,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         var dte = await GetDteAsync();
         var project = ResolveProject(dte, request.ProjectName);
         var projectPath = RequireProjectPath(project);
+        await SaveBeforeEditingProjectFileAsync(project, projectPath, cancellationToken);
         var document = XDocument.Load(projectPath, LoadOptions.PreserveWhitespace);
         var root = document.Root ?? throw new InvalidOperationException("Project file has no root element.");
         var referenceType = NormalizeReferenceType(request.ReferenceType);
@@ -224,9 +227,9 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
 
             itemGroup.Add(item);
             document.Save(projectPath);
+            NotifyProjectFileChanged(projectPath);
         }
 
-        TrySaveProject(project);
         return new ProjectReferenceResult(true, "Reference added.", ProjectInfoFromProject(project), include, referenceType);
     }
 
@@ -237,6 +240,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         var dte = await GetDteAsync();
         var project = ResolveProject(dte, request.ProjectName);
         var projectPath = RequireProjectPath(project);
+        await SaveBeforeEditingProjectFileAsync(project, projectPath, cancellationToken);
         var document = XDocument.Load(projectPath, LoadOptions.PreserveWhitespace);
         var root = document.Root ?? throw new InvalidOperationException("Project file has no root element.");
         var referenceType = NormalizeReferenceType(request.ReferenceType);
@@ -245,7 +249,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         if (removed > 0)
         {
             document.Save(projectPath);
-            TrySaveProject(project);
+            NotifyProjectFileChanged(projectPath);
         }
 
         return new ProjectReferenceResult(
@@ -359,6 +363,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         var project = ResolveProject(dte, request.ProjectName);
         var projectPath = RequireProjectPath(project);
         var version = EmptyToNull(request.Version);
+        await SaveBeforeEditingProjectFileAsync(project, projectPath, cancellationToken);
         var arguments = operation == "uninstall"
             ? $"remove {QuoteArgument(projectPath)} package {QuoteArgument(request.PackageId)}"
             : CreateDotnetAddPackageArguments(projectPath, request.PackageId, version);
@@ -367,7 +372,8 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             arguments,
             Path.GetDirectoryName(projectPath) ?? Environment.CurrentDirectory,
             cancellationToken);
-        TrySaveProject(project);
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        NotifyProjectFileChanged(projectPath);
 
         return new NugetMutationResult(
             process.ExitCode == 0,
@@ -821,6 +827,72 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         }
 
         return matches.Length;
+    }
+
+    // Tools that rewrite the project file on disk (references, dotnet add/remove package) must not save the
+    // project afterwards: Visual Studio has not reloaded the file yet, so Save would write its older model over
+    // the change. Saving first keeps pending IDE edits, and the IDE then reloads the edited file.
+    private static async Task SaveBeforeEditingProjectFileAsync(Project project, string projectPath, CancellationToken cancellationToken)
+    {
+        await WaitForProjectFileReloadAsync(projectPath, cancellationToken);
+        // The wait returns without switching threads when no on-disk edit is pending.
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        TrySaveProject(project);
+
+        // Visual Studio takes an edit right after its own save for a part of that save, and does not reload the file.
+        var delay = ProjectFileReloadDelay(File.GetLastWriteTimeUtc(projectPath), DateTime.UtcNow);
+        if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+    }
+
+    // Visual Studio re-reads a project file edited on disk asynchronously (about a second). An IDE-side project
+    // change made before that saves the previous model and silently reverts the on-disk edit, so project
+    // changes wait until the last on-disk edit of that project has had time to load.
+    internal static readonly TimeSpan ProjectFileReloadSettle = TimeSpan.FromSeconds(2);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> ProjectFileWrites =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    internal static TimeSpan ProjectFileReloadDelay(DateTime writtenUtc, DateTime nowUtc)
+    {
+        var remaining = writtenUtc + ProjectFileReloadSettle - nowUtc;
+        if (remaining <= TimeSpan.Zero) return TimeSpan.Zero;
+        return remaining < ProjectFileReloadSettle ? remaining : ProjectFileReloadSettle;
+    }
+
+    private static async Task WaitForProjectFileReloadAsync(string? projectPath, CancellationToken cancellationToken)
+    {
+        if (projectPath is null || !ProjectFileWrites.TryGetValue(projectPath, out var writtenUtc)) return;
+        var delay = ProjectFileReloadDelay(writtenUtc, DateTime.UtcNow);
+        if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+    }
+
+    private static string? TryGetProjectPath(Project project)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try
+        {
+            return string.IsNullOrWhiteSpace(project.FullName) ? null : project.FullName;
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
+
+    // Make Visual Studio notice the on-disk edit now and remember when it happened (see ProjectFileReloadSettle).
+    private static void NotifyProjectFileChanged(string projectPath)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        ProjectFileWrites[projectPath] = DateTime.UtcNow;
+        try
+        {
+            if (Package.GetGlobalService(typeof(Microsoft.VisualStudio.Shell.Interop.SVsFileChangeEx)) is Microsoft.VisualStudio.Shell.Interop.IVsFileChangeEx fileChange)
+                fileChange.SyncFile(projectPath);
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+        }
     }
 
     private static void TrySaveProject(Project project)
