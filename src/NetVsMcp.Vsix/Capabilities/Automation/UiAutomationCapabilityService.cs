@@ -312,11 +312,9 @@ internal sealed class UiAutomationCapabilityService
 
         if (hasCached)
         {
-            var cachedElement = AutomationElement.FromHandle(new IntPtr(cached.WindowHandle));
-            if (cachedElement is not null)
-            {
-                return [new ElementMatch(selector.Trim(), cachedElement)];
-            }
+            var registered = ResolveRegisteredElement(cached.Element, cached.WindowHandle, IsElementAlive,
+                hwnd => AutomationElement.FromHandle(new IntPtr(hwnd)));
+            return registered is null ? [] : [new ElementMatch(selector.Trim(), registered)];
         }
 
         var roots = await ResolveAutomationRootsAsync(request, cancellationToken);
@@ -361,7 +359,7 @@ internal sealed class UiAutomationCapabilityService
         var hwnd = WindowFromElement(element);
         lock (elementsLock)
         {
-            elements[id] = new ElementRef(hwnd);
+            elements[id] = new ElementRef(element, hwnd);
         }
 
         return new ElementMatch(id, element);
@@ -525,6 +523,47 @@ internal sealed class UiAutomationCapabilityService
     private static System.Windows.Point Center(System.Windows.Rect rectangle) =>
         new(rectangle.Left + rectangle.Width / 2, rectangle.Top + rectangle.Height / 2);
 
+    /// <summary>
+    /// Resolves a registered element ID. The element itself is kept, because most WPF controls have no window of
+    /// their own (NativeWindowHandle is 0) and cannot be found again from a handle. Only when that element no longer
+    /// exists is it looked up again from its own window, if it has one; otherwise the ID no longer resolves.
+    /// </summary>
+    internal static T? ResolveRegisteredElement<T>(T? stored, long windowHandle, Func<T, bool> isAlive, Func<long, T?> fromHandle)
+        where T : class
+    {
+        if (stored is not null && isAlive(stored))
+        {
+            return stored;
+        }
+
+        if (windowHandle == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return fromHandle(windowHandle);
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsElementAlive(AutomationElement element)
+    {
+        try
+        {
+            _ = element.Current.ProcessId;
+            return true;
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            return false;
+        }
+    }
+
     private static long WindowFromElement(AutomationElement element)
     {
         try
@@ -608,11 +647,13 @@ internal sealed class UiAutomationCapabilityService
 
     private readonly struct ElementRef
     {
-        public ElementRef(long windowHandle)
+        public ElementRef(AutomationElement element, long windowHandle)
         {
+            Element = element;
             WindowHandle = windowHandle;
         }
 
+        public AutomationElement Element { get; }
         public long WindowHandle { get; }
     }
 
