@@ -151,39 +151,242 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
         }
 
         var maxResults = NormalizeMaxResults(request.MaxResults);
+        _ = CreateSearchRegex(request.Query, request.MatchCase, request.WholeWord, request.UseRegex); // an invalid pattern fails before any file is read
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var dte = await GetDteAsync() ?? throw new InvalidOperationException("Visual Studio DTE service is unavailable.");
 
-        ConfigureVisualStudioFindInFiles(dte, request);
-        ClearFindResultsWindow(dte);
-
-        var findResult = await ExecuteVisualStudioFindAsync(dte, cancellationToken);
-        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-
-        if (findResult == vsFindResult.vsFindResultError)
+        // The solution's files (or every file under rootPath), searched directly: Visual Studio's Find Results window
+        // is asynchronous UI whose regex search through DTE returned nothing, and it carried no context lines.
+        IReadOnlyList<string> files;
+        if (string.IsNullOrWhiteSpace(request.RootPath))
         {
-            throw new InvalidOperationException("Visual Studio Find in Files failed.");
+            files = SolutionFiles(dte);
         }
-
-        TextSearchResult ReadResults() => ParseVisualStudioFindResults(
-            ReadFindResultsWindowText(dte),
-            request.Query,
-            request.MatchCase,
-            request.WholeWord,
-            request.UseRegex,
-            maxResults,
-            cancellationToken);
-
-        // Find can report completion before the IDE publishes the text to Find Results.
-        var result = ReadResults();
-        for (var attempt = 0; result.MatchCount == 0 && attempt < 10; attempt++)
+        else
         {
-            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            var root = ResolveSearchRoot(dte, request.RootPath);
+            if (!Directory.Exists(root))
+            {
+                throw new DirectoryNotFoundException($"Search root '{root}' does not exist.");
+            }
+
+            files = await Task.Run(() => FilesUnder(root, cancellationToken), cancellationToken);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-            result = ReadResults();
         }
 
-        return result;
+        files = FilterByPattern(files, request.FilePattern);
+        var liveText = OpenDocumentTexts(dte); // unsaved edits are searched as the editor shows them
+        return await Task.Run(() => SearchFiles(files, path => liveText.TryGetValue(path, out var text) ? text : ReadSearchableFile(path),
+            request.Query, request.MatchCase, request.WholeWord, request.UseRegex, maxResults, request.ContextLines, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>The files in a folder and its subfolders. A subfolder that cannot be read is left out, like a file that cannot.</summary>
+    internal static IReadOnlyList<string> FilesUnder(string root, CancellationToken cancellationToken)
+    {
+        var files = new List<string>(Directory.GetFiles(root));
+        var folders = new Stack<string>(Directory.GetDirectories(root));
+        while (folders.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var folder = folders.Pop();
+            try
+            {
+                files.AddRange(Directory.GetFiles(folder));
+                foreach (var subfolder in Directory.GetDirectories(folder))
+                {
+                    folders.Push(subfolder);
+                }
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+            }
+        }
+
+        return files;
+    }
+
+    /// <summary>Searches the files in path order; <paramref name="readText"/> returns null for a file to skip.</summary>
+    internal static TextSearchResult SearchFiles(
+        IEnumerable<string> files,
+        Func<string, string?> readText,
+        string query,
+        bool matchCase,
+        bool wholeWord,
+        bool useRegex,
+        int maxResults,
+        int contextLines,
+        CancellationToken cancellationToken)
+    {
+        var matches = new List<TextSearchMatch>();
+        foreach (var file in files.OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var text = readText(file);
+            if (text is null)
+            {
+                continue;
+            }
+
+            var found = FindMatches(file, text, query, matchCase, wholeWord, useRegex, maxResults - matches.Count, contextLines,
+                cancellationToken, out var truncated);
+            matches.AddRange(found);
+            if (matches.Count >= maxResults)
+            {
+                // truncated only when a match was left out, in this file or a later one
+                var more = truncated || HasMoreMatches(files, file, readText, query, matchCase, wholeWord, useRegex, cancellationToken);
+                return new TextSearchResult(query, matches.Count, more, matches);
+            }
+        }
+
+        return new TextSearchResult(query, matches.Count, false, matches);
+    }
+
+    private static bool HasMoreMatches(IEnumerable<string> files, string current, Func<string, string?> readText, string query,
+        bool matchCase, bool wholeWord, bool useRegex, CancellationToken cancellationToken)
+    {
+        foreach (var file in files.Where(path => StringComparer.OrdinalIgnoreCase.Compare(path, current) > 0))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var text = readText(file);
+            if (text is null)
+            {
+                continue;
+            }
+
+            // The same search as for the results, line by line. With no room left, the first match is one left out.
+            FindMatches(file, text, query, matchCase, wholeWord, useRegex, 0, 0, cancellationToken, out var found);
+            if (found)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>File-name patterns separated by ';' or ',' ("*.cs;*.xaml"); none means every file.</summary>
+    internal static IReadOnlyList<string> FilterByPattern(IEnumerable<string> files, string? filePattern)
+    {
+        var patterns = (filePattern ?? string.Empty).Split([';', ','], StringSplitOptions.RemoveEmptyEntries)
+            .Select(pattern => pattern.Trim()).Where(pattern => pattern.Length > 0 && pattern != "*.*" && pattern != "*")
+            .Select(pattern => new Regex("^" + Regex.Escape(pattern).Replace(@"\*", ".*").Replace(@"\?", ".") + "$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            .ToList();
+        return files.Where(file => patterns.Count == 0 || patterns.Any(pattern => pattern.IsMatch(Path.GetFileName(file))))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Text of a file on disk, or null for a binary, oversized or unreadable file.</summary>
+    internal static string? ReadSearchableFile(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length > MaxSearchableFileBytes)
+            {
+                return null;
+            }
+
+            var text = File.ReadAllText(path);
+            return text.IndexOf('\0') >= 0 ? null : text;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private const long MaxSearchableFileBytes = 16 * 1024 * 1024;
+
+    private static IReadOnlyList<string> SolutionFiles(DTE dte)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var files = new List<string>();
+        if (dte.Solution?.Projects is null)
+        {
+            return files;
+        }
+
+        foreach (Project project in dte.Solution.Projects)
+        {
+            CollectProjectFiles(project, files);
+        }
+
+        return files.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static void CollectProjectFiles(Project? project, List<string> files)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try
+        {
+            if (project?.ProjectItems is not null)
+            {
+                CollectItems(project.ProjectItems, files);
+            }
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or NotImplementedException or InvalidOperationException)
+        {
+            // an unloaded or unsupported project contributes no files
+        }
+    }
+
+    private static void CollectItems(ProjectItems items, List<string> files)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        foreach (ProjectItem item in items)
+        {
+            try
+            {
+                if (item.SubProject is not null)
+                {
+                    CollectProjectFiles(item.SubProject, files); // a project inside a solution folder
+                    continue;
+                }
+
+                if (string.Equals(item.Kind, EnvDTE.Constants.vsProjectItemKindPhysicalFile, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(item.Kind, EnvDTE.Constants.vsProjectItemKindSolutionItems, StringComparison.OrdinalIgnoreCase))
+                {
+                    for (short index = 1; index <= item.FileCount; index++)
+                    {
+                        var name = item.FileNames[index];
+                        if (!string.IsNullOrWhiteSpace(name))
+                        {
+                            files.Add(name);
+                        }
+                    }
+                }
+
+                if (item.ProjectItems is not null && item.ProjectItems.Count > 0)
+                {
+                    CollectItems(item.ProjectItems, files);
+                }
+            }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or NotImplementedException or ArgumentException)
+            {
+            }
+        }
+    }
+
+    private static Dictionary<string, string> OpenDocumentTexts(DTE dte)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var texts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Document document in dte.Documents)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(document.FullName) && TryReadTextDocument(document, out var text))
+                {
+                    texts[document.FullName] = text;
+                }
+            }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException)
+            {
+            }
+        }
+
+        return texts;
     }
 
     public async Task<EditorDocumentInfo> OpenDocumentAsync(string path, CancellationToken cancellationToken)
@@ -652,155 +855,6 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
         }
 
         return new Regex(pattern, options, TimeSpan.FromSeconds(2));
-    }
-
-    private static void ConfigureVisualStudioFindInFiles(DTE dte, FindInFilesRequest request)
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-
-        var find = dte.Find ?? throw new InvalidOperationException("Visual Studio Find service is unavailable.");
-        find.Action = vsFindAction.vsFindActionFindAll;
-        find.FindWhat = request.Query;
-        find.ReplaceWith = string.Empty;
-        find.MatchCase = request.MatchCase;
-        find.MatchWholeWord = request.WholeWord;
-        find.MatchInHiddenText = true;
-        find.PatternSyntax = request.UseRegex
-            ? vsFindPatternSyntax.vsFindPatternSyntaxRegExpr
-            : vsFindPatternSyntax.vsFindPatternSyntaxLiteral;
-        find.ResultsLocation = vsFindResultsLocation.vsFindResults1;
-        find.SearchSubfolders = true;
-        find.FilesOfType = NormalizeVisualStudioFilesOfType(request.FilePattern);
-
-        if (string.IsNullOrWhiteSpace(request.RootPath))
-        {
-            find.Target = vsFindTarget.vsFindTargetSolution;
-            find.SearchPath = string.Empty;
-            return;
-        }
-
-        find.Target = vsFindTarget.vsFindTargetFiles;
-        find.SearchPath = ResolveSearchRoot(dte, request.RootPath);
-    }
-
-    private static async Task<vsFindResult> ExecuteVisualStudioFindAsync(DTE dte, CancellationToken cancellationToken)
-    {
-        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-
-        var findEvents = dte.Events.FindEvents;
-        var completion = new TaskCompletionSource<vsFindResult>();
-        _dispFindEvents_FindDoneEventHandler? handler = null;
-        handler = (result, cancelled) =>
-        {
-            completion.TrySetResult(cancelled ? vsFindResult.vsFindResultNotFound : result);
-        };
-
-        findEvents.FindDone += handler;
-        try
-        {
-            var result = dte.Find.Execute();
-            if (result != vsFindResult.vsFindResultPending)
-            {
-                return result;
-            }
-
-            using (cancellationToken.Register(() => completion.TrySetCanceled()))
-            {
-                return await completion.Task;
-            }
-        }
-        finally
-        {
-            findEvents.FindDone -= handler;
-        }
-    }
-
-    private static void ClearFindResultsWindow(DTE dte)
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-
-        try
-        {
-            var window = dte.Windows.Item(Constants.vsWindowKindFindResults1);
-            if (window.Selection is TextSelection selection)
-            {
-                selection.SelectAll();
-                selection.Delete();
-            }
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotImplementedException)
-        {
-        }
-    }
-
-    private static string ReadFindResultsWindowText(DTE dte)
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-
-        var window = dte.Windows.Item(Constants.vsWindowKindFindResults1);
-        if (window.Selection is not TextSelection selection)
-        {
-            return string.Empty;
-        }
-
-        selection.SelectAll();
-        return selection.Text ?? string.Empty;
-    }
-
-    internal static TextSearchResult ParseVisualStudioFindResults(
-        string resultsText,
-        string query,
-        bool matchCase,
-        bool wholeWord,
-        bool useRegex,
-        int maxResults,
-        CancellationToken cancellationToken)
-    {
-        var matches = new List<TextSearchMatch>();
-        var matchLineRegex = new Regex(@"^(.+)\((\d+)\):\s?(.*)$", RegexOptions.CultureInvariant);
-        var searchRegex = CreateSearchRegex(query, matchCase, wholeWord, useRegex);
-
-        foreach (var rawLine in NormalizeLines(resultsText))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var resultLine = matchLineRegex.Match(rawLine);
-            if (!resultLine.Success || !int.TryParse(resultLine.Groups[2].Value, out var lineNumber))
-            {
-                continue;
-            }
-
-            var lineText = resultLine.Groups[3].Value;
-            var queryMatch = searchRegex.Match(lineText);
-            var column = queryMatch.Success ? queryMatch.Index + 1 : 1;
-            var matchText = queryMatch.Success ? queryMatch.Value : query;
-
-            if (matches.Count >= maxResults)
-            {
-                return new TextSearchResult(query, matches.Count, true, matches);
-            }
-
-            matches.Add(new TextSearchMatch(
-                resultLine.Groups[1].Value.Trim(),
-                lineNumber,
-                column,
-                lineText,
-                matchText));
-        }
-
-        return new TextSearchResult(query, matches.Count, false, matches);
-    }
-
-    private static IEnumerable<string> NormalizeLines(string text)
-    {
-        return (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-    }
-
-    private static string NormalizeVisualStudioFilesOfType(string filePattern)
-    {
-        return string.IsNullOrWhiteSpace(filePattern)
-            ? "*.*"
-            : string.Join(";", filePattern.Split([';', ','], StringSplitOptions.RemoveEmptyEntries).Select(pattern => pattern.Trim()));
     }
 
     private static int NormalizeMaxResults(int maxResults)
