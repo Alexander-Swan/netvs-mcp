@@ -11,6 +11,27 @@ namespace NetVsMcp.Vsix.Capabilities.Build;
 
 internal static class OutputPaneTextReader
 {
+    // True when the pane text read after a write contains that write after the text the pane held before it.
+    // While the pane still starts with its earlier text the search starts at that text's end, so an earlier copy
+    // of the same text (the same line written twice) does not count; a pane cleared meanwhile is searched whole.
+    internal static bool ContainsWrite(string before, string after, string written)
+    {
+        static string Normalize(string value) => value.Replace("\r\n", "\n");
+        if (written.Length == 0) return true;
+        var previous = Normalize(before);
+        var current = Normalize(after);
+        var appended = current.StartsWith(previous, StringComparison.Ordinal);
+        var start = appended ? previous.Length : 0;
+        var expected = Normalize(written).TrimEnd();
+        if (expected.Length == 0)
+        {
+            // A whitespace-only write (such as a bare newline) has no text to find; it is visible once the pane grew.
+            return !appended || current.Length > previous.Length;
+        }
+
+        return current.IndexOf(expected, start, StringComparison.Ordinal) >= 0;
+    }
+
     public static async Task<string> ReadAsync(AsyncPackage package, OutputWindowPane pane, CancellationToken cancellationToken)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);

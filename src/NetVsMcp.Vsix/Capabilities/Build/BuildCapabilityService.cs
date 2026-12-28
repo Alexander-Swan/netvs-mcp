@@ -31,6 +31,28 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         this.events = events;
     }
 
+    /// <summary>Observe every build from session start, so vs_events reports build.started/build.completed for
+    /// builds started from the VS UI, debug startup or execute_command, not only after the first build tool call.</summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        if (await GetDte2Async() is { } dte)
+        {
+            SubscribeBuildEvents(dte);
+            observedBuild ??= dte.Solution?.SolutionBuild;
+        }
+    }
+
+    private void SubscribeBuildEvents(DTE2 dte)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (buildEvents is not null)
+            return;
+        buildEvents = dte.Events.BuildEvents;
+        buildEvents.OnBuildBegin += OnTrackedBuildBegin;
+        buildEvents.OnBuildDone += OnTrackedBuildDone;
+    }
+
     public async Task<BuildSolutionResult> BuildSolutionAsync(BuildSolutionRequest request, CancellationToken cancellationToken)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -64,7 +86,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             ?? throw new InvalidOperationException($"Project '{request.ProjectName}' was not found.");
 
         return await RunTrackedBuildAsync(dte, solutionBuild, projectUniqueName, vsBuildScope.vsBuildScopeProject,
-            vsBuildAction.vsBuildActionBuild, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.BuildProject(solutionBuild.ActiveConfiguration.Name, projectUniqueName, false); },
+            vsBuildAction.vsBuildActionBuild, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.BuildProject(ActiveConfigurationName(solutionBuild), projectUniqueName, false); },
             request.WaitForBuildToFinish, cancellationToken);
     }
 
@@ -540,8 +562,22 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             pane.Activate();
         }
 
-        pane.OutputString(request.Text ?? string.Empty);
-        return new OutputReadResult(pane.Name, await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken), false);
+        var written = request.Text ?? string.Empty;
+        var before = await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken);
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        pane.OutputString(written);
+        // OutputString queues the text; VS appends it to the pane buffer later. Wait (bounded) until it is
+        // readable, so the returned text and an immediate output_read both include this write.
+        var text = await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken);
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!OutputPaneTextReader.ContainsWrite(before, text, written) && waited.Elapsed < TimeSpan.FromSeconds(3))
+        {
+            await Task.Delay(50, cancellationToken);
+            text = await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken);
+        }
+
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        return new OutputReadResult(pane.Name, text, false);
     }
 
     private async Task<DTE?> GetDteAsync()
@@ -621,18 +657,15 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         string? project, vsBuildScope scope, vsBuildAction action, Action issue, bool wait, CancellationToken cancellationToken,
         ErrorListRequest? captureDiagnostics = null, IVsOutputWindow? outputWindow = null)
     {
+        // What the Build pane holds before this build, read before the build is registered.
+        var outputBaseline = wait ? await ReadBuildPaneAsync(dte, cancellationToken) : null;
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (solutionBuild.BuildState == vsBuildState.vsBuildStateInProgress)
             throw new InvalidOperationException("Visual Studio is already building. Reconcile the existing build instead of submitting another.");
         // VS is idle, so an earlier tracked build whose events never arrived has ended.
         ReconcileTracker(solutionBuild, force: true);
-        if (buildEvents is null)
-        {
-            buildEvents = dte.Events.BuildEvents;
-            buildEvents.OnBuildBegin += OnTrackedBuildBegin;
-            buildEvents.OnBuildDone += OnTrackedBuildDone;
-        }
+        SubscribeBuildEvents(dte);
         observedBuild = solutionBuild;
         var configuration = solutionBuild.ActiveConfiguration;
         var platform = (configuration as SolutionConfiguration2)?.PlatformName ?? string.Empty;
@@ -653,6 +686,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             // tracked until its completion event or VS's idle state ends it; build_cancel is the
             // explicit control.
             if (wait) await WaitForTicketAsync(solutionBuild, ticket, cancellationToken);
+            if (wait && ticket.Completed.HasValue) await WaitForBuildOutputAsync(dte, outputBaseline, cancellationToken);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             var errors = ticket.Completed.HasValue ? ticket.Errors ?? -1 : solutionBuild.LastBuildInfo;
             var outcome = ticket.Outcome;
@@ -706,6 +740,35 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         {
             System.Diagnostics.Trace.TraceWarning("NetVsMcp: build state unavailable: {0}", ex.Message);
         }
+    }
+
+    // VS writes the build summary to the Build pane after its build-done event. A waited build
+    // returns once this build's summary has appeared after the text the pane held before it, and
+    // the pane has stopped changing (at most 5 seconds), so an output_read right after it sees the
+    // whole build. Unchanged output of an earlier build does not count.
+    private async Task WaitForBuildOutputAsync(DTE2 dte, string? baseline, CancellationToken cancellationToken)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        string? previous = null;
+        while (waited.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            var current = await ReadBuildPaneAsync(dte, cancellationToken);
+            if (current is null) return;
+            if (BuildOutputCompletion.HasSummary(BuildOutputCompletion.Added(baseline, current)))
+            {
+                if (current == previous) return;
+                previous = current;
+            }
+            await Task.Delay(150, cancellationToken);
+        }
+    }
+
+    private async Task<string?> ReadBuildPaneAsync(DTE2 dte, CancellationToken cancellationToken)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        var panes = dte.ToolWindows?.OutputWindow?.OutputWindowPanes;
+        var pane = panes is null ? null : FindOutputPane(panes, null);
+        return pane is null ? null : await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken);
     }
 
     private void OnTrackedBuildBegin(vsBuildScope scope, vsBuildAction action)
