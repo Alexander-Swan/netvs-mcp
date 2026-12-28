@@ -740,9 +740,14 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
     {
         if (obj["settings"] is not JsonArray settings) return obj;
         var map = new JsonObject();
+        // Installed workloads can add the same name to several groups (CMake and Python both have "Warning"): qualify only those.
+        var repeated = new HashSet<string>(settings.OfType<JsonObject>().GroupBy(setting => String(setting["name"]) ?? "")
+            .Where(group => group.Count() > 1).Select(group => group.Key), StringComparer.Ordinal);
         foreach (var setting in settings.OfType<JsonObject>())
         {
-            var name = String(setting["name"]); if (name is null || map.ContainsKey(name)) return obj;
+            var name = String(setting["name"]);
+            if (name is not null && repeated.Contains(name)) name = String(setting["groupName"]) + "/" + name;
+            if (name is null || map.ContainsKey(name)) return obj;
             var copy = (JsonObject)setting.DeepClone(); copy.Remove("name"); map[name] = copy;
         }
         return map;

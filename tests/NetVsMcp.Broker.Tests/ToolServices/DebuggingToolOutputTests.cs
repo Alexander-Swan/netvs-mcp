@@ -485,4 +485,19 @@ public sealed class DebuggingToolOutputTests
         else Assert.Null(result.StructuredContent);
         return (node, result);
     }
+
+    [Fact]
+    public void ExceptionSettingsKeepOneShapeWhenGroupsShareAName()
+    {
+        var (output, _) = Output("exception_settings_get", new ExceptionSettingsResult(true, true, null,
+        [
+            new("CMake Exceptions", "Warning", false, false, false),
+            new("Python Exceptions", "Warning", false, true, false),
+            new("Common Language Runtime Exceptions", "System.Exception", true, false, false)
+        ]));
+        var settings = output!.AsObject();
+        Assert.Equal(["CMake Exceptions/Warning", "Python Exceptions/Warning", "System.Exception"], settings.Select(s => s.Key));
+        Assert.True(settings["Python Exceptions/Warning"]!["breakWhenUserUnhandled"]!.GetValue<bool>());
+        Assert.Equal("CMake Exceptions", settings["CMake Exceptions/Warning"]!["groupName"]!.GetValue<string>());
+    }
 }
