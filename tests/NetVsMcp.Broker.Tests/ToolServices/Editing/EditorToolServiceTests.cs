@@ -191,7 +191,41 @@ public sealed class EditorToolServiceTests : BrokerToolServiceTestBase
 
         Assert.True(response.Success);
         Assert.True(session.LastDocumentCleanupRequest!.SaveAfterCleanup);
-        Assert.Equal("Edit.FormatDocument", response.Value!.Cleanup.Command);
+        Assert.True(session.LastDocumentCleanupRequest.OrganizeImports);
+        Assert.Equal("Edit.FormatDocument, Edit.RemoveAndSort", response.Value!.Cleanup.Command);
+        Assert.True(response.Value.Cleanup.ImportsOrganized);
+    }
+
+    [Fact]
+    public async Task FormatAndOrganize_ReportsImportsThatCouldNotBeOrganized()
+    {
+        var runtime = CreateRuntime();
+        var session = new FakeVisualStudioSessionRpc("Editor.cs") { NextImportsOrganized = false };
+        runtime.Sessions.Register(CreateRegistration("vs-1", "NetVsMcp"));
+        runtime.Connections.AddOrUpdate("vs-1", session);
+
+        var response = await runtime.Tools.FormatAndOrganize("Program.fs", sessionId: "vs-1");
+
+        Assert.True(response.Success);
+        Assert.False(response.Value!.Cleanup.ImportsOrganized);
+        Assert.Equal("not available", response.Value.Cleanup.ImportsMessage);
+        Assert.Contains("imports were not organized", response.Value.Message);
+    }
+
+    [Fact]
+    public async Task DocumentCleanup_FormatsWithoutOrganizingImports()
+    {
+        var runtime = CreateRuntime();
+        var session = new FakeVisualStudioSessionRpc("Editor.cs");
+        runtime.Sessions.Register(CreateRegistration("vs-1", "NetVsMcp"));
+        runtime.Connections.AddOrUpdate("vs-1", session);
+
+        var response = await runtime.Tools.DocumentCleanup("Program.cs", sessionId: "vs-1");
+
+        Assert.True(response.Success);
+        Assert.False(session.LastDocumentCleanupRequest!.OrganizeImports);
+        Assert.Equal("Edit.FormatDocument", response.Value!.Command);
+        Assert.Null(response.Value.ImportsOrganized);
     }
 
 

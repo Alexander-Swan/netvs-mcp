@@ -214,6 +214,8 @@ public abstract class BrokerToolServiceTestBase
 
         public DocumentCleanupRequest? LastDocumentCleanupRequest { get; private set; }
 
+        public bool NextImportsOrganized { get; set; } = true;
+
         public EditPreviewRequest? LastEditPreviewRequest { get; private set; }
 
         public EditDecisionRequest? LastEditApproveRequest { get; private set; }
@@ -713,7 +715,9 @@ public abstract class BrokerToolServiceTestBase
                 null,
                 CreateDocument(request.Path),
                 request.SaveAfterCleanup,
-                "Edit.FormatDocument"));
+                request.OrganizeImports ? "Edit.FormatDocument, Edit.RemoveAndSort" : "Edit.FormatDocument",
+                request.OrganizeImports ? NextImportsOrganized : null,
+                request.OrganizeImports && NextImportsOrganized == false ? "not available" : null));
         }
 
         public Task<EditPreviewResult> EditPreviewAsync(

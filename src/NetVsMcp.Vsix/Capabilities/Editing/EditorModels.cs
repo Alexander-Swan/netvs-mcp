@@ -274,6 +274,7 @@ internal sealed class DocumentCleanupRequest
 {
     public string Path { get; set; } = string.Empty;
     public bool SaveAfterCleanup { get; set; }
+    public bool OrganizeImports { get; set; }
 }
 
 internal sealed class DocumentCleanupResult
@@ -284,7 +285,9 @@ internal sealed class DocumentCleanupResult
         string? message,
         EditorDocumentInfo? document,
         bool saved,
-        string? command)
+        string? command,
+        bool? importsOrganized = null,
+        string? importsMessage = null)
     {
         Success = success;
         Supported = supported;
@@ -292,6 +295,8 @@ internal sealed class DocumentCleanupResult
         Document = document;
         Saved = saved;
         Command = command;
+        ImportsOrganized = importsOrganized;
+        ImportsMessage = importsMessage;
     }
 
     public bool Success { get; }
@@ -300,6 +305,8 @@ internal sealed class DocumentCleanupResult
     public EditorDocumentInfo? Document { get; }
     public bool Saved { get; }
     public string? Command { get; }
+    public bool? ImportsOrganized { get; }
+    public string? ImportsMessage { get; }
 }
 
 internal sealed class EditPreviewRequest

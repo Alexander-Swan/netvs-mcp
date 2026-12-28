@@ -329,7 +329,7 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.EditDirect, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "format_and_organize", Title = "Format And Organize", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Formats/cleans up a document and reports organize-import status.")]
+    [Description("Formats a document, then removes and sorts its C#/VB imports. importsOrganized reports the result; importsMessage says why not. Unsaved unless saveAfterCleanup.")]
     public Task<ToolResponse<FormatAndOrganizeResult>> FormatAndOrganize(
         [Description(DocumentPathParameterDescription)]
         string? path = null,
@@ -347,7 +347,8 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
         var request = new DocumentCleanupRequest
         {
             Path = path!.Trim(),
-            SaveAfterCleanup = saveAfterCleanup
+            SaveAfterCleanup = saveAfterCleanup,
+            OrganizeImports = true
         };
 
         return DispatchValueAsync(
@@ -359,7 +360,9 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
                 var cleanup = await connection.DocumentCleanupAsync(request, ct);
                 var message = cleanup.Command is null
                     ? "Document cleanup completed; organize imports command was not reported by the VSIX."
-                    : $"Document cleanup completed with command '{cleanup.Command}'.";
+                    : cleanup.ImportsOrganized == false
+                        ? $"Document formatted with '{cleanup.Command}'; imports were not organized."
+                        : $"Document cleanup completed with command '{cleanup.Command}'.";
                 return new FormatAndOrganizeResult(cleanup, message);
             },
             cancellationToken);

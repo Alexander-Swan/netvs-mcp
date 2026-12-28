@@ -195,6 +195,9 @@ public sealed class DocumentCleanupRequest
     public string Path { get; set; } = string.Empty;
 
     public bool SaveAfterCleanup { get; set; }
+
+    /// <summary>Also remove and sort imports (C# usings, VB imports) after formatting.</summary>
+    public bool OrganizeImports { get; set; }
 }
 
 public sealed record DocumentCleanupResult(
@@ -205,7 +208,11 @@ public sealed record DocumentCleanupResult(
     EditorDocumentInfo? Document,
     bool Saved,
     /// <summary>The DTE command name that was actually invoked, for diagnostics.</summary>
-    string? Command);
+    string? Command,
+    /// <summary>When imports were requested: whether Remove and Sort ran; null when not requested.</summary>
+    bool? ImportsOrganized = null,
+    /// <summary>Why imports were not organized, when they were requested and not.</summary>
+    string? ImportsMessage = null);
 
 public sealed record FormatAndOrganizeResult(
     DocumentCleanupResult Cleanup,

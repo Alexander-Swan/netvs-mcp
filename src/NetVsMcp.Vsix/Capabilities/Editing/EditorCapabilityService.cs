@@ -601,6 +601,36 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
             selection.IsEmpty);
     }
 
+
+
+    internal const string OrganizeImportsCommand = "Edit.RemoveAndSort";
+
+    private static string ReadDocumentText(Document document)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return document.Object("TextDocument") is TextDocument text
+            ? text.StartPoint.CreateEditPoint().GetText(text.EndPoint)
+            : string.Empty;
+    }
+
+    /// <summary>True once the document text differs from <paramref name="before"/> and has stopped changing.</summary>
+    private static async Task<bool> WaitForTextChangeAsync(Document document, string before, CancellationToken cancellationToken)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        string? last = null;
+        while (clock.Elapsed < TimeSpan.FromSeconds(3))
+        {
+            await Task.Delay(100, cancellationToken).ConfigureAwait(true);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var current = ReadDocumentText(document);
+            if (current != before && current == last)
+                return true;
+            last = current;
+        }
+
+        return last is not null && last != before;
+    }
+
     public async Task<DocumentCleanupResult> CleanupDocumentAsync(DocumentCleanupRequest request, CancellationToken cancellationToken)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -614,6 +644,28 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
             const string command = "Edit.FormatDocument";
             dte.ExecuteCommand(command);
 
+            bool? organized = null;
+            string? importsMessage = null;
+            if (request.OrganizeImports)
+            {
+                // Remove and Sort Usings (C#) / Organize Imports (VB); other languages have no such command.
+                try
+                {
+                    var before = ReadDocumentText(document);
+                    dte.ExecuteCommand(OrganizeImportsCommand);
+                    organized = true;
+                    // The command computes its edit in the background and applies it after returning: wait for the
+                    // buffer to change and settle so the result (and a save) reflects the organized imports.
+                    if (!await WaitForTextChangeAsync(document, before, cancellationToken))
+                        importsMessage = "No import changes were applied: the imports were already organized, or Visual Studio did not finish within 3 seconds.";
+                }
+                catch (System.Runtime.InteropServices.COMException ex)
+                {
+                    organized = false;
+                    importsMessage = $"'{OrganizeImportsCommand}' is not available for this document: {ex.Message}";
+                }
+            }
+
             var saved = SaveIfRequested(document, request.SaveAfterCleanup);
             return new DocumentCleanupResult(
                 true,
@@ -621,7 +673,9 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
                 null,
                 EditorDocumentInfo.FromDocument(document),
                 saved,
-                command);
+                organized == true ? command + ", " + OrganizeImportsCommand : command,
+                organized,
+                importsMessage);
         }
         catch (Exception ex)
         {
