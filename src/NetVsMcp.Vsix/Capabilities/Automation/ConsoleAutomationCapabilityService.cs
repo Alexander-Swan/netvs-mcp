@@ -40,14 +40,19 @@ internal sealed class ConsoleAutomationCapabilityService
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var dte = await GetDteAsync();
         var processId = ResolveConsoleProcessId(dte, request);
-        string? consoleMessage = null;
-        if (processId is not null && TryReadConsoleBuffer(processId.Value, out var consoleText, out consoleMessage))
+        if (processId is not null)
         {
-            return AutomationSupport.Success(request, consoleText, ("backend", "windows-console"), ("source", "debuggee-console"), ("processId", processId.Value.ToString()));
+            // A specific process was resolved: its console is the only valid evidence. Output panes hold other text
+            // (build, tests, debugger messages), so a process without a console is a failure, not a pane read.
+            return TryReadConsoleBuffer(processId.Value, out var consoleText, out var consoleMessage)
+                ? AutomationSupport.Success(request, consoleText, ("backend", "windows-console"), ("source", "debuggee-console"), ("processId", processId.Value.ToString()))
+                : AutomationSupport.Failure(request, NoConsoleMessage(processId.Value, consoleMessage),
+                    ("backend", "windows-console"), ("reason", "no-console"), ("processId", processId.Value.ToString()), ("consoleMessage", consoleMessage ?? string.Empty));
         }
 
+        // No debugged process matches: fall back to Visual Studio's output panes, labeled as such.
         var text = await ReadOutputPaneAsync(dte, request.Target, ["Debug", "Tests", "Build"], cancellationToken);
-        return AutomationSupport.Success(request, text, ("backend", "visual-studio-output"), ("source", "output-window"), ("consoleMessage", consoleMessage ?? string.Empty));
+        return AutomationSupport.Success(request, text, ("backend", "visual-studio-output"), ("source", "output-window"));
     }
 
     public async Task<AutomationResult> DiagnosticsBindingErrorsAsync(AutomationRequest request, CancellationToken cancellationToken)
@@ -176,6 +181,10 @@ internal sealed class ConsoleAutomationCapabilityService
         var selected = fallback ?? first;
         return selected is null ? string.Empty : AutomationSupport.Truncate(await OutputPaneTextReader.ReadAsync(package, selected, cancellationToken));
     }
+
+    internal static string NoConsoleMessage(int processId, string? consoleMessage) =>
+        $"Process {processId} has no console that can be read ({consoleMessage ?? "unknown error"}). A GUI process or one whose " +
+        "output is redirected has no console buffer; read Visual Studio output panes with output_read instead.";
 
     private bool TryReadConsoleBuffer(int processId, out string text, out string? message)
     {

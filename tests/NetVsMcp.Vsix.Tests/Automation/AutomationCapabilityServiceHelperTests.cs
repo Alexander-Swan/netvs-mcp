@@ -182,4 +182,14 @@ public class AutomationCapabilityServiceHelperTests
         var result = FormatConsoleBuffer(string.Empty, 80);
         Assert.Equal(string.Empty, result);
     }
+
+    [Fact]
+    public void NoConsoleMessage_NamesProcessCauseAndAlternative()
+    {
+        var message = ConsoleAutomationCapabilityService.NoConsoleMessage(1234, "AttachConsole failed: 6");
+
+        Assert.Contains("1234", message);
+        Assert.Contains("AttachConsole failed: 6", message);
+        Assert.Contains("output_read", message);
+    }
 }
