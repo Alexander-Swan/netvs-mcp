@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Xml.Linq;
 using ModelContextProtocol.Server;
+using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts.Projects;
 using NetVsMcp.Contracts.Protocol;
 using NetVsMcp.Contracts.Sessions;
@@ -390,14 +391,13 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
             .Where(reference => !StringGuard.IsNullOrWhiteSpace(reference.Name))
             .ToArray();
 
+        var versions = new PackageVersions(projectPath, document);
         var packageReferences = document.Descendants()
             .Where(element => element.Name.LocalName == "PackageReference")
             .Select(element =>
             {
                 var include = element.Attribute("Include")?.Value ?? string.Empty;
-                var version = element.Attribute("Version")?.Value ??
-                    element.Elements().FirstOrDefault(child => child.Name.LocalName == "Version")?.Value;
-                return new ProjectDependencyInfo(include, version, null);
+                return new ProjectDependencyInfo(include, versions.VersionOf(element), null);
             })
             .Where(reference => !StringGuard.IsNullOrWhiteSpace(reference.Name))
             .ToArray();

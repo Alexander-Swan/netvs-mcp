@@ -293,6 +293,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             }
 
             var document = XDocument.Load(projectPath);
+            var versions = new NetVsMcp.Broker.Services.PackageVersions(projectPath, document);
             foreach (var element in document.Descendants().Where(element => element.Name.LocalName == "PackageReference"))
             {
                 var id = element.Attribute("Include")?.Value ??
@@ -302,11 +303,9 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
                     continue;
                 }
 
-                var version = element.Attribute("Version")?.Value ??
-                    element.Elements().FirstOrDefault(child => child.Name.LocalName == "Version")?.Value;
                 packages.Add(new NugetPackageInfo(
                     id!,
-                    version ?? string.Empty,
+                    versions.VersionOf(element) ?? string.Empty,
                     GetProjectName(project) ?? string.Empty,
                     projectPath));
             }
