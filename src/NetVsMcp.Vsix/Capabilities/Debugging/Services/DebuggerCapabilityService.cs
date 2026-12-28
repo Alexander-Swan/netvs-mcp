@@ -88,6 +88,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
 {
     private const int DefaultCallStackFrameLimit = 2;
     private readonly Func<Task<DTE?>> getDte;
+    private readonly Func<CancellationToken, Task> waitForSolutionLoad;
     private readonly Func<CancellationToken, Task<IHotReloadInitializationNotification?>> subscribeHotReload;
     private const string HotReloadTurnedOff =
         "Hot Reload is turned off in Visual Studio options. Debugging works; to apply edits, rebuild or turn it on and restart debugging.";
@@ -110,14 +111,16 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             var service = await package.GetServiceAsync(typeof(DTE));
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             return service as DTE;
-        })
+        }, waitForSolutionLoad: ct => Navigation.SolutionLoadWaiter.WaitAsync(package, ct))
     {
     }
 
     internal DebuggerCapabilityService(Func<Task<DTE?>> getDte,
-        Func<CancellationToken, Task<IHotReloadInitializationNotification?>>? subscribeHotReload = null)
+        Func<CancellationToken, Task<IHotReloadInitializationNotification?>>? subscribeHotReload = null,
+        Func<CancellationToken, Task>? waitForSolutionLoad = null)
     {
         this.getDte = getDte;
+        this.waitForSolutionLoad = waitForSolutionLoad ?? (_ => Task.CompletedTask);
         this.subscribeHotReload = subscribeHotReload ?? (ct => HotReloadInitializationNotification.TrySubscribeAsync(ct,
             reason => Events.Publish("hotReload.notificationUnavailable." + reason)));
     }
@@ -500,6 +503,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var debugger = await GetDebuggerAsync();
         var file = ResolveDocumentPath(await GetDteAsync(), request.DocumentPath);
         var column = request.Column <= 0 ? 1 : request.Column;
+        await FSharpBreakpointPreparation.PrepareAsync(file, request.Line, column, waitForSolutionLoad, cancellationToken);
         var hitCount = request.HitCount.GetValueOrDefault();
         var hitCountType = ResolveHitCountType(request.HitCountType, hitCount);
         var dependency = PrepareBreakpointDependency(debugger, request.DependsOnBreakpointName);

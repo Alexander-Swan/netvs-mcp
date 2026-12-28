@@ -28,6 +28,7 @@ internal sealed partial class DebuggerCapabilityService
         var solution = dte.Solution?.FullName;
         var file = ResolveDocumentPath(dte, request.DocumentPath);
         if (!File.Exists(file)) throw new ArgumentException("The run-to source file does not exist.");
+        await FSharpBreakpointPreparation.PrepareAsync(file, request.Line, request.Column, waitForSolutionLoad, cancellationToken);
         if (debugger.DebuggedProcesses.Count != 1 || debugger.CurrentProcess?.ProcessID != request.ExpectedProcessId)
             throw new ArgumentException("Run-to currently requires exactly one debugged process matching expectedProcessId.");
         execution.Validate(debugger.CurrentMode.ToString(), request.ExpectedStopId, request.ExpectedGeneration);

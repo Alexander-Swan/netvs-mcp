@@ -100,4 +100,28 @@ public sealed class LanguageTests(RunFixture fixture) : QaSuite(fixture)
             expect: "design mode",
             check: ["ok", "..mode == dbgDesignMode"]);
     });
+
+    /// <summary>The F# editor used to lose a solution that was closed early in its load, until a restart.</summary>
+    [QaCase("S11-C020", "F# breakpoint after a solution was closed while loading", Priority.P1, Fixture.FSharp,
+        Tools = "breakpoint_set solution_close solution_open")]
+    public Task FSharpBreakpointAfterAnEarlyClose() => Run(async test =>
+    {
+        for (var round = 1; round <= 3; round++)
+        {
+            await test.Call(
+                new SolutionClose(),
+                expect: "closed",
+                check: ["ok"]);
+
+            await test.Call(
+                new SolutionOpen("${fx.solutionPath}"),
+                expect: "open, and its projects still load",
+                check: ["ok"]);
+        }
+
+        await test.Call(
+            new BreakpointSet("${fx.fsFile}", "${fx.fsLine}", groupName: "${case.group}"),
+            expect: "bound",
+            check: ["ok", @"$ =~ ${run.line} \d+"]);
+    });
 }

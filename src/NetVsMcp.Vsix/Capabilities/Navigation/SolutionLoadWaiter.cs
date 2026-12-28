@@ -39,6 +39,22 @@ internal static class SolutionLoadWaiter
         await WaitAsync(async () => await stage.WaitForCompletionAsync(), Limit, cancellationToken);
     }
 
+    /// <summary>
+    /// For a caller about to close the solution. The F# editor loses a solution that is closed early in its load, until
+    /// Visual Studio restarts. A load that does not end in time does not keep the solution open.
+    /// </summary>
+    internal static async Task WaitBeforeCloseAsync(Func<Task> waitForLoad)
+    {
+        try
+        {
+            await waitForLoad();
+        }
+        catch (InvalidOperationException exception) when (exception.Message == StillLoadingMessage)
+        {
+            System.Diagnostics.Trace.TraceWarning("NetVsMcp closes a solution that is still loading.");
+        }
+    }
+
     internal static bool IsSolutionFile(string? path) =>
         !string.IsNullOrEmpty(path) &&
         Path.GetExtension(path).ToLowerInvariant() is ".sln" or ".slnx" or ".slnf";

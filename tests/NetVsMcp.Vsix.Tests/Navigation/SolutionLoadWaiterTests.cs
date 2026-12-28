@@ -47,4 +47,14 @@ public class SolutionLoadWaiterTests
     [InlineData(null, false)]
     public void WaitsOnlyForSolutionFiles(string? path, bool expected) =>
         Assert.Equal(expected, SolutionLoadWaiter.IsSolutionFile(path));
+
+    [Fact]
+    public async Task ASolutionWhoseLoadDoesNotEndCanStillBeClosed() =>
+        await SolutionLoadWaiter.WaitBeforeCloseAsync(() => SolutionLoadWaiter.WaitAsync(
+            () => new TaskCompletionSource<bool>().Task, TimeSpan.FromMilliseconds(20), CancellationToken.None));
+
+    [Fact]
+    public async Task ACancelledCallClosesNothing() =>
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SolutionLoadWaiter.WaitBeforeCloseAsync(
+            () => throw new OperationCanceledException()));
 }

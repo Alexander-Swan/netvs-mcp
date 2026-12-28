@@ -910,3 +910,25 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 3. Stop, and repeat this twice.
 
 **Expected result**: Every `debug_start` works.
+
+### S11-C020 — F# breakpoint after a solution was closed while loading
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-FS |
+| Tools | `breakpoint_set`, `solution_close`, `solution_open` |
+| Execution | auto |
+| C# test | [S11_Debugger/LanguageTests.cs](../E2E/NetVsMcp.E2E.Tests/S11_Debugger/LanguageTests.cs) |
+
+**Procedure**
+
+1. Close the solution and open it again, three times without a pause.
+2. Set a breakpoint in the F# program at once.
+
+**Expected result**: The breakpoint is set. The F# editor used to lose a solution that was closed early in its load and refused every line until Visual Studio was restarted.
+
+**Cleanup**: Remove the case's own breakpoint group.

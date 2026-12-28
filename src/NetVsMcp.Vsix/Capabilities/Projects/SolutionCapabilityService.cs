@@ -68,6 +68,8 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             throw new FileNotFoundException("Solution file was not found.", path);
         }
 
+        // Opening closes the solution that is open now.
+        await WaitBeforeCloseAsync(cancellationToken);
         var dte = await GetDteAsync();
         dte.Solution.Open(path);
         return await GetSolutionInfoAsync(cancellationToken);
@@ -77,9 +79,17 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
 
+        await WaitBeforeCloseAsync(cancellationToken);
         var dte = await GetDteAsync();
         dte.Solution.Close();
         return await GetSolutionInfoAsync(cancellationToken);
+    }
+
+    private async Task WaitBeforeCloseAsync(CancellationToken cancellationToken)
+    {
+        await Navigation.SolutionLoadWaiter.WaitBeforeCloseAsync(
+            () => Navigation.SolutionLoadWaiter.WaitAsync(package, cancellationToken));
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
     }
 
     public async Task<ProjectListResult> ListProjectsAsync(CancellationToken cancellationToken)
