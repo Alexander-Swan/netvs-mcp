@@ -26,4 +26,25 @@ public sealed class SessionLifecycleContractTests(RunFixture fixture) : QaSuite(
             await test.Ok(new SessionAutomationControl(paused: false));
         }
     });
+
+    [QaCase("S02-C002", "Routing follows a solution that was closed or opened", Priority.P1, Fixture.Contracts,
+        Tools = "solution_close solution_info solution_open")]
+    public Task RoutingFollowsAClosedOrOpenedSolution() => Contract(async test =>
+    {
+        var solution = test.PathOf("LiveFixture.slnx");
+
+        for (var round = 1; round <= 5; round++)
+        {
+            await test.Ok(new SolutionClose());
+            var closed = await test.Try(new SolutionInfo(solutionPath: solution));
+            await test.Ok(new SolutionOpen(solution));
+            var opened = await test.Try(new SolutionInfo(solutionPath: solution));
+
+            test.Check(!closed.Succeeded, $"Round {round}: a call was routed by the path of a closed solution.");
+
+            test.Check(
+                opened.Succeeded,
+                $"Round {round}: the path of the solution just opened finds no session: {opened.Short()}");
+        }
+    });
 }

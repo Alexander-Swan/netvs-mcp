@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using ModelContextProtocol.Server;
 using NetVsMcp.Contracts.Projects;
 using NetVsMcp.Contracts.Protocol;
+using NetVsMcp.Contracts.Sessions;
 using NetVsMcp.Contracts.Tools;
 
 namespace NetVsMcp.Broker.Core.ToolServices.Projects;
@@ -45,11 +46,11 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
         }
 
         var request = new SolutionOpenRequest { Path = path.Trim() };
-        return DispatchValueAsync(
+        return DispatchDebugValueAsync(
             sessionId,
             solutionName,
             solutionPath,
-            (connection, ct) => connection.SolutionOpenAsync(request, ct),
+            async (connection, session, ct) => RecordSolution(session, await connection.SolutionOpenAsync(request, ct)),
             cancellationToken);
     }
 
@@ -62,12 +63,24 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
         string? solutionPath = null,
         CancellationToken cancellationToken = default)
     {
-        return DispatchValueAsync(
+        return DispatchDebugValueAsync(
             sessionId,
             solutionName,
             solutionPath,
-            static (connection, ct) => connection.SolutionCloseAsync(ct),
+            async (connection, session, ct) => RecordSolution(session, await connection.SolutionCloseAsync(ct)),
             cancellationToken);
+    }
+
+    // The session reports a solution change on its next heartbeat, a moment after the call returns: record it now so
+    // the caller's next call routed by solution path or name reaches this session.
+    private SolutionInfoResult RecordSolution(VsSessionInfo session, SolutionInfoResult result)
+    {
+        if (result is not null)
+        {
+            _runtime.Sessions.UpdateSolution(session.SessionId, result.IsOpen ? result.Name : null, result.IsOpen ? result.Path : null);
+        }
+
+        return result!;
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]

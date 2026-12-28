@@ -2,7 +2,7 @@
 
 Session listing/selection, explicit routes, ambiguity, launch and close of owned instances.
 
-8 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+9 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -14,6 +14,7 @@ Session listing/selection, explicit routes, ambiguity, launch and close of owned
 | [S02-006](#s02-006--pause-and-resume-session-automation) | Pause and resume session automation | P1 | positive | FX-CONSOLE |
 | [S02-007](#s02-007--same-name-sessions-in-two-folders) | Same-name sessions in two folders | P1 | positive | FX-MULTI |
 | [S02-C001](#s02-c001--automation-pause-blocks-mutation-and-preserves-read-access) | Automation: pause blocks mutation and preserves read access | P0 | positive | FX-CONTRACTS |
+| [S02-C002](#s02-c002--routing-follows-a-solution-that-was-closed-or-opened) | Routing follows a solution that was closed or opened | P1 | state | FX-CONTRACTS |
 
 ### S02-001 — List, get and select a session
 
@@ -204,3 +205,23 @@ Session listing/selection, explicit routes, ambiguity, launch and close of owned
 **Independent oracle**: Executable buffer/disk comparisons, source markers and exact stop/frame/process/result identities; see the C# test.
 
 **Cleanup**: The suite always removes its owned points/watches/previews, discards its buffers, restores fixture bytes, verifies design mode and restores the original prepared solution. A cleanup failure fails the case.
+
+### S02-C002 — Routing follows a solution that was closed or opened
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | state |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `solution_close`, `solution_info`, `solution_open` |
+| Execution | auto |
+| C# test | [S02_Sessions/SessionLifecycleContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S02_Sessions/SessionLifecycleContractTests.cs) |
+
+**Procedure**
+
+1. Close the solution, and call `solution_info` with its path at once.
+2. Open the solution, and call `solution_info` with its path at once. Repeat 5 times.
+
+**Expected result**: The closed solution finds no session; the opened one finds it on the first call.

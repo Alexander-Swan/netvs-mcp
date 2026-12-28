@@ -348,6 +348,19 @@ public sealed class SessionRegistryTests
         Assert.Empty(registry.ListSessions());
     }
 
+    [Fact]
+    public void UpdateSolution_RoutesBySolutionPathAtOnce()
+    {
+        var registry = new SessionRegistry();
+        registry.Register(CreateRegistration("vs-1", "Full", @"C:\Code\Full.slnx", isActive: true));
+
+        Assert.True(registry.UpdateSolution("vs-1", "Other", @"C:\Code\Dup\Other.slnx"));
+
+        Assert.Equal("vs-1", registry.Resolve(new RoutingTarget(SolutionPath: @"c:\code\dup\other.slnx")).Session?.SessionId);
+        Assert.False(registry.Resolve(new RoutingTarget(SolutionPath: @"C:\Code\Full.slnx")).Success);
+        Assert.False(registry.UpdateSolution("vs-404", "X", @"C:\X.slnx"));
+    }
+
     private static VsSessionRegistration CreateRegistration(
         string sessionId,
         string solutionName,

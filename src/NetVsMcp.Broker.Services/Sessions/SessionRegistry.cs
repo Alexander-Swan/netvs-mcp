@@ -116,6 +116,26 @@ public sealed class SessionRegistry
         return ToolResponse.Ok($"Updated Visual Studio session '{update.SessionId}'.");
     }
 
+    /// <summary>
+    /// Records the solution a session reported when a solution_open or solution_close call returned, so routing by
+    /// solution name or path matches it at once instead of after the session's next heartbeat.
+    /// </summary>
+    public bool UpdateSolution(string sessionId, string? solutionName, string? solutionPath)
+    {
+        lock (_gate)
+        {
+            if (!_sessions.TryGetValue(sessionId, out var existing)) return false;
+            _sessions[sessionId] = existing with
+            {
+                SolutionName = solutionName,
+                SolutionPath = SolutionPathNormalizer.Normalize(solutionPath)
+            };
+        }
+
+        OnSessionsChanged();
+        return true;
+    }
+
     public ToolResponse Heartbeat(string sessionId)
     {
         lock (_gate)
