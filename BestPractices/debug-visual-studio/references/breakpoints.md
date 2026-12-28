@@ -24,6 +24,8 @@ If a breakpoint does not bind, use `module_list` in break mode to check the load
 
 Re-list after mutations to verify breakpoint state.
 
+Visual Studio names breakpoints after their location in its display language (for example `Program.cs, строка 42`), so pass returned names back unchanged instead of building or parsing them. Because of this naming, a stopping breakpoint and a tracepoint on the same line share a name. `breakpoint_remove` and `breakpoint_enable` reject a name that matches more than one breakpoint and change nothing; select by group instead. `documentPath` with `line` acts on every breakpoint and tracepoint on that line.
+
 Create continuing tracepoints with `tracepoint_set(documentPath: ..., line: ..., message: ..., groupName: ..., filePath: ..., session: ...)`; omit filePath to retain hits in memory. For collected messages, use `tracepoint_data(groupName: ...)` or select a source location. See [tracepoint results](tracepoint-results.md) for collection status, paging and cleanup.
 
 Use `tracepoint_remove(name: ..., session: ...)` for one exact tracepoint or `tracepoint_remove(groupName: ..., session: ...)` for a group. Optional `filePath` dumps retained memory-backed data before removal; already file-backed points are only removed. Stopping breakpoints and existing trace files are preserved.

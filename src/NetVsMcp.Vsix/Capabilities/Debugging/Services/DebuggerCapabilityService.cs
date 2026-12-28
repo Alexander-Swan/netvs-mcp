@@ -520,6 +520,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                 }
             }
 
+            BreakpointNameSelection.EnsureUnique(request.Name, GroupsOf(matches));
             foreach (var breakpoint in matches)
             {
                 breakpoint.Delete();
@@ -547,15 +548,16 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         // Enabling or disabling changes no breakpoint names, so one reader serves the request.
         var all = debugger.Breakpoints;
         var dependencies = CreateDependencyReader(all);
-        foreach (Breakpoint breakpoint in all)
+        var matches = all.Cast<Breakpoint>().Where(breakpoint =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return MatchesBreakpoint(breakpoint, request.Name, resolvedDocumentPath, request.Line);
+        }).ToArray();
+        BreakpointNameSelection.EnsureUnique(request.Name, GroupsOf(matches));
+
+        foreach (var breakpoint in matches)
         {
             cancellationToken.ThrowIfCancellationRequested();
-
-            if (!MatchesBreakpoint(breakpoint, request.Name, resolvedDocumentPath, request.Line))
-            {
-                continue;
-            }
-
             breakpoint.Enabled = request.Enabled;
             updated++;
             var info = BreakpointInfo.FromBreakpoint(breakpoint, dependencies);
@@ -1540,6 +1542,14 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             ThreadHelper.ThrowIfNotOnUIThread();
             return debugger.LastBreakReason;
         }), refresh: refresh);
+    }
+
+    private static string?[] GroupsOf(IEnumerable<Breakpoint> points)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var groups = new List<string?>();
+        foreach (var point in points) groups.Add(BreakpointMetadata.FromBreakpoint(point).GroupName);
+        return groups.ToArray();
     }
 
     // Breakpoint CRUD and call-stack/locals access (DBG-2) return plain data DTOs with no
