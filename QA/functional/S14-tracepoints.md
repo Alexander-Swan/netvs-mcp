@@ -2,7 +2,7 @@
 
 Creation, formatting, side effects and VS hand-off, retention, files, dumps, lifecycle.
 
-50 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+51 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -56,6 +56,7 @@ Creation, formatting, side effects and VS hand-off, retention, files, dumps, lif
 | [S14-C15](#s14-c15--unloading-an-application-domain-loses-no-pending-message) | Unloading an application domain loses no pending message | P1 | positive | FX-CONTRACTS |
 | [S14-I04](#s14-i04--every-hit-is-recorded-once-on-one-and-four-threads) | Every hit is recorded once, on one and four threads | P1 | positive | FX-TP |
 | [S14-I05](#s14-i05--reads-and-dumps-miss-nothing-during-hits) | Reads and dumps miss nothing during hits | P1 | positive | FX-TP |
+| [S14-C16](#s14-c16--reply-paths-belong-to-the-session-the-call-names) | Reply paths belong to the session the call names | P1 | positive | FX-MULTI |
 
 ### S14-A01 — Routing to the explicit session
 
@@ -1719,3 +1720,23 @@ Creation, formatting, side effects and VS hand-off, retention, files, dumps, lif
 1. Run hits with messages of several sizes while clients read, dump and clear.
 
 **Expected result**: No reader and no dump misses, repeats or cuts a record.
+
+### S14-C16 — Reply paths belong to the session the call names
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-MULTI |
+| Tools | `debug_start`, `startup_project_set`, `tracepoint_data`, `tracepoint_set` |
+| Execution | auto |
+| C# test | [S14_Tracepoints/SetupTwoInstanceTests.cs](../E2E/NetVsMcp.E2E.Tests/S14_Tracepoints/SetupTwoInstanceTests.cs) |
+
+**Procedure**
+
+1. Set a tracepoint in the second instance and run its program.
+2. Read the records with `session` naming the second instance, while the first one is active.
+
+**Expected result**: The location of every record is relative to the solution of the second instance.

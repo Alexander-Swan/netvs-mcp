@@ -59,4 +59,35 @@ public sealed class SetupTwoInstanceTests(RunFixture fixture) : QaSuite(fixture)
             expect: "no records in the first session",
             check: ["ok", "#records == 0"]);
     });
+
+    [QaCase("S14-C16", "Reply paths belong to the session the call names", Priority.P1, Fixture.Multi,
+        Tools = "debug_start startup_project_set tracepoint_data tracepoint_set")]
+    public Task ReplyPathsBelongToTheNamedSession() => Run(async test =>
+    {
+        await test.Call(
+            new TracepointSet(
+                "${fx.program}",
+                "${fx.tpLine}",
+                "x",
+                groupName: "${case.group}",
+                session: "${fx.second.solutionPath}"),
+            check: ["ok"]);
+
+        await test.Call(
+            new StartupProjectSet("${fx.consoleProject}", solutionPath: "${fx.second.solutionPath}"),
+            check: ["ok"]);
+
+        await test.Call(
+            new DebugStart(solutionPath: "${fx.second.solutionPath}"),
+            check: ["ok"]);
+
+        await test.Step(
+            "wait until ${fx.consoleOracle} of the second copy has its `end` record",
+            () => test.Session.ProgramsEnd());
+
+        await test.Call(
+            new TracepointData(maxRecords: 5, session: "${fx.second.solutionPath}", groupName: "${case.group}"),
+            expect: "locations relative to the solution of the second session",
+            check: ["ok", "#records == 5", @"records.all*.location =~ ^QaConsole/Program\.cs:\d+"]);
+    });
 }

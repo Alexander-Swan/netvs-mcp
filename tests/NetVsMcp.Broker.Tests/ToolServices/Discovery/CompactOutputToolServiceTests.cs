@@ -1,9 +1,23 @@
+using System.Text.Json;
 using NetVsMcp.Contracts.Debugging;
 
 namespace NetVsMcp.Broker.Tests.ToolServices.Discovery;
 
 public sealed class CompactOutputToolServiceTests : BrokerToolServiceTestBase
 {
+    [Theory]
+    [InlineData("session", "vs-2")]
+    [InlineData("session", "Second")]
+    [InlineData("sessionId", "vs-2")]
+    public void ResponsePathsUseTheSelectedSessionNotTheActiveOne(string argument, string value)
+    {
+        var runtime = CreateRuntime();
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First", @"C:\Code\First\First.slnx", isActive: true));
+        runtime.Sessions.Register(CreateRegistration("vs-2", "Second", @"C:\Code\Second\Second.slnx", isActive: false));
+        var arguments = new Dictionary<string, JsonElement> { [argument] = JsonSerializer.SerializeToElement(value) };
+        Assert.Equal(@"C:\Code\Second\Second.slnx", runtime.Tools.GetResponseSolutionPath(arguments));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
