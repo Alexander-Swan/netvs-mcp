@@ -33,6 +33,8 @@ public static class ToolErrorCodes
     public const string HistoryUnavailable = "history_unavailable";
     public const string InspectionUnavailable = "inspection_unavailable";
     public const string OutcomeUnknown = "outcome_unknown";
+    /// <summary>The build before a debug start failed; nothing was started.</summary>
+    public const string BuildFailed = "build_failed";
 }
 
 /// <summary>Generic success/failure envelope used by broker&lt;-&gt;VSIX RPC methods that don't return a payload.</summary>

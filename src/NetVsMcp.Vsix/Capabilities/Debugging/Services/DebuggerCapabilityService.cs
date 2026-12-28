@@ -91,6 +91,11 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     private long? unconfirmedHotReloadGeneration;
     private readonly List<string> watchExpressions = new();
     private readonly DebugExecutionTracker execution = new();
+
+    /// <summary>Builds the startup projects before a debug start. Null when they built or there was nothing to build,
+    /// otherwise the errors of the failed build.</summary>
+    internal Func<CancellationToken, Task<NetVsMcp.Contracts.Build.BuildDiagnosticsCapture?>>? BuildStartupProjects { get; set; }
+
     internal NetVsMcp.Contracts.Sessions.SessionEventBuffer Events { get; } = new(SessionIdentity.CurrentProcessSessionId());
     private DebuggerEvents? executionEvents;
     private Debugger? eventDebugger;
@@ -119,7 +124,11 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         await GetDebuggerAsync();
     }
 
-    public async Task<DebuggerStateInfo> StartAsync(CancellationToken cancellationToken)
+    public Task<DebuggerStateInfo> StartAsync(CancellationToken cancellationToken) =>
+        StartAsync(BuildStartupProjects, cancellationToken);
+
+    private async Task<DebuggerStateInfo> StartAsync(
+        Func<CancellationToken, Task<NetVsMcp.Contracts.Build.BuildDiagnosticsCapture?>>? build, CancellationToken cancellationToken)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var debugger = await GetDebuggerAsync();
@@ -128,6 +137,20 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var initialGeneration = execution.ObservedState().Generation;
         var initialSolution = startupDte.Solution?.FullName;
+        if (newSession && build is not null)
+        {
+            // Visual Studio answers a failed F5 build with a modal dialog that offers to run the previous build, and
+            // without the compiler errors. Building first returns the errors, and nothing starts.
+            var failure = await build(cancellationToken);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (failure is not null)
+            {
+                var current = GetDebuggerState(debugger);
+                return new(current.Mode, outcome: "buildFailed", generation: current.Generation,
+                    executionSequence: current.ExecutionSequence, buildErrors: failure);
+            }
+        }
+
         using var preparedNotification = newSession ? await subscribeHotReload(cancellationToken) : null;
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         if (newSession && (debugger.CurrentMode != dbgDebugMode.dbgDesignMode ||
@@ -215,7 +238,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var debugger = await GetDebuggerAsync();
 
-        if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode) return await StartAsync(cancellationToken);
+        if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode) return await StartAsync(build: null, cancellationToken);
         var dte = await GetDteAsync();
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var generation = execution.ObservedState().Generation.GetValueOrDefault();

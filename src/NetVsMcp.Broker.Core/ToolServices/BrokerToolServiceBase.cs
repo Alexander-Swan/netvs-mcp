@@ -788,6 +788,17 @@ internal abstract class BrokerToolServiceBase
             }
             return response;
         }
+        if (response.Value is DebuggerStateInfo { BuildErrors: { } buildErrors })
+            return response with { Success = false,
+                Message = "The build failed, so nothing was started." + (buildErrors.Unavailable is null ? string.Empty : " " + buildErrors.Unavailable),
+                Metadata = new Dictionary<string, string>
+                {
+                    ["error_code"] = ToolErrorCodes.BuildFailed,
+                    ["sessionId"] = sessionId ?? string.Empty,
+                    ["nextActions"] = buildErrors.Items.Count > 0
+                        ? "Fix the listed errors, then call debug_start again."
+                        : "Read the Build pane with output_read, then call debug_start again."
+                } };
         if (response.Value is not CodeActionsApplyResult { Success: false } value) return response;
         var code = value.Outcome switch
         {

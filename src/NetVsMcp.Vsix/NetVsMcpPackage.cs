@@ -52,6 +52,7 @@ public sealed class NetVsMcpPackage : AsyncPackage
         debuggerService = new DebuggerCapabilityService(this);
         await debuggerService.InitializeAsync(cancellationToken);
         buildService = new BuildCapabilityService(this, debuggerService.Events);
+        debuggerService.BuildStartupProjects = buildService.BuildStartupProjectsAsync;
         var capabilities = new VisualStudioCapabilityCatalog(
             new GeneralIdeCapabilityService(this),
             new EditorCapabilityService(this),

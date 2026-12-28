@@ -12,7 +12,8 @@ namespace NetVsMcp.Vsix.Capabilities.Debugging.Models;
 internal sealed class DebuggerStateInfo
 {
     public DebuggerStateInfo(string mode, string? breakReason = null, string? outcome = null,
-        long? generation = null, string? stopId = null, long? executionSequence = null, IReadOnlyList<int>? launchedProcessIds = null)
+        long? generation = null, string? stopId = null, long? executionSequence = null, IReadOnlyList<int>? launchedProcessIds = null,
+        NetVsMcp.Contracts.Build.BuildDiagnosticsCapture? buildErrors = null)
     {
         Mode = mode;
         BreakReason = breakReason;
@@ -21,6 +22,7 @@ internal sealed class DebuggerStateInfo
         StopId = stopId;
         ExecutionSequence = executionSequence;
         LaunchedProcessIds = launchedProcessIds;
+        BuildErrors = buildErrors;
     }
 
     public string Mode { get; }
@@ -30,6 +32,7 @@ internal sealed class DebuggerStateInfo
     public string? StopId { get; }
     public long? ExecutionSequence { get; }
     public IReadOnlyList<int>? LaunchedProcessIds { get; }
+    public NetVsMcp.Contracts.Build.BuildDiagnosticsCapture? BuildErrors { get; }
 }
 
 internal static class DebuggerBreakReason

@@ -68,6 +68,74 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             request.WaitForBuildToFinish, cancellationToken);
     }
 
+    /// <summary>
+    /// Builds the startup projects with the projects they need, as F5 does; an error in another project does not count.
+    /// Returns null when they built or there is nothing to build, otherwise the errors of the first failed build.
+    /// </summary>
+    public async Task<NetVsMcp.Contracts.Build.BuildDiagnosticsCapture?> BuildStartupProjectsAsync(CancellationToken cancellationToken)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+
+        var dte = await GetDte2Async();
+        var solutionBuild = dte?.Solution?.SolutionBuild;
+        if (dte is null || solutionBuild?.StartupProjects is not Array startupProjects)
+            return null;
+        if (solutionBuild.BuildState == vsBuildState.vsBuildStateInProgress)
+            throw new InvalidOperationException("Visual Studio is already building, so nothing was started. Wait until build_status reports the end, then start again.");
+
+        var outputWindow = await package.GetServiceAsync(typeof(SVsOutputWindow)) as IVsOutputWindow;
+        foreach (var name in startupProjects)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var project = FindProjectUniqueName(dte.Solution, name?.ToString() ?? string.Empty);
+            if (project is null || !IsBuiltByActiveConfiguration(solutionBuild, project))
+                continue;
+
+            BuildSolutionResult result;
+            try
+            {
+                result = await RunTrackedBuildAsync(dte, solutionBuild, project, vsBuildScope.vsBuildScopeProject,
+                    vsBuildAction.vsBuildActionBuild, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.BuildProject(ActiveConfigurationName(solutionBuild), project, false); },
+                    wait: true, cancellationToken, new ErrorListRequest { IncludeWarnings = false, MaxItems = 50 }, outputWindow);
+            }
+            catch (Exception ex) when (ex is COMException or ArgumentException)
+            {
+                // Visual Studio refuses to build some startup projects, such as an executable opened as a project.
+                System.Diagnostics.Trace.TraceWarning("NetVsMcp: startup project '{0}' was not built: {1}", project, ex.Message);
+                continue;
+            }
+
+            if (result.Outcome == "failed")
+                return result.Diagnostics ?? new([], Unavailable: "The build output could not be read.");
+        }
+
+        return null;
+    }
+
+    // A configuration name alone makes Visual Studio build for the first platform that has it, not for the active one.
+    internal static string BuildConfigurationName(string configuration, string? platform) =>
+        string.IsNullOrEmpty(platform) ? configuration : $"{configuration}|{platform}";
+
+    private static string ActiveConfigurationName(SolutionBuild solutionBuild)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var active = solutionBuild.ActiveConfiguration;
+        return BuildConfigurationName(active.Name, (active as SolutionConfiguration2)?.PlatformName);
+    }
+
+    /// <summary>Whether the active solution configuration builds the project, as set in Configuration Manager.</summary>
+    internal static bool IsBuiltByActiveConfiguration(SolutionBuild solutionBuild, string projectUniqueName)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        foreach (SolutionContext context in solutionBuild.ActiveConfiguration.SolutionContexts)
+        {
+            if (string.Equals(context.ProjectName, projectUniqueName, StringComparison.OrdinalIgnoreCase))
+                return context.ShouldBuild;
+        }
+
+        return true;
+    }
+
     public async Task<BuildStatusInfo> CancelBuildAsync(CancellationToken cancellationToken)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);

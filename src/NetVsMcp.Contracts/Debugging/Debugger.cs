@@ -42,7 +42,7 @@ public sealed record DebuggerStateInfo(
     DebugOperationInfo? Operation = null,
     /// <summary>Reason for the current pause: breakpoint, stepCompleted, exception, manualPause, unknown, or other. Null outside break mode or with an older VSIX.</summary>
     string? BreakReason = null,
-    /// <summary>Observed execution outcome: pending, running, stopped, exited, idle, timedOut, dialogBlocked, or unknown. Null with older VSIX versions.</summary>
+    /// <summary>Observed execution outcome: pending, running, stopped, exited, idle, timedOut, dialogBlocked, buildFailed, or unknown. Null with older VSIX versions.</summary>
     string? Outcome = null,
     /// <summary>Monotonically increasing debug-session generation within this VSIX lifetime.</summary>
     long? Generation = null,
@@ -53,7 +53,9 @@ public sealed record DebuggerStateInfo(
     /// <summary>Coherent event cursor for this state observation. Null for legacy, modal, or stale observations.</summary>
     VsSessionEventCursor? EventCursor = null,
     /// <summary>Verified new startup process IDs observed after a launch without debugging; null when unavailable.</summary>
-    IReadOnlyList<int>? LaunchedProcessIds = null);
+    IReadOnlyList<int>? LaunchedProcessIds = null,
+    /// <summary>Set by a debug start only when the build before it failed, so nothing was started: the errors of that build.</summary>
+    BuildDiagnosticsCapture? BuildErrors = null);
 
 /// <summary>An original IDE command retained while the client answers a modal dialog.</summary>
 public sealed record DebugOperationInfo(

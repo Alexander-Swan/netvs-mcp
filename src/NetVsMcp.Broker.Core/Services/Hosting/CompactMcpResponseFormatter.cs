@@ -53,7 +53,14 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
         if (node is not JsonObject envelope || envelope["success"] is not JsonValue success || !success.TryGetValue<bool>(out var ok)) return false;
         if (!ok)
         {
-            output = Failure(envelope); Normalize(output, solutionPath, null); error = true; return true;
+            output = Failure(envelope); Normalize(output, solutionPath, null);
+            if (output["value"]?["buildErrors"] is JsonObject buildErrors)
+            {
+                ((JsonObject)output).Remove("value");
+                Remove(buildErrors, "unavailable"); // already in the message
+                Merge((JsonObject)output, Diagnostics(buildErrors));
+            }
+            error = true; return true;
         }
         var value = envelope["value"]?.DeepClone();
         if (tool == "document_active" && String(value) is { } activePath)

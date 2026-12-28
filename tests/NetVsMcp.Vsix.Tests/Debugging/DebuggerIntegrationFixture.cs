@@ -155,7 +155,7 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
             "Add" => add!(),
             _ => throw new NotSupportedException(call.MethodName)
         });
-    private sealed class Proxy<T>(Func<IMethodCallMessage, object?> invoke) : RealProxy(typeof(T)) where T : class
+    internal sealed class Proxy<T>(Func<IMethodCallMessage, object?> invoke) : RealProxy(typeof(T)) where T : class
     {
         internal static T Create(Func<IMethodCallMessage, object?> invoke) => (T)new Proxy<T>(invoke).GetTransparentProxy();
         public override IMessage Invoke(IMessage message)

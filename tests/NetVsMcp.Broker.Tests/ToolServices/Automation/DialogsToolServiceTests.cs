@@ -236,6 +236,36 @@ public sealed class DialogsToolServiceTests : BrokerToolServiceTestBase
 
 
     [Fact]
+    public async Task DebugStart_FailedBuildIsAnErrorWithTheCompilerErrors()
+    {
+        var runtime = CreateRuntime(new FakeDialogAutomationService());
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First"));
+        runtime.Connections.AddOrUpdate("vs-1", new FakeVisualStudioSessionRpc("Program.cs")
+        {
+            DebugStartHandler = _ => Task.FromResult(new DebuggerStateInfo("dbgDesignMode", Outcome: "buildFailed",
+                BuildErrors: new([new("CS1002: ; expected", "D:/App/Program.cs", 5, 9, "Error", null)])))
+        });
+
+        var start = await runtime.Tools.DebugStart(sessionId: "vs-1");
+
+        Assert.False(start.Success);
+        Assert.Equal(ToolErrorCodes.BuildFailed, start.Metadata!["error_code"]);
+        Assert.Equal("vs-1", start.Metadata["sessionId"]);
+        Assert.Contains("nothing was started", start.Message);
+        var text = new ModelContextProtocol.Protocol.TextContentBlock
+            { Text = JsonSerializer.Serialize(start, new JsonSerializerOptions(JsonSerializerDefaults.Web)) };
+        var result = new ModelContextProtocol.Protocol.CallToolResult { Content = [text] };
+        new CompactMcpResponseFormatter().Apply(result, "debug_start", "D:/App/App.slnx");
+        Assert.True(result.IsError);
+        var output = JsonDocument.Parse(text.Text).RootElement;
+        var error = Assert.Single(output.GetProperty("errors").EnumerateArray());
+        Assert.Equal("Program.cs:5:9", error.GetProperty("position").GetString());
+        Assert.Equal("CS1002: ; expected", error.GetProperty("description").GetString());
+        Assert.False(output.TryGetProperty("value", out _));
+    }
+
+
+    [Fact]
     public async Task PendingOperation_PreservesOriginalTimeout()
     {
         var backend = new FakeDialogAutomationService();

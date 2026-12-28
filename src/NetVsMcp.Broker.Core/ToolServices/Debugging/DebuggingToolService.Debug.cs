@@ -89,7 +89,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_start", Title = "Debug Start", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Launches the configured startup project under the Visual Studio debugger (F5) and waits up to ten seconds for a new debugger notification. Returns outcome, generation, stopId, and executionSequence. running means launch was observed, not that a breakpoint was reached; use debug_wait_for_break. timedOut does not cancel the launch. Returns state with mode, breakReason, outcome, pause identity, event cursor and explicit modal/pending outcomes.")]
+    [Description("Builds the startup projects, then launches them under the Visual Studio debugger (F5) and waits up to ten seconds for a new debugger notification. If the build fails, returns error_code build_failed with the compiler errors and starts nothing. Returns outcome, generation, stopId, and executionSequence. running means launch was observed, not that a breakpoint was reached; use debug_wait_for_break. timedOut does not cancel the launch. Returns state with mode, breakReason, outcome, pause identity, event cursor and explicit modal/pending outcomes.")]
     public Task<ToolResponse<DebuggerStateInfo>> DebugStart(
         string? sessionId = null,
         string? solutionName = null,
