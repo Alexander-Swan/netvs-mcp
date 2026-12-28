@@ -357,4 +357,12 @@ public class AutomationCapabilityServiceHelperTests
         Assert.True(starts.Count > UiAutomationCapabilityService.MaxWaitSearches);
         Assert.All(starts.Zip(starts.Skip(1), (a, b) => b - a), gap => Assert.True(gap <= UiAutomationCapabilityService.MaxWaitSearchInterval));
     }
+
+    [Theory]
+    [InlineData("https://localhost:55421/", "App", "localhost:55421", true)]
+    [InlineData("about:blank", "Fixture page", "fixture page", true)]
+    [InlineData("about:blank", "", "https://localhost:55421/", false)]
+    [InlineData(null, null, "https://localhost:55421/", false)]
+    public void MatchesRequestedUrl_ChecksTabUrlAndTitle(string? url, string? title, string requested, bool expected) =>
+        Assert.Equal(expected, CdpClient.MatchesRequestedUrl(url, title, requested));
 }

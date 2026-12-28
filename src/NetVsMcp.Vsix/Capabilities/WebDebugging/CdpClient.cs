@@ -25,8 +25,9 @@ internal sealed class CdpClient : IDisposable
     private readonly List<string> networkEntries = new();
     private int nextId;
 
-    private CdpClient(Uri endpoint, Uri webSocketUri, string? targetUrl, ClientWebSocket socket)
+    private CdpClient(Uri endpoint, Uri webSocketUri, string? targetUrl, string? targetTitle, ClientWebSocket socket)
     {
+        TargetTitle = targetTitle;
         Endpoint = endpoint;
         WebSocketUri = webSocketUri;
         TargetUrl = targetUrl;
@@ -37,6 +38,8 @@ internal sealed class CdpClient : IDisposable
     public Uri WebSocketUri { get; }
     public string? TargetUrl { get; private set; }
 
+    public string? TargetTitle { get; }
+
     public static async Task<CdpClient> ConnectAsync(Uri endpoint, string? requestedUrl, CancellationToken cancellationToken)
     {
         var target = await ResolveTargetAsync(endpoint, requestedUrl, cancellationToken);
@@ -44,7 +47,7 @@ internal sealed class CdpClient : IDisposable
         await websocket.ConnectAsync(target.WebSocketUri, cancellationToken);
         try
         {
-            var client = new CdpClient(endpoint, target.WebSocketUri, target.Url, websocket);
+            var client = new CdpClient(endpoint, target.WebSocketUri, target.Url, target.Title, websocket);
             await client.SendCommandAsync("Runtime.enable", null, cancellationToken);
             await client.SendCommandAsync("Network.enable", null, cancellationToken);
             await client.SendCommandAsync("Page.enable", null, cancellationToken);
@@ -230,14 +233,15 @@ internal sealed class CdpClient : IDisposable
         return selected;
     }
 
+    internal static bool MatchesRequestedUrl(string? url, string? title, string requestedUrl) =>
+        ContainsOrdinalIgnoreCase(url, requestedUrl) || ContainsOrdinalIgnoreCase(title, requestedUrl);
+
     internal static CdpTarget? SelectTarget(IReadOnlyCollection<CdpTarget> targets, string? requestedUrl)
     {
         if (!string.IsNullOrWhiteSpace(requestedUrl))
         {
             var expected = requestedUrl!;
-            var matching = targets.FirstOrDefault(target =>
-                ContainsOrdinalIgnoreCase(target.Url, expected) ||
-                ContainsOrdinalIgnoreCase(target.Title, expected));
+            var matching = targets.FirstOrDefault(target => MatchesRequestedUrl(target.Url, target.Title, expected));
             if (matching is not null)
             {
                 return matching;

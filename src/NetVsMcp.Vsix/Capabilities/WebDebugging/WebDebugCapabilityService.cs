@@ -55,6 +55,14 @@ internal sealed class WebDebugCapabilityService
                     url = connectedWebUrl;
                 }
 
+                // url selects an open tab; it does not navigate, so a miss must not look like the requested page.
+                if (!string.IsNullOrWhiteSpace(request.Url) && !CdpClient.MatchesRequestedUrl(client.TargetUrl, client.TargetTitle, request.Url!))
+                {
+                    return AutomationSupport.Success(request,
+                        $"No open browser tab matches '{request.Url}'; connected to '{url}'. Call web_navigate with that URL to open it.",
+                        ("backend", "cdp"), ("endpoint", endpoint.ToString()), ("url", url ?? string.Empty), ("requestedUrlMatched", "false"));
+                }
+
                 return AutomationSupport.Success(request, null, ("backend", "cdp"), ("endpoint", endpoint.ToString()), ("url", url ?? string.Empty));
             }
             catch (Exception ex) when (ex is WebException or WebSocketException or JsonException or InvalidOperationException)
@@ -570,10 +578,12 @@ internal sealed class WebDebugCapabilityService
           const hasBlazorGlobal = !!window.Blazor;
           const componentMarkerCount = document.querySelectorAll('[blazor\\:id],[_bl_]').length;
           const frameworkResourceCount = allUrls.filter(u => u.includes('/_framework/') || u.includes('\\_framework\\')).length;
-          const hasServerScript = allUrls.some(u => /_framework\/blazor(\.web)?\.js/i.test(u) || /_framework\/blazor\.server\.js/i.test(u));
+          const hasServerScript = allUrls.some(u =>
+            !/_framework\/blazor\.webassembly/i.test(u) &&
+            /_framework\/blazor(?:\.server|\.web)?(?:\.[^\/]+)?\.js(?:\?|$)/i.test(u));
           const hasServerCircuit = allUrls.some(u => /\/_blazor(\?|\/|$)/i.test(u));
           const hasWasmResource = allUrls.some(u =>
-            /_framework\/blazor\.webassembly\.js/i.test(u) ||
+            /_framework\/blazor\.webassembly(\.[^\/]+)?\.js/i.test(u) ||
             /_framework\/dotnet(\..*)?\.js/i.test(u) ||
             /_framework\/dotnet\.wasm/i.test(u) ||
             /_framework\/blazor\.boot\.json/i.test(u) ||
