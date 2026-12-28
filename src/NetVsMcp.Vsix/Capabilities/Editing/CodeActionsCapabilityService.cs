@@ -32,9 +32,10 @@ namespace NetVsMcp.Vsix.Capabilities.Editing;
 internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityService
 {
     private readonly AsyncPackage package;
-    private sealed class Selection(CodeAction action)
+    private sealed class Selection(CodeAction action, string title)
     {
         public CodeAction Action { get; } = action;
+        public string Title { get; } = title;
         public Microsoft.CodeAnalysis.Solution? Prepared { get; set; }
     }
     private readonly SnapshotActionStore<Selection> selections = new();
@@ -72,8 +73,8 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
         var actions = computed.Actions;
         var boundSnapshot = await WorkspaceActionSnapshot.CaptureAsync(document.Project.Solution, cancellationToken);
         var infos = actions
-            .Select((entry, index) => new CodeActionInfo(index, entry.Action.Title, entry.Kind, entry.DiagnosticId, entry.Action.EquivalenceKey,
-                selections.Add(boundSnapshot, Target(document.Id, span), new Selection(entry.Action))))
+            .Select((entry, index) => new CodeActionInfo(index, entry.Title, entry.Kind, entry.DiagnosticId, entry.Action.EquivalenceKey,
+                selections.Add(boundSnapshot, Target(document.Id, span), new Selection(entry.Action, entry.Title))))
             .ToArray();
 
         return new CodeActionsListResult(codePosition, infos, computed.Discovery);
@@ -131,7 +132,7 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
             if (request.PreviewOnly)
             {
                 var preview = await CodeActionRecoveryPlan.CreateAsync(oldSnapshot, selection.Prepared, null, cancellationToken);
-                return new(true, "Preview only; no buffers changed. Apply the same actionId to use this exact transformation.", selected.Title, guardedChanges,
+                return new(true, "Preview only; no buffers changed. Apply the same actionId to use this exact transformation.", selection.Title, guardedChanges,
                     "preview", documentVersions: preview.Versions);
             }
             cancellationToken.ThrowIfCancellationRequested();
@@ -141,7 +142,7 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
             catch (Exception ex) { accepted = false; applicationFailure = ex.Message; }
             // Capture immediately, before any async work can observe later developer edits.
             var observed = workspaceForAction.CurrentSolution;
-            return await VerifyApplicationAsync(oldSnapshot, selection.Prepared, observed, selected.Title, accepted, applicationFailure);
+            return await VerifyApplicationAsync(oldSnapshot, selection.Prepared, observed, selection.Title, accepted, applicationFailure);
         }
 
         // Recompute rather than cache CodeAction objects across calls - the workspace
@@ -167,7 +168,7 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
         }
 
         var changes = await CreateChangesAsync(oldSolution, workspace.CurrentSolution, cancellationToken);
-        return new CodeActionsApplyResult(true, $"Applied '{chosen.Action.Title}'.", chosen.Action.Title, changes);
+        return new CodeActionsApplyResult(true, $"Applied '{chosen.Title}'.", chosen.Title, changes);
     }
 
     private static string Target(DocumentId document, TextSpan span) => document + ":" + span.Start + ":" + span.Length;
@@ -220,7 +221,7 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
         return await VerifyApplicationAsync(before, recovery, observed, "Revert code action", accepted, failure);
     }
 
-    private async Task<(IReadOnlyList<(CodeAction Action, string Kind, string? DiagnosticId)> Actions, NetVsMcp.Contracts.Navigation.CodeActionDiscoveryInfo Discovery)> ComputeActionsAsync(
+    private async Task<(IReadOnlyList<(CodeAction Action, string Title, string Kind, string? DiagnosticId)> Actions, NetVsMcp.Contracts.Navigation.CodeActionDiscoveryInfo Discovery)> ComputeActionsAsync(
         Microsoft.CodeAnalysis.Document document,
         TextSpan span,
         CancellationToken cancellationToken)
@@ -299,7 +300,7 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
             }
         }
 
-        var flattened = new List<(CodeAction, string, string?)>();
+        var flattened = new List<(CodeAction, string, string, string?)>();
         var truncated = false;
         foreach (var entry in results)
         {
@@ -307,7 +308,7 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
             foreach (var leaf in leaves)
             {
                 if (flattened.Count == 100) { truncated = true; break; }
-                flattened.Add((leaf, entry.Item2, entry.Item3));
+                flattened.Add((leaf.Action, leaf.Title, entry.Item2, entry.Item3));
             }
             truncated |= limited;
         }

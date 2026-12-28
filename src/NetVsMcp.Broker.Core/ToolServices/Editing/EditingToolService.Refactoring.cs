@@ -73,7 +73,7 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "code_actions_list", Title = "Code Actions List", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Lists available code fixes and refactorings (like the VS lightbulb) at a code position or selection through the routed VS session.")]
+    [Description("Lists available code fixes and refactorings (like the VS lightbulb) at a code position or selection through the routed VS session. Nested choices are titled 'Parent > choice'.")]
     public Task<ToolResponse<CodeActionsListResult>> CodeActionsList(
         [Description(DocumentPathParameterDescription)]
         string documentPath,

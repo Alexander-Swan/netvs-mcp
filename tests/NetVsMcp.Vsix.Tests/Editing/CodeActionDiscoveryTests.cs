@@ -24,8 +24,27 @@ public class CodeActionDiscoveryTests
         var leaf = CodeAction.Create("original fix", _ => Task.FromResult<Solution>(null!));
         var group = CodeAction.Create("fix group", ImmutableArray.Create(leaf), isInlinable: false);
         var actions = CodeActionDiscovery.Flatten(new[] { group }, out var truncated);
-        Assert.Same(leaf, Assert.Single(actions));
+        var flattened = Assert.Single(actions);
+        Assert.Same(leaf, flattened.Action);
+        Assert.Equal("fix group > original fix", flattened.Title);
         Assert.False(truncated);
+    }
+
+    [Fact]
+    public void NestedLeavesWithTheSameTitleAreDistinguishedByTheirParents()
+    {
+        CodeAction Leaf(string title) => CodeAction.Create(title, _ => Task.FromResult<Solution>(null!));
+        CodeAction Group(string title) => CodeAction.Create(title,
+            ImmutableArray.Create(Leaf("and update call sites directly"), Leaf("into new overload")), isInlinable: false);
+        var actions = CodeActionDiscovery.Flatten(new[] { Group("Introduce parameter for '123'"), Group("Introduce parameter for all occurrences of '123'"), Leaf("Convert to hex") }, out _);
+        Assert.Equal(new[]
+        {
+            "Introduce parameter for '123' > and update call sites directly",
+            "Introduce parameter for '123' > into new overload",
+            "Introduce parameter for all occurrences of '123' > and update call sites directly",
+            "Introduce parameter for all occurrences of '123' > into new overload",
+            "Convert to hex",
+        }, actions.Select(action => action.Title));
     }
 
     [Fact]
