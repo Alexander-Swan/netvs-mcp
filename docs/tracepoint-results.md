@@ -31,6 +31,8 @@ Every hit is first checked without side effects. In that mode the debugger refus
 
 With several threads a hit can be reported when its thread has already run a little further, for example into a method that the traced line calls. The values are then read in the traced method, further down the call stack. If the thread has already left that method, the record has an `evaluationError` that says so.
 
+Visual Studio itself does not stop at every hit when several threads run through tracepoints quickly. Now and then one thread runs on for up to a few hundred hits. Visual Studio then reports these hits late, all with the values of a later hit, or not at all if the thread ends first. Its own tracepoints do the same without NetVsMcp. The collector is not told about the hits that are left out, so no error can be recorded for them. If every hit counts, trace on one thread, or let the program count its visits and compare.
+
 ## Select and read
 
 Omit selectors to read the whole VS session, or supply exactly one of:

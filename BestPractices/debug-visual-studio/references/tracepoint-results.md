@@ -14,7 +14,7 @@ Values whose display needs a method call in the program (for example `DateTimeOf
 
 Pass `nextSequence` as `afterSequence` for the next page or later hits. `hasMore` means a retained backlog. Default page size is 100; maximum is 500. Reads do not consume records. Sequences persist across debug restarts but reset when VS closes.
 
-`collectionStatus` reports readiness (`waitingForDebugger` before and after a debugging session); `collectionError` explains unavailable locations. Empty results never prove no hits. Keep one enabled breakpoint per collected source line; overlaps are reported without guessing message/group identity. Stopping breakpoints behave normally.
+`collectionStatus` reports readiness (`waitingForDebugger` before and after a debugging session); `collectionError` explains unavailable locations. Empty results never prove no hits. With several fast threads Visual Studio now and then reports a run of hits with later values, or leaves out the last hits of a thread that ends, without an error; do not use record counts as exact visit counts there. Keep one enabled breakpoint per collected source line; overlaps are reported without guessing message/group identity. Stopping breakpoints behave normally.
 
 The volatile buffer retains records until cleanup or VS closes, without an additional count/message-length limit. `retainedRecords`/`matchingRecords` report usage; `truncated` conservatively marks session-wide cleanup after the cursor. Clearing the Debug pane preserves these records.
 
