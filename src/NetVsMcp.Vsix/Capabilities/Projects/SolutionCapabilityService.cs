@@ -12,6 +12,7 @@ using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Vsix.Capabilities.Build;
+using NetVsMcp.Vsix.Capabilities.Shared;
 using NetVsMcp.Vsix.Capabilities.Testing;
 using Task = System.Threading.Tasks.Task;
 
@@ -1118,63 +1119,19 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         string workingDirectory,
         CancellationToken cancellationToken)
     {
-        return await Task.Run(() =>
+        var start = new ProcessStartInfo
         {
-            var output = new StringBuilder();
-            var error = new StringBuilder();
-            using var process = new System.Diagnostics.Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = fileName,
-                    Arguments = arguments,
-                    WorkingDirectory = workingDirectory,
-                    UseShellExecute = false,
-                    RedirectStandardInput = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                }
-            };
-            UseEnglishToolOutput(process.StartInfo);
-
-            process.OutputDataReceived += (_, args) =>
-            {
-                if (args.Data is not null)
-                {
-                    output.AppendLine(args.Data);
-                }
-            };
-            process.ErrorDataReceived += (_, args) =>
-            {
-                if (args.Data is not null)
-                {
-                    error.AppendLine(args.Data);
-                }
-            };
-
-            process.Start();
-            process.StandardInput.Close();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-            using var registration = cancellationToken.Register(() =>
-            {
-                try
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill();
-                    }
-                }
-                catch
-                {
-                }
-            });
-
-            process.WaitForExit();
-            cancellationToken.ThrowIfCancellationRequested();
-            return new ProcessResult(process.ExitCode, output.ToString(), error.ToString());
-        }, cancellationToken);
+            FileName = fileName,
+            Arguments = arguments,
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        UseEnglishToolOutput(start);
+        return await Task.Run(() => ToolProcess.Run(start, cancellationToken), cancellationToken);
     }
 
     private static EnvDTE.Process? FindLocalDebuggerProcess(DTE2 dte, int processId)
@@ -1411,19 +1368,5 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         public string WorkingDirectory { get; }
         public string DisplayName { get; }
         public string? ProjectName { get; }
-    }
-
-    private sealed class ProcessResult
-    {
-        public ProcessResult(int exitCode, string standardOutput, string standardError)
-        {
-            ExitCode = exitCode;
-            StandardOutput = standardOutput;
-            StandardError = standardError;
-        }
-
-        public int ExitCode { get; }
-        public string StandardOutput { get; }
-        public string StandardError { get; }
     }
 }
