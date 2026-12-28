@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 using System.Threading;
 
@@ -27,13 +28,11 @@ internal static class ToolProcess
         using var process = new Process { StartInfo = start };
         var output = new Reader();
         var error = new Reader();
-        process.OutputDataReceived += (_, args) => output.Add(args.Data);
-        process.ErrorDataReceived += (_, args) => error.Add(args.Data);
 
         process.Start();
         process.StandardInput.Close();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        output.Start(process.StandardOutput);
+        error.Start(process.StandardError);
         using var registration = cancellationToken.Register(() =>
         {
             try
@@ -45,8 +44,7 @@ internal static class ToolProcess
             }
         });
 
-        // Without a time limit this also waits for the end of the output.
-        process.WaitForExit(int.MaxValue);
+        process.WaitForExit();
 
         // What the process wrote itself may still be on its way.
         var drain = Stopwatch.StartNew();
@@ -60,13 +58,36 @@ internal static class ToolProcess
         return new ProcessResult(process.ExitCode, output.Text, error.Text);
     }
 
+    /// <summary>
+    /// Reads on a thread of its own. The events of <see cref="Process"/> need the thread pool, and when that is busy they
+    /// come too late.
+    /// </summary>
     private sealed class Reader
     {
         private readonly StringBuilder text = new();
         private readonly Stopwatch sinceLast = Stopwatch.StartNew();
         private bool ended;
 
-        public void Add(string? line)
+        public void Start(StreamReader source) => new Thread(() => ReadToEnd(source))
+        {
+            IsBackground = true,
+            Name = "NetVsMcp tool output",
+        }.Start();
+
+        private void ReadToEnd(StreamReader source)
+        {
+            try
+            {
+                while (source.ReadLine() is { } line) Add(line);
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+            }
+
+            Add(null);
+        }
+
+        private void Add(string? line)
         {
             lock (text)
             {

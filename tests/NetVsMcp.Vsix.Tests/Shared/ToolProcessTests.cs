@@ -5,8 +5,41 @@ using NetVsMcp.Vsix.Capabilities.Shared;
 
 namespace NetVsMcp.Vsix.Tests.Shared;
 
+/// <summary>Runs alone, because one test keeps the whole thread pool busy.</summary>
+[CollectionDefinition(nameof(ToolProcessTests), DisableParallelization = true)]
+[Collection(nameof(ToolProcessTests))]
 public class ToolProcessTests
 {
+    [Fact]
+    public void Run_ReturnsTheOutput_WhenTheThreadPoolIsBusy()
+    {
+        using var release = new ManualResetEventSlim();
+        ThreadPool.GetMinThreads(out var threads, out _);
+        var busy = threads + 100;
+        using var finished = new CountdownEvent(busy);
+        for (var i = 0; i < busy; i++)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                release.Wait();
+                finished.Signal();
+            });
+        }
+
+        try
+        {
+            var result = ToolProcess.Run(Command("echo done & echo bad 1>&2"), CancellationToken.None);
+
+            Assert.Contains("done", result.StandardOutput);
+            Assert.Contains("bad", result.StandardError);
+        }
+        finally
+        {
+            release.Set();
+            finished.Wait();
+        }
+    }
+
     [Fact]
     public void Run_EndsWithTheProcess_WhenAChildKeepsItsOutputOpen()
     {
