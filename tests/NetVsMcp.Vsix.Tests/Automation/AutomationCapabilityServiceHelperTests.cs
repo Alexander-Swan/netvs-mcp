@@ -222,4 +222,11 @@ public class AutomationCapabilityServiceHelperTests
     {
         Assert.Empty(ConsoleAutomationCapabilityService.ToConsoleKeys(string.Empty));
     }
+
+    [Fact]
+    public void ConsoleWindowLine_NamesTheConsoleProcessLikeAWindowLine()
+    {
+        var line = ConsoleAutomationCapabilityService.ConsoleWindowLine(4242, 131072, "QaHelper");
+        Assert.Equal("pid=4242; hwnd=131072; title=\"QaHelper\"; console=true", line);
+    }
 }

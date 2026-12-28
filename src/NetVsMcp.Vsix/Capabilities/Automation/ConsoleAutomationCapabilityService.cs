@@ -27,7 +27,8 @@ internal sealed class ConsoleAutomationCapabilityService
 {
     private readonly AsyncPackage package;
     private readonly UiAutomationCapabilityService ui;
-    private readonly object consoleLock = new();
+    // A process has one console: every attach in this process takes the same lock.
+    private static readonly object consoleLock = new();
 
     public ConsoleAutomationCapabilityService(AsyncPackage package, UiAutomationCapabilityService ui)
     {
@@ -98,8 +99,55 @@ internal sealed class ConsoleAutomationCapabilityService
     {
         var windows = await ui.ResolveTargetWindowsAsync(request, cancellationToken);
         var text = UiAutomationCapabilityService.SerializeWindows(windows);
+        if (windows.Count == 0)
+        {
+            // A console window belongs to its host (conhost, or Windows Terminal), not to the console process, so
+            // enumerating the process's own windows finds none. Its console still names the window.
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var processId = ResolveConsoleProcessId(await GetDteAsync(), request);
+            if (processId is not null && TryGetConsoleWindow(processId.Value, out var hwnd))
+                return AutomationSupport.Success(request, ConsoleWindowLine(processId.Value, hwnd, ReadWindowTitle(hwnd)),
+                    ("backend", "process-window-enumeration"), ("windowCount", "1"), ("consoleWindow", "attached-console"));
+        }
+
         return AutomationSupport.Success(request, text, ("backend", "process-window-enumeration"), ("windowCount", windows.Count.ToString()));
     }
+
+    internal static string ConsoleWindowLine(int processId, long hwnd, string title) =>
+        $"pid={processId}; hwnd={hwnd}; title=\"{title}\"; console=true";
+
+    internal static bool TryGetConsoleWindow(int processId, out long hwnd)
+    {
+        lock (consoleLock)
+        {
+            using var standardHandles = new ConsoleStandardHandles();
+            hwnd = 0;
+            FreeConsole();
+            if (!AttachConsole(processId))
+                return false;
+            try
+            {
+                hwnd = GetConsoleWindow().ToInt64();
+                return hwnd != 0;
+            }
+            finally
+            {
+                FreeConsole();
+            }
+        }
+    }
+
+    private static string ReadWindowTitle(long hwnd)
+    {
+        var builder = new StringBuilder(512);
+        return GetWindowText(new IntPtr(hwnd), builder, builder.Capacity) > 0 ? builder.ToString() : string.Empty;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetConsoleWindow();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int maxCount);
 
     private async Task<DTE> GetDteAsync()
     {
