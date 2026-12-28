@@ -58,19 +58,22 @@ internal sealed class VsSessionSnapshot
 
 internal sealed class VsRegistrationRequest
 {
-    public VsRegistrationRequest(VsSessionSnapshot session, IReadOnlyCollection<string> capabilities)
+    public VsRegistrationRequest(VsSessionSnapshot session, IReadOnlyCollection<string> capabilities, VsEventBatch? events = null)
     {
         Session = session;
         Capabilities = capabilities;
+        Events = events;
     }
 
     public VsSessionSnapshot Session { get; }
     public IReadOnlyCollection<string> Capabilities { get; }
+    public VsEventBatch? Events { get; }
 
     public static VsRegistrationRequest FromSnapshot(
         VsSessionSnapshot snapshot,
-        IVisualStudioCapabilityCatalog capabilityCatalog)
-        => new(snapshot, capabilityCatalog.CapabilityNames);
+        IVisualStudioCapabilityCatalog capabilityCatalog,
+        VsEventBatch? events = null)
+        => new(snapshot, capabilityCatalog.CapabilityNames, events);
 }
 
 internal sealed class VsHeartbeatRequest
@@ -115,7 +118,8 @@ internal static class VsContractMapping
             session.IsActiveWindow,
             ToCapabilities(request.Capabilities),
             VsRpcProtocol.CurrentVersion,
-            session.VsixVersion);
+            session.VsixVersion,
+            request.Events);
     }
 
     public static VsSessionUpdate ToUpdate(VsHeartbeatRequest request)

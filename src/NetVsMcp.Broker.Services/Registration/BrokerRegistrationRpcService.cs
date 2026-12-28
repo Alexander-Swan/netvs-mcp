@@ -71,6 +71,13 @@ internal sealed class BrokerRegistrationRpcService : IBrokerRegistrationRpc
             lock (_gate)
                 if (_registeredSessionIds.Contains(registration.SessionId) && !OwnsConnection(registration.SessionId))
                     return ToolResponse.Fail("This connection was superseded; registration was not changed.");
+            // Clients use a session as soon as it is listed, so its events and its connection have to be there first.
+            var replaced = _sessionConnection is not null && _connections is not null
+                && _connections.TryGet(registration.SessionId, out var old) && !ReferenceEquals(old, _sessionConnection);
+            if (replaced) _sessions.Events.Remove(registration.SessionId);
+            if (registration.Events is { } events && AcceptEvents(registration.SessionId, events) is { } refusal) return refusal;
+            if (_sessionConnection is not null) _connections?.AddOrUpdate(registration.SessionId, _sessionConnection);
+
             var response = _sessions.Register(registration);
 
             if (response.Success)
@@ -80,12 +87,6 @@ internal sealed class BrokerRegistrationRpcService : IBrokerRegistrationRpc
                     _registeredSessionIds.Add(registration.SessionId);
                 }
 
-                if (_sessionConnection is not null)
-                {
-                    if (_connections is not null && _connections.TryGet(registration.SessionId, out var old) && !ReferenceEquals(old, _sessionConnection))
-                        _sessions.Events.Remove(registration.SessionId);
-                    _connections?.AddOrUpdate(registration.SessionId, _sessionConnection);
-                }
             }
 
             return response;
@@ -118,12 +119,17 @@ internal sealed class BrokerRegistrationRpcService : IBrokerRegistrationRpc
         {
             if (!_registeredSessionIds.Contains(batch.SessionId) || !OwnsConnection(batch.SessionId))
                 return Task.FromResult(ToolResponse.Fail("Event publisher is not registered on this connection."));
-            if (batch.Events.Count > 256 || StringGuard.IsNullOrWhiteSpace(batch.Epoch) || batch.Watermark < 0)
-                return Task.FromResult(ToolResponse.Fail("Invalid event batch."));
-            try { _sessions.Events.Accept(batch); }
-            catch (ArgumentException ex) { return Task.FromResult(ToolResponse.Fail(ex.Message)); }
+            return Task.FromResult(AcceptEvents(batch.SessionId, batch) ?? ToolResponse.Ok());
         }
-        return Task.FromResult(ToolResponse.Ok());
+    }
+
+    private ToolResponse? AcceptEvents(string sessionId, VsEventBatch batch)
+    {
+        if (batch.SessionId != sessionId || batch.Events.Count > 256 || StringGuard.IsNullOrWhiteSpace(batch.Epoch) || batch.Watermark < 0)
+            return ToolResponse.Fail("Invalid event batch.");
+        try { _sessions.Events.Accept(batch); }
+        catch (ArgumentException ex) { return ToolResponse.Fail(ex.Message); }
+        return null;
     }
 
     public Task<ToolResponse> HeartbeatAsync(

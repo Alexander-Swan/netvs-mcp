@@ -65,7 +65,9 @@ public sealed record VsSessionRegistration(
     IReadOnlyCollection<VsCapability> Capabilities,
     /// <summary>Only the major component is validated; see <see cref="VsRpcProtocol"/>.</summary>
     string? ProtocolVersion = VsRpcProtocol.CurrentVersion,
-    string? VsixVersion = null);
+    string? VsixVersion = null,
+    /// <summary>The events so far, so that they can be read as soon as the session is listed. Null from older extensions.</summary>
+    VsEventBatch? Events = null);
 
 /// <summary>Payload a VSIX instance sends on each heartbeat to refresh its session state. <see cref="Capabilities"/> null means "unchanged".</summary>
 public sealed record VsSessionUpdate(

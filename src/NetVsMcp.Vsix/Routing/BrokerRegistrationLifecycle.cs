@@ -126,7 +126,7 @@ internal sealed class BrokerRegistrationLifecycle : IDisposable
     private async Task RegisterAsync(IBrokerConnection connection, CancellationToken cancellationToken)
     {
         var snapshot = await snapshotProvider.CaptureAsync(cancellationToken);
-        var registration = VsRegistrationRequest.FromSnapshot(snapshot, capabilities);
+        var registration = VsRegistrationRequest.FromSnapshot(snapshot, capabilities, events?.Snapshot());
         await connection.RegisterAsync(registration, cancellationToken);
     }
 
