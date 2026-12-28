@@ -78,4 +78,14 @@ public class BreakpointOverlapTests
         Assert.Contains("cannot share a statement", dependent);
         Assert.Contains("(name 'Program.cs, line 9')", dependent);
     }
+
+    // S13-C012: the requested point differs, so advice to change its settings would not help.
+    [Fact]
+    public void AMergedPointIsNotCalledARepeat()
+    {
+        var merged = DebuggerCapabilityService.MergedMessage("Program.cs", 9, "Program.cs, line 9", "mine");
+
+        Assert.Contains("already has a breakpoint (name 'Program.cs, line 9', group 'mine')", merged);
+        Assert.DoesNotContain("different condition", merged);
+    }
 }

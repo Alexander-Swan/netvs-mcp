@@ -480,7 +480,10 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         }
 
         if (pointsBefore > 0 && PointsAt(debugger, file, request.Line).Count <= pointsBefore)
-            throw OverlapError(file, request.Line, existingPoints[0], dependency is not null);
+            throw conflicting.Count > 0
+                ? OverlapError(file, request.Line, conflicting[0], dependency is not null)
+                : new ArgumentException(MergedMessage(file, request.Line, existingPoints[0].Name,
+                    BreakpointMetadata.FromBreakpoint(existingPoints[0]).GroupName));
 
         if (conflicting.Count > 0)
         {
@@ -1598,9 +1601,18 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             OverlapMessage(file, line, existing.Name, BreakpointMetadata.FromBreakpoint(existing).GroupName, dependent));
     }
 
+    // VS can return the existing point although the requested one differs, for example when a breakpoint depends on it.
+    internal static string MergedMessage(string file, int line, string name, string? group) =>
+        $"Visual Studio added no new point at '{file}:{line}': the line already has a breakpoint {Describe(name, group)}, " +
+        "and Visual Studio keeps only that one, for example when another breakpoint depends on it. " +
+        "Nothing was changed: choose another line, or remove the existing breakpoint first.";
+
+    private static string Describe(string name, string? group) =>
+        $"(name '{name}'" + (string.IsNullOrEmpty(group) ? string.Empty : $", group '{group}'") + ")";
+
     internal static string OverlapMessage(string file, int line, string name, string? group, bool dependent)
     {
-        var existing = $"(name '{name}'" + (string.IsNullOrEmpty(group) ? string.Empty : $", group '{group}'") + ")";
+        var existing = Describe(name, group);
         return dependent
             ? $"A dependent breakpoint cannot share a statement with another breakpoint, and '{file}:{line}' has one {existing}. " +
               "Nothing was added: remove that one first, or choose another statement."

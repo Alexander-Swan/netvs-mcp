@@ -164,6 +164,26 @@ public sealed class SameLineContractTests(RunFixture fixture) : QaSuite(fixture)
             "The list does not say why the dependency cannot be read.");
     });
 
+    [QaCase("S13-C012", "Breakpoints: a point merged with a prerequisite is refused", Priority.P1,
+        Fixture.Contracts, Tools = "breakpoint_list breakpoint_set tracepoint_set")]
+    public Task APointMergedWithAPrerequisiteIsRefused() => Contract(async test =>
+    {
+        var (path, line) = await PrepareAsync(test);
+        var firstLine = LineOf(Source, "// FIRST");
+        var first = JsonValue.Text(await test.Ok(new BreakpointSet(path, firstLine, groupName: test.Group)));
+        await test.Ok(new BreakpointSet(path, line, dependsOnBreakpointName: first, groupName: test.Group));
+
+        var refused = await test.Try(new TracepointSet(path, firstLine, "sum={sum}", groupName: test.Group));
+
+        test.Check(
+            refused.ErrorCode == "invalid_request" && refused.Text.Contains("already has a breakpoint"),
+            $"The refusal does not give the reason: {refused.Short()}");
+
+        var points = (await test.Ok(new BreakpointList())).Items().ToList();
+        test.Check(points.Count == 2, "The refused point was added.");
+        test.Check(points.All(point => point.GetString("actionMessage") is null or ""), "The first one was changed.");
+    });
+
     private static async Task<object?> DependentAsync(ContractSteps test) =>
         (await test.Ok(new BreakpointList()))
             .Items()
