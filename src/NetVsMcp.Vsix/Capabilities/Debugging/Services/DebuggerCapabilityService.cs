@@ -434,6 +434,20 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var hitCount = request.HitCount.GetValueOrDefault();
         var hitCountType = ResolveHitCountType(request.HitCountType, hitCount);
         var dependency = PrepareBreakpointDependency(debugger, request.DependsOnBreakpointName);
+        // VS creates a separate point at a location that already has one only when the new point differs
+        // (for example by condition); otherwise Add returns the existing point, and configuring that would
+        // rewrite the caller's breakpoint. Count the points there before and after Add to tell the cases apart.
+        var existingPoints = PointsAt(debugger, file, request.Line);
+        var pointsBefore = existingPoints.Count;
+        // VS adds a second point even when the request repeats an existing one exactly, so a repeated tracepoint_set
+        // would silently double every hit. A point with the same settings at the same statement is a repeat: report it.
+        // Without a column, VS takes the first statement of the line. Most often that is where the text starts, and the
+        // repeat is known before anything is added; otherwise the added point tells.
+        var conflicting = existingPoints.FindAll(point =>
+            SameSettings(ReadCondition(point), BreakpointMetadata.FromBreakpoint(point), request));
+        var statement = conflicting.Count == 0 ? 1 : request.Column > 1 ? request.Column : FirstTextColumn(file, request.Line);
+        if (conflicting.Find(point => SameStatement(ReadColumn(point), statement)) is { } repeated)
+            throw OverlapError(file, request.Line, repeated);
 
         EnvDTE.Breakpoints breakpoints;
         try
@@ -463,6 +477,19 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
             throw WrapComFailure($"setting a breakpoint at '{file}:{request.Line}'", ex);
+        }
+
+        if (pointsBefore > 0 && PointsAt(debugger, file, request.Line).Count <= pointsBefore)
+            throw OverlapError(file, request.Line, existingPoints[0]);
+
+        if (conflicting.Count > 0)
+        {
+            var added = breakpoints.Item(1);
+            if (conflicting.Find(point => SameStatement(ReadColumn(point), ReadColumn(added))) is { } same)
+            {
+                added.Delete();
+                throw OverlapError(file, request.Line, same);
+            }
         }
 
         try
@@ -1564,12 +1591,94 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         }), refresh: refresh);
     }
 
+    private static ArgumentException OverlapError(string file, int line, Breakpoint existing)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var group = BreakpointMetadata.FromBreakpoint(existing).GroupName;
+        return new ArgumentException($"A breakpoint like this already exists at '{file}:{line}' (name '{existing.Name}'" +
+            (string.IsNullOrEmpty(group) ? string.Empty : $", group '{group}'") +
+            "), so no second point was added: remove it with breakpoint_group_remove or breakpoint_remove, " +
+            "give the new point a different condition, hit count or message, or choose another statement.");
+    }
+
     private static string?[] GroupsOf(IEnumerable<Breakpoint> points)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var groups = new List<string?>();
         foreach (var point in points) groups.Add(BreakpointMetadata.FromBreakpoint(point).GroupName);
         return groups.ToArray();
+    }
+
+    private static string? ReadCondition(Breakpoint point)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try { return point.Condition; }
+        catch (System.Runtime.InteropServices.COMException) { return null; }
+    }
+
+    /// <summary>Two points at one location overlap unless their conditions differ (a missing condition is empty).</summary>
+    internal static bool SameCondition(string? existing, string? requested) =>
+        string.Equals((existing ?? string.Empty).Trim(), (requested ?? string.Empty).Trim(), StringComparison.Ordinal);
+
+    /// <summary>Two points have the same action when both print the same tracepoint message, or neither prints one.</summary>
+    internal static bool SameAction(string? existing, string? requested) =>
+        string.Equals(string.IsNullOrWhiteSpace(existing) ? string.Empty : existing,
+            string.IsNullOrWhiteSpace(requested) ? string.Empty : requested, StringComparison.Ordinal);
+
+    /// <summary>Compares the columns Visual Studio placed two points of one line at. It places a point at the start of a
+    /// statement; column 1 means it has not done so yet, so the statements may be the same.</summary>
+    internal static bool SameStatement(int existingColumn, int addedColumn) =>
+        existingColumn == addedColumn || existingColumn <= 1 || addedColumn <= 1;
+
+    /// <summary>Tells whether an existing point already stops, or prints, exactly when the requested one would.</summary>
+    internal static bool SameSettings(string? condition, BreakpointMetadata existing, BreakpointSetRequest request) =>
+        SameCondition(condition, request.Condition) &&
+        SameAction(existing.ActionMessage, request.ActionMessage) &&
+        SameHitCount(existing, request);
+
+    private static bool SameHitCount(BreakpointMetadata existing, BreakpointSetRequest request)
+    {
+        var count = Math.Max(0, existing.HitCount ?? 0);
+        var requestedCount = Math.Max(0, request.HitCount ?? 0);
+        return count == requestedCount &&
+            ResolveHitCountType(existing.HitCountType, count) == ResolveHitCountType(request.HitCountType, requestedCount);
+    }
+
+    private static int ReadColumn(Breakpoint point)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try { return point.FileColumn; }
+        catch (System.Runtime.InteropServices.COMException) { return 1; }
+    }
+
+    /// <summary>The 1-based column of the first text on a line, or 1 when the file cannot tell.</summary>
+    internal static int FirstTextColumn(string file, int line)
+    {
+        try
+        {
+            var text = File.ReadLines(file).Skip(line - 1).FirstOrDefault() ?? string.Empty;
+            return string.IsNullOrWhiteSpace(text) ? 1 : text.Length - text.TrimStart().Length + 1;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 1;
+        }
+    }
+
+    // The user-level points at a file line.
+    private static List<Breakpoint> PointsAt(Debugger debugger, string file, int line)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var points = new List<Breakpoint>();
+        foreach (Breakpoint point in debugger.Breakpoints)
+        {
+            string? pointFile;
+            try { pointFile = point.File; }
+            catch (System.Runtime.InteropServices.COMException) { continue; }
+            if (string.IsNullOrWhiteSpace(pointFile) || point.FileLine != line) continue;
+            if (string.Equals(Path.GetFullPath(pointFile), file, StringComparison.OrdinalIgnoreCase)) points.Add(point);
+        }
+        return points;
     }
 
     // Breakpoint CRUD and call-stack/locals access (DBG-2) return plain data DTOs with no
