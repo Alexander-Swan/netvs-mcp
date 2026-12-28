@@ -54,7 +54,7 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
         if (!ok)
         {
             output = Failure(envelope); Normalize(output, solutionPath, null);
-            if (output["value"]?["buildErrors"] is JsonObject buildErrors)
+            if (output["value"] is JsonObject failed && failed["buildErrors"] is JsonObject buildErrors)
             {
                 ((JsonObject)output).Remove("value");
                 Remove(buildErrors, "unavailable"); // already in the message

@@ -724,6 +724,16 @@ public sealed class LocalMcpHttpHostTests
     }
 
     [Fact]
+    public async Task McpToolCall_KeepsTheErrorOfAToolThatReturnsAPlainValue()
+    {
+        var response = await CallToolAsync<object>("dialog_respond", "{\"dialogId\":\"\",\"buttonId\":\"\"}");
+
+        Assert.False(response.Success);
+        Assert.Equal("dialogId and buttonId from dialog_list are required.", response.Message);
+        Assert.Equal(ToolErrorCodes.InvalidRequest, response.Metadata!["error_code"]);
+    }
+
+    [Fact]
     public async Task McpToolCall_AcceptsANumberSentAsText()
     {
         var response = await CallToolAsync<object>("vs_get_logs", "{\"maxFiles\":\"2\"}");
