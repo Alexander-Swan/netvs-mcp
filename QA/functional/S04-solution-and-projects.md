@@ -2,7 +2,7 @@
 
 Open/close, overview, project files, references, startup project, configuration.
 
-21 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+22 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -27,6 +27,7 @@ Open/close, overview, project files, references, startup project, configuration.
 | [S04-C010](#s04-c010--projects-an-unknown-project-is-the-callers-mistake) | Projects: an unknown project is the caller's mistake | P1 | negative | FX-CONTRACTS |
 | [S04-C011](#s04-c011--projects-a-file-outside-every-project-adds-none) | Projects: a file outside every project adds none | P2 | positive | FX-FULL |
 | [S04-C012](#s04-c012--references-removing-one-keeps-those-whose-names-start-with-it) | References: removing one keeps those whose names start with it | P1 | positive | FX-CONTRACTS |
+| [S04-C013](#s04-c013--files-adding-a-file-twice-is-refused-without-a-dialog) | Files: adding a file twice is refused without a dialog | P1 | negative | FX-FULL |
 
 ### S04-001 — Solution info, overview and project list
 
@@ -496,3 +497,23 @@ Open/close, overview, project files, references, startup project, configuration.
 2. Remove the reference `System`.
 
 **Expected result**: System.Core and System.Xml are still referenced.
+
+### S04-C013 — Files: adding a file twice is refused without a dialog
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-FULL |
+| Tools | `project_add_file` |
+| Execution | auto |
+| C# test | [S04_Projects/ProjectPathTests.cs](../E2E/NetVsMcp.E2E.Tests/S04_Projects/ProjectPathTests.cs) |
+
+**Procedure**
+
+1. Add a file from outside the folder of QaConsole.
+2. Add the same file again.
+
+**Expected result**: The second call is refused as an invalid request that says the file is already in the project. No dialog opens.

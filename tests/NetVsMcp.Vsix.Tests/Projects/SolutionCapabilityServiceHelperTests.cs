@@ -194,6 +194,23 @@ Failed!  - Failed: 1
     }
 
     [Theory]
+    [InlineData(@"D:/Work/App/QaAdded.cs", @"D:\Work\App\QaAdded.cs")]
+    [InlineData(@"D:\Work\App\sub\..\QaAdded.cs", @"D:\Work\App\QaAdded.cs")]
+    [InlineData("Folder/QaAdded.cs", @"Folder\QaAdded.cs")]
+    public void NormalizeItemPath_MatchesTheFormVisualStudioReports(string requested, string expected)
+    {
+        Assert.Equal(expected, SolutionCapabilityService.NormalizeItemPath(requested));
+    }
+
+    [Theory]
+    [InlineData(@"D:\Work\App", "Folder/QaAdded.cs", @"D:\Work\App\Folder\QaAdded.cs")]
+    [InlineData(@"D:\Work\App", @"E:\Other\QaAdded.cs", @"E:\Other\QaAdded.cs")]
+    public void AProjectFileIsRelativeToTheSolution(string solutionDirectory, string path, string expected)
+    {
+        Assert.Equal(expected, SolutionCapabilityService.SolutionFilePath(solutionDirectory, path));
+    }
+
+    [Theory]
     [InlineData(@"C:\src\QaConsole\QaConsole.csproj", "CSharp")]
     [InlineData(@"C:\src\QaVb\QaVb.VBPROJ", "VisualBasic")]
     [InlineData(@"C:\src\QaFs\QaFs.fsproj", "FSharp")]

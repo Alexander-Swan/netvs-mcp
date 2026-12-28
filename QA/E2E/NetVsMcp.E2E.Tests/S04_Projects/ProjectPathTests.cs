@@ -39,4 +39,16 @@ public sealed class ProjectPathTests(RunFixture fixture) : QaSuite(fixture)
             removed.Succeeded,
             $"project_remove_file refused the path that project_add_file took: {removed.Short()}");
     });
+
+    /// <summary>Visual Studio answers the second add with a dialog, which would block the instance.</summary>
+    [QaCase("S04-C013", "Files: adding a file twice is refused without a dialog", Priority.P1, Fixture.Full,
+        Tools = "project_add_file")]
+    public Task AddingAFileTwiceIsRefused() => Contract(async test =>
+    {
+        var file = test.Run.Files.PathOf("QaTwice.txt");
+        await File.WriteAllTextAsync(file, "twice");
+        await test.Ok(new ProjectAddFile("QaConsole", file));
+
+        await test.Refused(new ProjectAddFile("QaConsole", file), "invalid_request", "already in project");
+    });
 }

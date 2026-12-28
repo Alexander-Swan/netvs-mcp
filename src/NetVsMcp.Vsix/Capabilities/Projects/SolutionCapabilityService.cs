@@ -161,15 +161,24 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             throw new ArgumentException("File path is required.", nameof(request));
         }
 
-        var filePath = Path.GetFullPath(request.FilePath.Trim());
+        var dte = await GetDteAsync();
+        var filePath = SolutionFilePath(SolutionDirectory(dte), request.FilePath.Trim());
         if (!File.Exists(filePath))
         {
             throw new FileNotFoundException("File was not found.", filePath);
         }
 
-        var dte = await GetDteAsync();
         var project = FindProject(dte.Solution, request.ProjectName)
             ?? throw new ArgumentException($"Project '{request.ProjectName}' was not found or is unsupported.");
+
+        // Visual Studio answers a duplicate with a modal "already a linked file" dialog instead of an error.
+        if (FindProjectItem(project.ProjectItems, filePath) is { } existing)
+        {
+            throw new ArgumentException(
+                $"'{GetProjectItemPath(existing) ?? filePath}' is already in project '{request.ProjectName}'. " +
+                "Remove it first with project_remove_file, or add a file with a different name.",
+                nameof(request));
+        }
         await WaitForProjectFileReloadAsync(TryGetProjectPath(project), cancellationToken);
         project.ProjectItems.AddFromFile(filePath);
         return ProjectInfoFromProject(project);
@@ -192,7 +201,9 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         var dte = await GetDteAsync();
         var project = FindProject(dte.Solution, request.ProjectName)
             ?? throw new ArgumentException($"Project '{request.ProjectName}' was not found or is unsupported.");
-        var item = FindProjectItem(project.ProjectItems, request.FilePath.Trim());
+        // A path is relative to the solution, as for project_add_file. A bare file name still finds its item.
+        var item = FindProjectItem(project.ProjectItems, SolutionFilePath(SolutionDirectory(dte), request.FilePath.Trim()))
+            ?? FindProjectItem(project.ProjectItems, request.FilePath.Trim());
         if (item is null)
         {
             return new ProjectFileResult(false, "File was not found in the project.", ProjectInfoFromProject(project), request.FilePath);
@@ -1060,6 +1071,9 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         return project is null ? null : EmptyToNull(GetProjectFullName(project));
     }
 
+    internal static string SolutionFilePath(string? solutionDirectory, string path) =>
+        Path.GetFullPath(solutionDirectory is null ? path : Path.Combine(solutionDirectory, path));
+
     private static string? SolutionDirectory(DTE2 dte)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -1110,8 +1124,21 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             return string.Equals(item.Name, filePath, StringComparison.OrdinalIgnoreCase);
         }
 
-        return string.Equals(itemPath, filePath, StringComparison.OrdinalIgnoreCase) ||
+        return string.Equals(NormalizeItemPath(itemPath), NormalizeItemPath(filePath), StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Path.GetFileName(itemPath), filePath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Callers may use forward slashes or relative segments; Visual Studio reports full paths with backslashes.
+    internal static string NormalizeItemPath(string path)
+    {
+        try
+        {
+            return Path.IsPathRooted(path) ? Path.GetFullPath(path) : path.Replace('/', '\\');
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
     }
 
     private static string? GetProjectItemPath(ProjectItem item)
