@@ -434,6 +434,7 @@ internal sealed class NavigationCapabilityService : INavigationCapabilityService
 
     private async Task<VisualStudioWorkspace?> GetVisualStudioWorkspaceAsync(CancellationToken cancellationToken)
     {
+        await SolutionLoadWaiter.WaitAsync(package, cancellationToken);
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
 
         var componentModel = await package.GetServiceAsync(typeof(SComponentModel)) as IComponentModel;
