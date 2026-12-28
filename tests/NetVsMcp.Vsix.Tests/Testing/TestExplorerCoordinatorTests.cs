@@ -16,10 +16,23 @@ public sealed class TestExplorerCoordinatorTests
         internal int Calls;
         internal Func<CancellationToken, Task<ExplorerExecution>> Execute = _ => Task.FromResult(new ExplorerExecution(true, false,
             new[] { new NetVsMcp.Vsix.Capabilities.Projects.TestResultInfo(Case.Name, "Passed", null, null, Case.Id) }));
-        public Task<IReadOnlyList<ExplorerCase>> DiscoverAsync(string project, CancellationToken ct) => Task.FromResult<IReadOnlyList<ExplorerCase>>(new[] { Case });
+        internal IReadOnlyList<ExplorerCase> Discovered = new[] { Case };
+        public Task<IReadOnlyList<ExplorerCase>> DiscoverAsync(string project, CancellationToken ct) => Task.FromResult(Discovered);
         public Task<ExplorerExecution> ExecuteAsync(IReadOnlyList<ExplorerCase> tests, bool debug, CancellationToken ct) { Calls++; return Execute(ct); }
     }
     private static TestExplorerRequest Request() => new() { ProjectName = "Fixture", Filter = "id:" + Case.Id, RunId = Guid.NewGuid().ToString("N") };
+
+    [Fact]
+    public async Task EmptyDiscoverySaysToBuildInsteadOfReportingCompletion()
+    {
+        var service = new TestExplorerCoordinator(new Adapter { Discovered = Array.Empty<ExplorerCase>() }, new TestResultStore(), null);
+
+        var result = await service.DiscoverAsync(Request(), default);
+
+        Assert.Equal("noTests", result.Outcome);
+        Assert.Empty(result.Tests);
+        Assert.Contains("Build the project", result.Message);
+    }
 
     [Fact]
     public async Task NativeRunRetainsExactIdentityAndCannotBeExecutedTwice()

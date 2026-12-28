@@ -417,6 +417,17 @@ public sealed class DebuggingToolOutputTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), output));
     }
 
+    [Fact]
+    public void AnEmptyTestDiscoveryKeepsTheMessageThatSaysWhatToDo()
+    {
+        var empty = new TestOperationResult(true, "Build the project first.", [], [], "test-explorer", Outcome: "noTests");
+
+        var (output, _) = Output("test_discover", empty);
+
+        Assert.Equal("Build the project first.", output!["message"]?.GetValue<string>());
+        Assert.Equal("noTests", output["outcome"]?.GetValue<string>());
+    }
+
     private static (JsonNode? Node, CallToolResult Result) Output<T>(string tool, T payload, string? solution = null)
     {
         var envelope = ToolResponse<T>.Ok(payload);

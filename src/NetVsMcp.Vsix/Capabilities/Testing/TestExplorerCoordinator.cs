@@ -25,6 +25,9 @@ internal sealed class TestExplorerCoordinator(ITestExplorerAdapter adapter, Test
     {
         var tests = await adapter.DiscoverAsync(RequireProject(request.ProjectName), ct).ConfigureAwait(false);
         var page = tests.Take(200).Select(t => new TestCaseInfo(t.Name, t.Project, t.Source, t.Id, t.FullyQualifiedName)).ToArray();
+        if (tests.Count == 0)
+            return new(true, $"Test Explorer has no discovered cases for '{request.ProjectName}'. Build the project with build_project, then retry; IDE discovery can lag behind the build.",
+                page, [], "test-explorer", outcome: "noTests");
         return new(true, tests.Count > 200 ? "First 200 IDE cases; select an exact native ID or fully qualified name." : "Test Explorer discovered cases.",
             page, [], "test-explorer", outcome: "completed");
     }
