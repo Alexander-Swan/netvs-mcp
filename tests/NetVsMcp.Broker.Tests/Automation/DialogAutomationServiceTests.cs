@@ -8,7 +8,7 @@ namespace NetVsMcp.Broker.Tests.Automation;
 public sealed class DialogAutomationServiceTests
 {
     [Fact]
-    public async Task ModalDialog_ListsTextAndButtons_RejectsStaleIds_InvokesButton()
+    public async Task ModalDialog_ListsTextAndButtons_KeepsIdsAcrossListings_InvokesButtonOnce()
     {
         var ready = new TaskCompletionSource<Window>(TaskCreationOptions.RunContinuationsAsynchronously);
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -52,9 +52,11 @@ public sealed class DialogAutomationServiceTests
                 var firstButton = Assert.Single(first.Buttons, b => b.Name == "Cancel");
                 Assert.True(firstButton.IsEnabled);
                 Assert.Throws<KeyNotFoundException>(() => service.Respond(Environment.ProcessId + 1, first.DialogId, firstButton.ButtonId, default));
+                // Listing again (as debug_status and blocked operations do) keeps the IDs of the same open dialog.
                 var current = Assert.Single(service.List(Environment.ProcessId, default), d => d.Title == "Modal dialog test");
-                Assert.Throws<KeyNotFoundException>(() => service.Respond(Environment.ProcessId, first.DialogId, firstButton.ButtonId, default));
                 var currentButton = Assert.Single(current.Buttons, b => b.Name == "Cancel");
+                Assert.Equal(first.DialogId, current.DialogId);
+                Assert.Equal(firstButton.ButtonId, currentButton.ButtonId);
                 Assert.True(service.Respond(Environment.ProcessId, current.DialogId, currentButton.ButtonId, default));
                 Assert.Throws<KeyNotFoundException>(() => service.Respond(Environment.ProcessId, current.DialogId, currentButton.ButtonId, default));
             }).WaitAsync(TimeSpan.FromSeconds(15));

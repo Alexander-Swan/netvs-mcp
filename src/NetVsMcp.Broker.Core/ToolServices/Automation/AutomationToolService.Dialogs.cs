@@ -13,7 +13,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "dialog_list", Title = "List Visual Studio Dialogs", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Reads visible VS-process modal dialogs while VS is busy or awaiting input. Returns title, accessible message, dialogId, buttons (buttonId/name/isEnabled) and truncation. Debug tools expose dbgModalBlock; pending IDE tools expose dialog_blocked metadata with dialogs/operationId. Use those IDs with dialog_respond; call dialog_list for independent inspection or refreshed IDs. Every listing/automatic probe replaces prior dialog/button IDs for that process. Debuggee dialogs use ui_* on /mcp-wu. Returns dialog array; disabled buttons retain isEnabled=false. Empty means no supported dialog found.")]
+    [Description("Reads visible VS-process modal dialogs while VS is busy or awaiting input. Returns title, accessible message, dialogId, buttons (buttonId/name/isEnabled) and truncation. Debug tools expose dbgModalBlock; pending IDE tools expose dialog_blocked metadata with dialogs/operationId. Use those IDs with dialog_respond; call dialog_list for independent inspection or refreshed IDs. An open dialog and its buttons keep their IDs across listings. Debuggee dialogs use ui_* on /mcp-wu. Returns dialog array; disabled buttons retain isEnabled=false. Empty means no supported dialog found.")]
     public Task<ToolResponse<IReadOnlyList<DialogInfo>>> DialogList(
         [Description(DialogSessionDescription)] string? sessionId = null,
         [Description(DialogSolutionNameDescription)] string? solutionName = null,
@@ -26,7 +26,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
     [McpServerTool(Name = "dialog_respond", Title = "Respond to Visual Studio Dialog", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
     [Description("Invokes a Visual Studio modal button within existing authorization. A successful invocation only confirms the click was sent. Check debug_status with the same sessionId and any operationId to recover the original result without replay. Refresh IDs with dialog_list after a timeout or rejection.")]
     public Task<ToolResponse<bool>> DialogRespond(
-        [Description("Exact opaque dialogId returned in a dialog object by the latest dialog_list, dialog_blocked metadata.dialogs, or debug_status for this VS process. Not a window title or handle. IDs are replaced by a new scan and consumed by a response attempt.")] string dialogId,
+        [Description("Exact opaque dialogId returned in a dialog object by the latest dialog_list, dialog_blocked metadata.dialogs, or debug_status for this VS process. Not a window title or handle. A dialog keeps its ID while it stays open; a response attempt consumes it.")] string dialogId,
         [Description("Exact returned button ID from that dialog. Choose the intended button by name. isEnabled: false marks disabled buttons.")] string buttonId,
         [Description(DialogSessionDescription)] string? sessionId = null,
         [Description(DialogSolutionNameDescription)] string? solutionName = null,

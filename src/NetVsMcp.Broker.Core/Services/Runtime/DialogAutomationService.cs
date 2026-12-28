@@ -26,6 +26,8 @@ internal sealed class DialogAutomationService : IDialogAutomationService
         var started = process.StartTime.ToUniversalTime().Ticks;
         var result = new List<DialogInfo>();
         var found = new Dictionary<string, Dialog>();
+        Dialog[] known;
+        lock (dialogs) known = dialogs.Values.Where(dialog => dialog.ProcessId == processId).ToArray();
         var handles = new List<nint>();
         EnumWindows((handle, _) =>
         {
@@ -41,6 +43,10 @@ internal sealed class DialogAutomationService : IDialogAutomationService
             {
                 var root = AutomationElement.FromHandle(handle);
                 if (!IsModal(root, handle, processId)) continue;
+                var rootRuntimeId = root.GetRuntimeId();
+                // Internal listings (debug_status, blocked-operation responses) must not invalidate IDs an
+                // agent already holds, so the same dialog window and button keep their IDs.
+                var previous = known.FirstOrDefault(dialog => dialog.Handle == handle && dialog.RuntimeId.SequenceEqual(rootRuntimeId));
                 var texts = new List<string>();
                 var buttons = new List<DialogButtonInfo>();
                 var buttonRefs = new Dictionary<string, Button>();
@@ -56,18 +62,20 @@ internal sealed class DialogAutomationService : IDialogAutomationService
                         texts.Add(current.Name);
                     if (current.ControlType == ControlType.Button)
                     {
-                        var id = Guid.NewGuid().ToString("N");
+                        var buttonRuntimeId = element.GetRuntimeId();
+                        var id = previous?.Buttons.FirstOrDefault(pair => pair.Value.RuntimeId.SequenceEqual(buttonRuntimeId)).Key
+                            ?? Guid.NewGuid().ToString("N");
                         var invokable = element.TryGetCurrentPattern(InvokePattern.Pattern, out _);
                         buttons.Add(new DialogButtonInfo(id, current.Name, current.IsEnabled && invokable));
-                        buttonRefs.Add(id, new Button(element, element.GetRuntimeId()));
+                        buttonRefs.Add(id, new Button(element, buttonRuntimeId));
                     }
                     for (var child = TreeWalker.ControlViewWalker.GetFirstChild(element);
                          child is not null && queue.Count < 500;
                          child = TreeWalker.ControlViewWalker.GetNextSibling(child))
                         queue.Enqueue(child);
                 }
-                var dialogId = Guid.NewGuid().ToString("N");
-                found.Add(dialogId, new Dialog(processId, started, handle, root.GetRuntimeId(), buttonRefs));
+                var dialogId = (previous is null ? null : IdOf(previous)) ?? Guid.NewGuid().ToString("N");
+                found.Add(dialogId, new Dialog(processId, started, handle, rootRuntimeId, buttonRefs));
                 result.Add(new DialogInfo(dialogId, root.Current.Name, string.Join(Environment.NewLine, texts.Distinct()), buttons, queue.Count > 0));
             }
             catch (ElementNotAvailableException) { /* The dialog closed during discovery. */ }
@@ -76,12 +84,19 @@ internal sealed class DialogAutomationService : IDialogAutomationService
         cancellationToken.ThrowIfCancellationRequested();
         lock (dialogs)
         {
-            // Listing again invalidates previous IDs for this process.
+            // Listing again drops IDs of dialogs that are gone; open dialogs keep their IDs.
             foreach (var id in dialogs.Where(pair => pair.Value.ProcessId == processId).Select(pair => pair.Key).ToArray())
                 dialogs.Remove(id);
             foreach (var pair in found) dialogs.Add(pair.Key, pair.Value);
         }
         return result;
+    }
+
+    // A dialog already answered through Respond is gone from the registry and gets a fresh ID.
+    private string? IdOf(Dialog dialog)
+    {
+        lock (dialogs)
+            return dialogs.FirstOrDefault(pair => ReferenceEquals(pair.Value, dialog)).Key;
     }
 
     public bool Respond(int processId, string dialogId, string buttonId, CancellationToken cancellationToken)
