@@ -70,6 +70,8 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
         catch (Exception ex) when (HttpPortConflictException.IsAddressInUse(ex))
         { next.Dispose(); throw new HttpPortConflictException(port, ex); }
         catch { next.Dispose(); throw; }
+        try { ListenerSocketInheritance.Disable(IPAddress.Loopback, port); }
+        catch { next.Dispose(); throw; }
         listener = next;
         stopping = new CancellationTokenSource();
         accepting = AcceptAsync(next, stopping.Token);

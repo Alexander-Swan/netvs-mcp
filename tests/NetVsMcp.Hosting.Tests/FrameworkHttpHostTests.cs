@@ -68,4 +68,44 @@ public sealed class FrameworkHttpHostTests
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync();
     }
+
+    [Fact]
+    public async Task HttpHost_ReleasesItsPortWhileAChildStartedDuringListeningIsStillRunning()
+    {
+        // Visual Studio starts processes (debuggee consoles, WebView2, launched instances) while the router
+        // listens. Such a child must not keep the port, or a handoff target can never take it over.
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        var root = Path.Combine(Path.GetTempPath(), "NetVsMcp.Hosting.Tests", Guid.NewGuid().ToString("N"));
+        var options = new BrokerOptions($"http://127.0.0.1:{port}/mcp", "netvs-test-" + Guid.NewGuid().ToString("N"),
+            LogsDirectory: root, SessionsDirectory: Path.Combine(root, "Sessions"), SettingsFilePath: Path.Combine(root, "settings.json"));
+        var runtime = new BrokerRuntime(options, new SessionRegistry());
+        await runtime.StartAsync(CancellationToken.None);
+        var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping.exe", "-n 60 127.0.0.1")
+            { UseShellExecute = false, CreateNoWindow = true });
+        try
+        {
+            await runtime.StopAsync();
+            Assert.False(child.HasExited);
+            var rebound = new TcpListener(IPAddress.Loopback, port);
+            rebound.Start();
+            rebound.Stop();
+            var restarted = new BrokerRuntime(options, new SessionRegistry());
+            await restarted.StartAsync(CancellationToken.None);
+            try
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+                Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"http://127.0.0.1:{port}/health")).StatusCode);
+            }
+            finally { await restarted.StopAsync(); }
+        }
+        finally
+        {
+            if (!child.HasExited) { child.Kill(); child.WaitForExit(); }
+            child.Dispose();
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
 }
