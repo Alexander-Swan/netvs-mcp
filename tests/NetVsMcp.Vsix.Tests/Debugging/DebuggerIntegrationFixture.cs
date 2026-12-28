@@ -31,6 +31,7 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
     internal readonly string Source = Path.GetTempFileName();
     internal DebuggerCapabilityService Service { get; }
     internal Action OnGo = () => { };
+    internal Action OnAddBreakpoint = () => { };
     internal int GoCalls;
     internal Action OnRestart = () => { };
     internal int RestartCalls;
@@ -57,7 +58,7 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
             "Delete" => Set(() => breakpoints.Clear()),
             _ => throw new NotSupportedException(call.MethodName)
         });
-        var all = Collection(breakpoints, add: () => { breakpoints.Add((Breakpoint)Target); return Collection(new[] { (Breakpoint)Target }); });
+        var all = Collection(breakpoints, add: () => { OnAddBreakpoint(); breakpoints.Add((Breakpoint)Target); return Collection(new[] { (Breakpoint)Target }); });
         var process = Proxy<Process>.Create(call => call.MethodName == "get_ProcessID" ? ProcessId : throw new NotSupportedException(call.MethodName));
         var processes = Proxy<Processes>.Create(call => call.MethodName == "get_Count" ? 1 : throw new NotSupportedException(call.MethodName));
         var debugger = Proxy<Debugger>.Create(call => call.MethodName switch

@@ -422,7 +422,11 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         {
             if (!request.ContinueAfterAction || string.IsNullOrWhiteSpace(request.ActionMessage))
                 throw new ArgumentException("File output requires a continuing tracepoint.");
-            request.TracepointFilePath = tracepointResults.PrepareFile(request.TracepointFilePath);
+            try { request.TracepointFilePath = tracepointResults.PrepareFile(request.TracepointFilePath); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                throw new ArgumentException("filePath is not usable: " + ex.Message + " Use an absolute path whose parent directory exists.", ex);
+            }
         }
         var debugger = await GetDebuggerAsync();
         var file = ResolveDocumentPath(await GetDteAsync(), request.DocumentPath);
@@ -431,9 +435,10 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var hitCountType = ResolveHitCountType(request.HitCountType, hitCount);
         var dependency = PrepareBreakpointDependency(debugger, request.DependsOnBreakpointName);
 
+        EnvDTE.Breakpoints breakpoints;
         try
         {
-            var breakpoints = debugger.Breakpoints.Add(
+            breakpoints = debugger.Breakpoints.Add(
                 Function: string.Empty,
                 File: file,
                 Line: request.Line,
@@ -446,7 +451,22 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                 Address: string.Empty,
                 HitCount: hitCount,
                 HitCountType: hitCountType);
+        }
+        // A busy VS (call rejected or retry later) is not a location error and keeps its RPC failure.
+        catch (System.Runtime.InteropServices.COMException ex) when (ex.HResult is not (unchecked((int)0x80010001) or unchecked((int)0x8001010A)))
+        {
+            // VS rejects the location itself, for example a line past the end of the file, a line
+            // without code or a file it cannot place a breakpoint in. That is a request error.
+            throw new ArgumentException($"Visual Studio rejected the breakpoint location '{file}:{request.Line}': {ex.Message} " +
+                "Choose an existing source file and a line that contains executable code.", ex);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            throw WrapComFailure($"setting a breakpoint at '{file}:{request.Line}'", ex);
+        }
 
+        try
+        {
             var breakpoint = breakpoints.Item(1);
             var metadata = BreakpointMetadata.FromRequest(request);
             if (dependency is { } nativeDependency)
