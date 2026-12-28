@@ -861,7 +861,12 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
     private static JsonNode SymbolContext(JsonObject obj)
     {
         var result = Select(obj, "snippet");
-        if (obj["definition"] is JsonObject definition) { var d = Navigation(definition) as JsonObject; result["symbol"] = Copy(d?["symbol"]); result["definitions"] = Copy(d?["definitions"]); }
+        if (obj["definition"] is JsonObject definition)
+        {
+            var kind = (definition["symbol"] as JsonObject)?["kind"]?.DeepClone();
+            var d = Navigation(definition) as JsonObject; result["symbol"] = Copy(d?["symbol"]); result["definitions"] = Copy(d?["definitions"]);
+            if (kind is not null) result["kind"] = kind;
+        }
         if (obj["references"] is JsonObject refs && refs["references"] is JsonArray references)
         {
             var compact = new JsonArray();
