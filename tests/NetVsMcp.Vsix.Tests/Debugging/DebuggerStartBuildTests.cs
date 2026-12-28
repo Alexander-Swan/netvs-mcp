@@ -31,6 +31,19 @@ public sealed class DebuggerStartBuildTests
     }
 
     [Fact]
+    public async Task CanceledBuildIsNoFailedBuildAndStartsNothing()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        using var fixture = new DebuggerIntegrationFixture(designMode: true);
+        fixture.Service.BuildStartupProjects = _ => Task.FromResult<BuildDiagnosticsCapture?>(new([], Canceled: true));
+
+        var result = await fixture.Service.StartAsync(CancellationToken.None);
+
+        Assert.Equal(0, fixture.GoCalls);
+        Assert.Equal("buildCanceled", result.Outcome);
+    }
+
+    [Fact]
     public async Task SuccessfulBuildComesBeforeTheLaunch()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();

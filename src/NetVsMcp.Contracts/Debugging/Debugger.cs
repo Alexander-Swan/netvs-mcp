@@ -42,7 +42,7 @@ public sealed record DebuggerStateInfo(
     DebugOperationInfo? Operation = null,
     /// <summary>Reason for the current pause: breakpoint, stepCompleted, exception, manualPause, unknown, or other. Null outside break mode or with an older VSIX.</summary>
     string? BreakReason = null,
-    /// <summary>Observed execution outcome: pending, running, stopped, exited, idle, timedOut, dialogBlocked, buildFailed, or unknown. Null with older VSIX versions.</summary>
+    /// <summary>Observed execution outcome: pending, running, stopped, exited, idle, timedOut, dialogBlocked, buildFailed, buildCanceled, or unknown. Null with older VSIX versions.</summary>
     string? Outcome = null,
     /// <summary>Monotonically increasing debug-session generation within this VSIX lifetime.</summary>
     long? Generation = null,

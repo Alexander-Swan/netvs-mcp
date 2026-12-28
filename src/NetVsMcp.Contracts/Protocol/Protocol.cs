@@ -35,6 +35,8 @@ public static class ToolErrorCodes
     public const string OutcomeUnknown = "outcome_unknown";
     /// <summary>The build before a debug start failed; nothing was started.</summary>
     public const string BuildFailed = "build_failed";
+    /// <summary>The build before a debug start was canceled; nothing was started.</summary>
+    public const string BuildCanceled = "build_canceled";
 }
 
 /// <summary>Generic success/failure envelope used by broker&lt;-&gt;VSIX RPC methods that don't return a payload.</summary>

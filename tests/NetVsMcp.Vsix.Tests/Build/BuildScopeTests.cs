@@ -23,6 +23,22 @@ public sealed class BuildScopeTests
         Assert.Equal(expected, BuildCapabilityService.BuildConfigurationName(configuration, platform));
 
     [Theory]
+    [InlineData("canceled", "canceled", 0)]
+    [InlineData("completed", "built", 1)]
+    [InlineData("failed", "built", 1)]
+    public async Task ACanceledCleanEndsTheRebuild(string cleanOutcome, string expected, int builds)
+    {
+        var built = 0;
+
+        var result = await BuildCapabilityService.CleanThenBuildAsync(
+            () => Task.FromResult(Result(cleanOutcome)),
+            () => { built++; return Task.FromResult(Result("built")); });
+
+        Assert.Equal(expected, result.Outcome);
+        Assert.Equal(builds, built);
+    }
+
+    [Theory]
     [InlineData(@"App\App.csproj", true)]
     [InlineData(@"Idle\Idle.csproj", false)]
     [InlineData(@"Unknown\Unknown.csproj", true)]
@@ -42,4 +58,7 @@ public sealed class BuildScopeTests
 
     private static T Fake<T>(Func<string, object?> value) where T : class =>
         DebuggerIntegrationFixture.Proxy<T>.Create(call => value(call.MethodName) ?? throw new NotSupportedException(call.MethodName));
+
+    private static BuildSolutionResult Result(string outcome) =>
+        new(new BuildStatusInfo("vsBuildStateDone", 0, "id", outcome, "Debug", "Any CPU", null), 0, "id", outcome, "Debug", "Any CPU", null, null);
 }

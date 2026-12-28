@@ -70,7 +70,8 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
 
     /// <summary>
     /// Builds the startup projects with the projects they need, as F5 does; an error in another project does not count.
-    /// Returns null when they built or there is nothing to build, otherwise the errors of the first failed build.
+    /// Returns null when they built or there is nothing to build, otherwise the errors of the first failed build,
+    /// or that it was canceled.
     /// </summary>
     public async Task<NetVsMcp.Contracts.Build.BuildDiagnosticsCapture?> BuildStartupProjectsAsync(CancellationToken cancellationToken)
     {
@@ -105,6 +106,8 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
                 continue;
             }
 
+            if (result.Outcome == "canceled")
+                return new([], Canceled: true);
             if (result.Outcome == "failed")
                 return result.Diagnostics ?? new([], Unavailable: "The build output could not be read.");
         }
@@ -150,9 +153,12 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         // forwarding that command failure to the caller.
         if (solutionBuild.BuildState != vsBuildState.vsBuildStateInProgress)
         {
+            // Idle VS proves a tracked build is over even when its build-done event never came.
+            ReconcileTracker(solutionBuild, force: true);
             return GetBuildStatus(solutionBuild);
         }
 
+        tracker.RequestCancel();
         dte.ExecuteCommand("Build.Cancel");
         return GetBuildStatus(solutionBuild);
     }
@@ -177,11 +183,21 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             ?? throw new InvalidOperationException("Visual Studio DTE2 service is unavailable.");
         var solutionBuild = dte.Solution?.SolutionBuild
             ?? throw new InvalidOperationException("Visual Studio solution build service is unavailable.");
-        await RunTrackedBuildAsync(dte, solutionBuild, null, vsBuildScope.vsBuildScopeSolution,
-            vsBuildAction.vsBuildActionClean, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.Clean(false); }, true, cancellationToken);
-        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-        return await RunTrackedBuildAsync(dte, solutionBuild, null, vsBuildScope.vsBuildScopeSolution,
-            vsBuildAction.vsBuildActionBuild, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.Build(false); }, request.WaitForBuildToFinish, cancellationToken);
+        return await CleanThenBuildAsync(
+            () => RunTrackedBuildAsync(dte, solutionBuild, null, vsBuildScope.vsBuildScopeSolution,
+                vsBuildAction.vsBuildActionClean, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.Clean(false); }, true, cancellationToken),
+            async () =>
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                return await RunTrackedBuildAsync(dte, solutionBuild, null, vsBuildScope.vsBuildScopeSolution,
+                    vsBuildAction.vsBuildActionBuild, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.Build(false); }, request.WaitForBuildToFinish, cancellationToken);
+            });
+    }
+
+    internal static async Task<BuildSolutionResult> CleanThenBuildAsync(Func<Task<BuildSolutionResult>> clean, Func<Task<BuildSolutionResult>> build)
+    {
+        var cleaned = await clean();
+        return cleaned.Outcome == "canceled" ? cleaned : await build();
     }
 
     public async Task<BuildStatusInfo> GetBuildStatusAsync(CancellationToken cancellationToken)
@@ -609,6 +625,8 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         cancellationToken.ThrowIfCancellationRequested();
         if (solutionBuild.BuildState == vsBuildState.vsBuildStateInProgress)
             throw new InvalidOperationException("Visual Studio is already building. Reconcile the existing build instead of submitting another.");
+        // VS is idle, so an earlier tracked build whose events never arrived has ended.
+        ReconcileTracker(solutionBuild, force: true);
         if (buildEvents is null)
         {
             buildEvents = dte.Events.BuildEvents;
@@ -631,15 +649,13 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
                 issue();
             }
             catch { tracker.Abort(ticket); throw; }
-            // After acceptance, cancellation only ends the broker/client wait. Continue observing
-            // this actual build until its completion event; build_cancel is the explicit control.
-            // This source is completed by VS build events, not another joinable operation.
-#pragma warning disable VSTHRD003
-            if (wait) await ticket.Completion.Task;
-#pragma warning restore VSTHRD003
+            // After acceptance, cancellation only ends the broker/client wait. The build stays
+            // tracked until its completion event or VS's idle state ends it; build_cancel is the
+            // explicit control.
+            if (wait) await WaitForTicketAsync(solutionBuild, ticket, cancellationToken);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             var errors = ticket.Completed.HasValue ? ticket.Errors ?? -1 : solutionBuild.LastBuildInfo;
-            var outcome = ticket.Completed.HasValue ? errors == 0 ? "completed" : "failed" : ticket.Begun ? "running" : "accepted";
+            var outcome = ticket.Outcome;
             var status = new BuildStatusInfo(ticket.Completed.HasValue ? vsBuildState.vsBuildStateDone.ToString() : solutionBuild.BuildState.ToString(),
                 errors, ticket.Id, outcome, ticket.Configuration, ticket.Platform, ticket.Project);
             var diagnostics = capture is null || captureDiagnostics is null ? null :
@@ -654,6 +670,41 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
                 if (ReferenceEquals(buildOutputCapture, capture)) buildOutputCapture = null;
                 capture.Dispose();
             }
+        }
+    }
+
+    // Waits for the ticket's build to end. Its build-done event normally completes it; VS does not
+    // raise one for every build it accepts (a cancel during restore, nothing to build), so the
+    // build state is polled too and an idle VS completes the ticket (BuildExecutionTracker.Reconcile).
+    private async Task WaitForTicketAsync(SolutionBuild solutionBuild, BuildExecutionTracker.Ticket ticket, CancellationToken cancellationToken)
+    {
+        var completion = ticket.Completion.Task;
+        while (!completion.IsCompleted)
+        {
+            // This source is completed by VS build events or by Reconcile, not another joinable operation.
+#pragma warning disable VSTHRD003
+            await Task.WhenAny(completion, Task.Delay(250, cancellationToken)).ConfigureAwait(false);
+#pragma warning restore VSTHRD003
+            cancellationToken.ThrowIfCancellationRequested();
+            if (completion.IsCompleted) break;
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            ReconcileTracker(solutionBuild);
+        }
+#pragma warning disable VSTHRD003
+        await completion;
+#pragma warning restore VSTHRD003
+    }
+
+    private void ReconcileTracker(SolutionBuild solutionBuild, bool force = false)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try
+        {
+            tracker.Reconcile(solutionBuild.BuildState == vsBuildState.vsBuildStateInProgress, solutionBuild.LastBuildInfo, DateTimeOffset.UtcNow, force);
+        }
+        catch (COMException ex)
+        {
+            System.Diagnostics.Trace.TraceWarning("NetVsMcp: build state unavailable: {0}", ex.Message);
         }
     }
 
@@ -807,11 +858,12 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
+        ReconcileTracker(solutionBuild);
         var ticket = tracker.Current;
         return new BuildStatusInfo(
             solutionBuild.BuildState.ToString(),
             solutionBuild.LastBuildInfo, ticket?.Id,
-            ticket is null ? null : ticket.Completed.HasValue ? ticket.Errors == 0 ? "completed" : "failed" : ticket.Begun ? "running" : "accepted",
+            ticket?.Outcome,
             ticket?.Configuration, ticket?.Platform, ticket?.Project);
     }
 

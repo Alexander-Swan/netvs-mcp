@@ -154,4 +154,5 @@ public sealed record BuildAndGetErrorsResult(
 public sealed record BuildDiagnosticsCapture(
     IReadOnlyCollection<ErrorListItemInfo> Items,
     bool Truncated = false,
-    string? Unavailable = null);
+    string? Unavailable = null,
+    bool Canceled = false);

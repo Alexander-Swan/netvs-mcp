@@ -146,7 +146,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             if (failure is not null)
             {
                 var current = GetDebuggerState(debugger);
-                return new(current.Mode, outcome: "buildFailed", generation: current.Generation,
+                return new(current.Mode, outcome: failure.Canceled ? "buildCanceled" : "buildFailed", generation: current.Generation,
                     executionSequence: current.ExecutionSequence, buildErrors: failure);
             }
         }

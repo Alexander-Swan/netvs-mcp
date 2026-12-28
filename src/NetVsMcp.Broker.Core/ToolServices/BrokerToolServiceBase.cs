@@ -788,6 +788,15 @@ internal abstract class BrokerToolServiceBase
             }
             return response;
         }
+        if (response.Value is DebuggerStateInfo { BuildErrors.Canceled: true })
+            return response with { Success = false,
+                Message = "The build was canceled, so nothing was started.",
+                Metadata = new Dictionary<string, string>
+                {
+                    ["error_code"] = ToolErrorCodes.BuildCanceled,
+                    ["sessionId"] = sessionId ?? string.Empty,
+                    ["nextActions"] = "Call debug_start again if the program should still start."
+                } };
         if (response.Value is DebuggerStateInfo { BuildErrors: { } buildErrors })
             return response with { Success = false,
                 Message = "The build failed, so nothing was started." + (buildErrors.Unavailable is null ? string.Empty : " " + buildErrors.Unavailable),

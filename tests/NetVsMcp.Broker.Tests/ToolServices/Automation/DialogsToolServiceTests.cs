@@ -236,6 +236,26 @@ public sealed class DialogsToolServiceTests : BrokerToolServiceTestBase
 
 
     [Fact]
+    public async Task DebugStart_CanceledBuildIsNotReportedAsAFailedOne()
+    {
+        var runtime = CreateRuntime(new FakeDialogAutomationService());
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First"));
+        runtime.Connections.AddOrUpdate("vs-1", new FakeVisualStudioSessionRpc("Program.cs")
+        {
+            DebugStartHandler = _ => Task.FromResult(new DebuggerStateInfo("dbgDesignMode", Outcome: "buildCanceled",
+                BuildErrors: new([], Canceled: true)))
+        });
+
+        var start = await runtime.Tools.DebugStart(sessionId: "vs-1");
+
+        Assert.False(start.Success);
+        Assert.Equal(ToolErrorCodes.BuildCanceled, start.Metadata!["error_code"]);
+        Assert.Contains("canceled, so nothing was started", start.Message);
+        Assert.DoesNotContain("output_read", start.Metadata["nextActions"]);
+    }
+
+
+    [Fact]
     public async Task DebugStart_FailedBuildIsAnErrorWithTheCompilerErrors()
     {
         var runtime = CreateRuntime(new FakeDialogAutomationService());
