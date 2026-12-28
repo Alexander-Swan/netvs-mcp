@@ -2,7 +2,7 @@
 
 Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 
-23 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+24 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -29,6 +29,7 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 | [S06-C011](#s06-c011--safeedits-unchanged-missing-file-can-be-created-and-saved-on-approval) | SafeEdits: unchanged missing file can be created and saved on approval | P0 | positive | FX-CONTRACTS |
 | [S06-C012](#s06-c012--safeedits-transient-read-failure-retains-an-approval-for-retry) | SafeEdits: transient read failure retains an approval for retry | P0 | positive | FX-CONTRACTS |
 | [S06-011](#s06-011--imports-organized-right-after-a-solution-opened-are-saved-as-reported) | Imports organized right after a solution opened are saved as reported | P1 | positive | FX-CONSOLE |
+| [S06-C013](#s06-c013--edits-and-previews-keep-the-active-document-active) | Edits and previews keep the active document active | P1 | state | FX-CONTRACTS |
 
 ### S06-001 — Direct write, insert, replace, save
 
@@ -624,3 +625,24 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 2. Call `format_and_organize` with saving at once. Repeat 3 times.
 
 **Expected result**: When the reply says that the imports were organized, the saved file has them organized.
+
+### S06-C013 — Edits and previews keep the active document active
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | state |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `document_active`, `document_open`, `edit_approve`, `edit_preview`, `editor_insert` |
+| Execution | auto |
+| C# test | [S06_Editing/SafeEditConflictTests.cs](../E2E/NetVsMcp.E2E.Tests/S06_Editing/SafeEditConflictTests.cs) |
+
+**Procedure**
+
+1. Open the scratch file, so that it is the active document.
+2. Preview and approve an edit in a file that is not open.
+3. Insert text into another file that is not open, and into the first one again.
+
+**Expected result**: The scratch file stays the active document after every step.

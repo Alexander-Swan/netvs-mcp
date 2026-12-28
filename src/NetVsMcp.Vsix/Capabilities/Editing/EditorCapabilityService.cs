@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using EnvDTE;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 using Task = System.Threading.Tasks.Task;
 
 namespace NetVsMcp.Vsix.Capabilities.Editing;
@@ -962,14 +963,17 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
         var document = FindOpenDocument(dte, resolvedPath);
         if (document is null)
         {
-            var openedWindow = dte.ItemOperations.OpenFile(resolvedPath);
-            openedWindow.Activate();
-            document = openedWindow.Document;
+            // Opening for an edit must not take focus from the document someone is working in.
+            var shell = Package.GetGlobalService(typeof(SVsUIShellOpenDocument)) as IVsUIShellOpenDocument
+                ?? throw new InvalidOperationException("Visual Studio's document service is unavailable.");
+            BackgroundDocument.Open(shell, resolvedPath);
+            document = FindOpenDocument(dte, resolvedPath)
+                ?? throw new InvalidOperationException($"Visual Studio did not return a document while opening '{resolvedPath}'.");
         }
-        else
-        {
-            document.Activate();
-        }
+
+        // Buffer edits do not require focus. Reactivating an already open document
+        // can remain inside VS's OLE activation loop while the debugger is paused.
+        // Explicit open/navigation callers activate their document separately.
 
         textDocument = document.Object("TextDocument") as TextDocument
             ?? throw new NotSupportedException("The document is not a text document.");

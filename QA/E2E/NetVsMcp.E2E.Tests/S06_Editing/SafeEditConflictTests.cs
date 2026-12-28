@@ -202,6 +202,40 @@ public sealed class SafeEditConflictTests(RunFixture fixture) : QaSuite(fixture)
             "Retained approval could not be retried after the lock was released.");
     });
 
+    [QaCase("S06-C013", "Edits and previews keep the active document active", Priority.P1, Fixture.Contracts,
+        Tools = "document_active document_open edit_approve edit_preview editor_insert")]
+    public Task EditsKeepTheActiveDocumentActive() => Contract(async test =>
+    {
+        var previewed = test.PathOf("ClosedForPreview.txt");
+        var inserted = test.PathOf("ClosedForInsert.txt");
+        await File.WriteAllTextAsync(previewed, "baseline");
+        await File.WriteAllTextAsync(inserted, "baseline");
+
+        await test.Reset();
+        await test.Ok(new DocumentOpen(Scratch));
+
+        var editId = await PreviewFile(test, previewed, "previewed");
+        await CheckActive("a preview in a closed file");
+
+        await test.Ok(new EditApprove(editId));
+        await CheckActive("an approved edit in a closed file");
+
+        await test.Ok(new EditorInsert(inserted, 1, 1, "inserted "));
+        await CheckActive("an insert into a closed file");
+
+        await test.Ok(new EditorInsert(previewed, 1, 1, "inserted "));
+        await CheckActive("an insert into an open file");
+
+        async Task CheckActive(string step)
+        {
+            var active = await test.Try(new DocumentActive());
+
+            test.Check(
+                active.Text.Contains(Scratch, StringComparison.OrdinalIgnoreCase),
+                $"After {step}, another document is active: {active.Short()}");
+        }
+    });
+
     /// <summary>Previews an edit at the beginning of the scratch file.</summary>
     private static async Task<string> Preview(ContractSteps test, string operation, string text)
     {
