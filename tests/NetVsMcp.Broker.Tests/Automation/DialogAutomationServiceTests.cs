@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using NetVsMcp.Broker.Services;
@@ -7,6 +8,17 @@ namespace NetVsMcp.Broker.Tests.Automation;
 
 public sealed class DialogAutomationServiceTests
 {
+    /// <summary>Has the class name that UI Automation reports for Visual Studio's floating windows.</summary>
+    private sealed class FloatingWindow : Window
+    {
+        protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+        private sealed class Peer(Window window) : WindowAutomationPeer(window)
+        {
+            protected override string GetClassNameCore() => "FloatingWindow";
+        }
+    }
+
     [Fact]
     public async Task ModalDialog_ListsTextAndButtons_KeepsIdsAcrossListings_InvokesButtonOnce()
     {
@@ -28,6 +40,8 @@ public sealed class DialogAutomationServiceTests
                 dialog.Loaded += (_, _) => ready.TrySetResult(dialog);
                 owner.Show();
                 dialog.Owner = owner;
+                // A floating tool window: the dialog disables its owner, so it looks modal too.
+                new FloatingWindow { Title = "Floating window test", Width = 200, Height = 100, ShowInTaskbar = false, Owner = owner }.Show();
                 try { dialog.ShowDialog(); }
                 finally { owner.Close(); }
                 closed.TrySetResult();
@@ -45,6 +59,7 @@ public sealed class DialogAutomationServiceTests
             {
                 var listed = service.List(Environment.ProcessId, default);
                 Assert.DoesNotContain(listed, d => d.Title == "Dialog test owner");
+                Assert.DoesNotContain(listed, d => d.Title == "Floating window test");
                 var first = Assert.Single(listed, d => d.Title == "Modal dialog test");
                 Assert.Contains("Save test changes?", first.Message);
                 Assert.False(first.Truncated);

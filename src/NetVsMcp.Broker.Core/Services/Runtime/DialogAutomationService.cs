@@ -137,6 +137,8 @@ internal sealed class DialogAutomationService : IDialogAutomationService
     {
         GetWindowThreadProcessId(handle, out var pid);
         if (pid != processId || !IsWindowVisible(handle)) return false;
+        // A modal dialog disables Visual Studio's floating windows, which then look modal themselves.
+        if (root.Current.ClassName == "FloatingWindow") return false;
         if (root.TryGetCurrentPattern(WindowPattern.Pattern, out var pattern) && ((WindowPattern)pattern).Current.IsModal)
             return true;
         var owner = GetWindow(handle, 4 /* GW_OWNER */);
