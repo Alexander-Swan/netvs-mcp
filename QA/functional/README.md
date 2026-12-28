@@ -8,7 +8,7 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 |---|---|---:|---:|---|
 | S01 | Discovery, help and guides | 5 | 1 | [S01-discovery-help-and-guides.md](S01-discovery-help-and-guides.md) |
 | S02 | Sessions and routing | 8 | 6 | [S02-sessions-and-routing.md](S02-sessions-and-routing.md) |
-| S03 | Status, events, logs and analytics | 5 | 2 | [S03-status-events-logs-and-analytics.md](S03-status-events-logs-and-analytics.md) |
+| S03 | Status, events, logs and analytics | 6 | 2 | [S03-status-events-logs-and-analytics.md](S03-status-events-logs-and-analytics.md) |
 | S04 | Solution and projects | 20 | 2 | [S04-solution-and-projects.md](S04-solution-and-projects.md) |
 | S05 | Documents and navigation | 20 | 6 | [S05-documents-and-navigation.md](S05-documents-and-navigation.md) |
 | S06 | Editing and refactoring | 23 | 18 | [S06-editing-and-refactoring.md](S06-editing-and-refactoring.md) |
@@ -29,4 +29,4 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 | S21 | Performance | 2 | 0 | [S21-payloads-and-startup.md](S21-payloads-and-startup.md) |
 | S90 | Schema negatives (generated) | 170 | 0 | [S90-schema-negatives-generated.md](S90-schema-negatives-generated.md) |
 
-Total: 482 cases.
+Total: 483 cases.

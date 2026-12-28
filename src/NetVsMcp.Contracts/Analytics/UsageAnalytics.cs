@@ -17,7 +17,13 @@ public sealed record ToolUsageSummaryResult(
     string GroupBy,
     string? FromDate,
     string? ToDate,
-    IReadOnlyCollection<ToolUsageSummaryRow> Rows);
+    IReadOnlyCollection<ToolUsageSummaryRow> Rows,
+    /// <summary>The toolName filter applied, echoed like fromDate/toDate; null when every tool was counted.</summary>
+    string? ToolName = null,
+    /// <summary>The category filter applied; null when unfiltered.</summary>
+    string? Category = null,
+    /// <summary>The appVersion filter applied; null when unfiltered.</summary>
+    string? AppVersion = null);
 
 public sealed record ToolUsageSummaryRow(
     string? Bucket,

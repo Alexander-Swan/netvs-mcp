@@ -352,6 +352,19 @@ public sealed class SessionToolServiceTests : BrokerToolServiceTestBase
 
 
     [Fact]
+    public void VsGetUsageSummary_EchoesItsFilters()
+    {
+        var runtime = CreateRuntime();
+
+        var response = runtime.Tools.VsGetUsageSummary(toolName: " vs_ping ", category: "Read");
+
+        Assert.True(response.Success, response.Message);
+        Assert.Equal("vs_ping", response.Value!.ToolName);
+        Assert.Equal("Read", response.Value.Category);
+        Assert.Null(response.Value.AppVersion);
+    }
+
+    [Fact]
     public void VsSelectSession_SelectsBySolutionName()
     {
         var runtime = CreateRuntime();

@@ -264,7 +264,8 @@ internal sealed partial class SessionsToolService : BrokerToolServiceBase
                 query,
                 _runtime.UsageAnalyticsEnabled,
                 _runtime.UsageAnalyticsRetentionDays);
-            var response = ToolResponse<ToolUsageSummaryResult>.Ok(summary);
+            var response = ToolResponse<ToolUsageSummaryResult>.Ok(
+                summary with { ToolName = query.ToolName, Category = query.Category, AppVersion = query.AppVersion });
             AuditToolResult(nameof(VsGetUsageSummary), null, response.Success, null, response.Message, requestPayload: query, responsePayload: response);
             return response;
         }
