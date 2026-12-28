@@ -124,7 +124,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
 
         var dte = await GetDteAsync();
         var project = FindProject(dte.Solution, request.ProjectName)
-            ?? throw new InvalidOperationException($"Project '{request.ProjectName}' was not found or is unsupported.");
+            ?? throw new ArgumentException($"Project '{request.ProjectName}' was not found or is unsupported.");
         var info = ProjectInfoFromProject(project);
         dte.Solution.Remove(project);
         return info;
@@ -166,7 +166,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
 
         var dte = await GetDteAsync();
         var project = FindProject(dte.Solution, request.ProjectName)
-            ?? throw new InvalidOperationException($"Project '{request.ProjectName}' was not found or is unsupported.");
+            ?? throw new ArgumentException($"Project '{request.ProjectName}' was not found or is unsupported.");
         await WaitForProjectFileReloadAsync(TryGetProjectPath(project), cancellationToken);
         project.ProjectItems.AddFromFile(filePath);
         return ProjectInfoFromProject(project);
@@ -188,7 +188,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
 
         var dte = await GetDteAsync();
         var project = FindProject(dte.Solution, request.ProjectName)
-            ?? throw new InvalidOperationException($"Project '{request.ProjectName}' was not found or is unsupported.");
+            ?? throw new ArgumentException($"Project '{request.ProjectName}' was not found or is unsupported.");
         var item = FindProjectItem(project.ProjectItems, request.FilePath.Trim());
         if (item is null)
         {
@@ -406,7 +406,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
 
         var dte = await GetDteAsync();
         var project = FindProject(dte.Solution, request.ProjectName)
-            ?? throw new InvalidOperationException($"Project '{request.ProjectName}' was not found or is unsupported.");
+            ?? throw new ArgumentException($"Project '{request.ProjectName}' was not found or is unsupported.");
 
         dte.Solution.SolutionBuild.StartupProjects = new[] { project.UniqueName };
         return new StartupProjectResult([project.UniqueName], false);
@@ -720,7 +720,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         }
 
         return FindProject(dte.Solution, projectName)
-            ?? throw new InvalidOperationException($"Project '{projectName}' was not found or is unsupported.");
+            ?? throw new ArgumentException($"Project '{projectName}' was not found or is unsupported.");
     }
 
     private static string RequireProjectPath(Project project)
@@ -1167,7 +1167,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         if (projectName is not null)
         {
             var project = FindProject(dte.Solution, projectName)
-                ?? throw new InvalidOperationException($"Project '{projectName}' was not found or is unsupported.");
+                ?? throw new ArgumentException($"Project '{projectName}' was not found or is unsupported.");
             var projectPath = EmptyToNull(GetProjectFullName(project))
                 ?? throw new InvalidOperationException($"Project '{projectName}' does not have a project file path.");
 

@@ -92,7 +92,7 @@ internal sealed class DialogAutomationService : IDialogAutomationService
         {
             if (!dialogs.TryGetValue(dialogId, out dialog!) || dialog.ProcessId != processId ||
                 !dialog.Buttons.TryGetValue(buttonId, out button!))
-                throw new InvalidOperationException("Unknown dialog or button ID for this session. Call dialog_list again.");
+                throw new KeyNotFoundException("Unknown or already-used dialog or button ID for this session. Call dialog_list for current IDs.");
             // One attempt per snapshot prevents accidental retries after an uncertain invocation.
             dialogs.Remove(dialogId);
         }

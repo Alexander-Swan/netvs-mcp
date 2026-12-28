@@ -280,7 +280,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
               {
                 CallToolFilters = [next => async (request, ct) =>
                 {
-                    var result = await next(request, ct);
+                    var result = ToolArgumentValidator.Validate(request) ?? await next(request, ct);
                     if (request.Params is { } parameters && formatter.Handles(parameters.Name))
                         formatter.Apply(result, parameters.Name, tools.GetResponseSolutionPath(parameters.Arguments), parameters.Arguments);
                     surfacer.AppendGuideIfFirstUse(request, result);

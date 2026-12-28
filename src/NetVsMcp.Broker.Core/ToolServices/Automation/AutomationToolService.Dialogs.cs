@@ -61,6 +61,10 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
                 response = FailWithCode<T>("Dialog automation timed out. Call dialog_list before attempting another response; a button invocation may already have occurred.", ToolErrorCodes.OperationTimedOut);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (KeyNotFoundException ex)
+            {
+                response = FailWithCode<T>(ex.Message, ToolErrorCodes.InvalidRequest);
+            }
             catch (Exception ex)
             {
                 response = FailWithCode<T>($"Dialog automation failed: {ex.Message}", ToolErrorCodes.VisualStudioError);

@@ -79,7 +79,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             {
                 filters.AddCallToolFilter(next => async (request, cancellationToken) =>
                 {
-                    var result = await next(request, cancellationToken);
+                    var result = ToolArgumentValidator.Validate(request) ?? await next(request, cancellationToken);
                     if (request.Params is { } parameters && _responseFormatter.Handles(parameters.Name))
                         _responseFormatter.Apply(result, parameters.Name,
                             _tools.GetResponseSolutionPath(parameters.Arguments), parameters.Arguments);

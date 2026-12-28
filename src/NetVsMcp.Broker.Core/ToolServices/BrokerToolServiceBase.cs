@@ -514,8 +514,25 @@ internal abstract class BrokerToolServiceBase
         string toolName,
         Exception exception,
         object? requestPayload = null,
-        BrokerLogLevel? level = null) =>
-        AuditBrokerFailure<T>(toolName, $"{toolName} failed: {exception.Message}", requestPayload, level: level);
+        BrokerLogLevel? level = null)
+    {
+        if (exception is not ArgumentException)
+            return AuditBrokerFailure<T>(toolName, $"{toolName} failed: {exception.Message}", requestPayload, level: level);
+
+        // An argument the broker rejects is the caller's mistake, not a broker fault: report it as invalid_request.
+        var response = FailWithCode<T>(exception.Message, ToolErrorCodes.InvalidRequest);
+        AuditToolResult(
+            toolName,
+            null,
+            success: false,
+            selectedSessionId: null,
+            response.Message,
+            failureReason: "InvalidRequest",
+            level: BrokerLogLevel.Warning,
+            requestPayload: requestPayload,
+            responsePayload: response);
+        return response;
+    }
 
 
     protected static string? NormalizeFailureReason(string? failureReason)

@@ -701,6 +701,64 @@ public sealed class LocalMcpHttpHostTests
         }
     }
 
+    [Theory]
+    [InlineData("console_send", "{}", "Mandatory parameter 'text' was not provided by the agent.")]
+    [InlineData("vs_get_logs", "{\"maxFiles\":\"many\"}", "Parameter `maxFiles` must be integer, not the string \"many\".")]
+    public async Task McpToolCall_NamesTheArgumentThatIsMissingOrWrong(string tool, string arguments, string message)
+    {
+        var response = await CallToolAsync<object>(tool, arguments);
+
+        Assert.False(response.Success);
+        Assert.Equal(message, response.Message);
+        Assert.Equal(ToolErrorCodes.InvalidRequest, response.Metadata!["error_code"]);
+    }
+
+    [Fact]
+    public async Task McpToolCall_ReportsAnArgumentTheRouterRejectsAsAnInvalidRequest()
+    {
+        var response = await CallToolAsync<object>("vs_close_instance", "{\"ownershipToken\":\"none\",\"timeoutSeconds\":0}");
+
+        Assert.False(response.Success);
+        Assert.StartsWith("timeoutSeconds must be", response.Message);
+        Assert.Equal(ToolErrorCodes.InvalidRequest, response.Metadata!["error_code"]);
+    }
+
+    [Fact]
+    public async Task McpToolCall_AcceptsANumberSentAsText()
+    {
+        var response = await CallToolAsync<object>("vs_get_logs", "{\"maxFiles\":\"2\"}");
+
+        Assert.True(response.Success, response.Message);
+    }
+
+    private static async Task<ToolResponse<T>> CallToolAsync<T>(string tool, string arguments)
+    {
+        var port = GetAvailablePort();
+        var runtime = CreateRuntime($"http://127.0.0.1:{port}");
+        await runtime.StartAsync(CancellationToken.None);
+
+        try
+        {
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+            using var initialize = await InitializeMcpAsync(http, "/mcp", 1);
+            initialize.EnsureSuccessStatusCode();
+
+            using var call = await PostMcpAsync(http, "/mcp", new
+            {
+                jsonrpc = "2.0",
+                id = 2,
+                method = "tools/call",
+                @params = new { name = tool, arguments = JsonSerializer.Deserialize<JsonElement>(arguments) }
+            });
+            call.EnsureSuccessStatusCode();
+            return await ReadMcpToolResponseAsync<T>(call);
+        }
+        finally
+        {
+            await runtime.StopAsync();
+        }
+    }
+
     [Fact]
     public async Task McpToolCall_AppendsBestPracticeGuideOncePerCategory()
     {

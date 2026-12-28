@@ -83,7 +83,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         var solutionBuild = dte.Solution?.SolutionBuild
             ?? throw new InvalidOperationException("Visual Studio solution build service is unavailable.");
         var projectUniqueName = FindProjectUniqueName(dte.Solution, request.ProjectName)
-            ?? throw new InvalidOperationException($"Project '{request.ProjectName}' was not found.");
+            ?? throw new ArgumentException($"Project '{request.ProjectName}' was not found.");
 
         return await RunTrackedBuildAsync(dte, solutionBuild, projectUniqueName, vsBuildScope.vsBuildScopeProject,
             vsBuildAction.vsBuildActionBuild, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.BuildProject(ActiveConfigurationName(solutionBuild), projectUniqueName, false); },
@@ -279,7 +279,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             }
         }
 
-        throw new InvalidOperationException($"Build configuration '{request.Configuration}' was not found.");
+        throw new ArgumentException($"Build configuration '{request.Configuration}' was not found. Call build_configuration_get for the available configurations.");
     }
 
 

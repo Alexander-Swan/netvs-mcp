@@ -61,6 +61,20 @@ public sealed class DialogsToolServiceTests : BrokerToolServiceTestBase
     }
 
 
+    [Fact]
+    public async Task DialogRespond_ReportsAnUnknownIdAsAnInvalidRequest()
+    {
+        var runtime = CreateRuntime();
+        runtime.Sessions.Register(CreateRegistration("vs-1", "First"));
+        var backend = new FakeDialogAutomationService { OnRespond = () => throw new KeyNotFoundException("Unknown dialog.") };
+
+        var response = await new BrokerToolService(runtime, backend).DialogRespond("stale", "button");
+
+        Assert.False(response.Success);
+        Assert.Equal(ToolErrorCodes.InvalidRequest, response.Metadata!["error_code"]);
+        Assert.Equal("Unknown dialog.", response.Message);
+    }
+
     private sealed class FakeDialogAutomationService : IDialogAutomationService
     {
         public int ProcessId { get; private set; }

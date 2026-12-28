@@ -51,12 +51,12 @@ public sealed class DialogAutomationServiceTests
                 Assert.False(Assert.Single(first.Buttons, b => b.Name == "Unavailable").IsEnabled);
                 var firstButton = Assert.Single(first.Buttons, b => b.Name == "Cancel");
                 Assert.True(firstButton.IsEnabled);
-                Assert.Throws<InvalidOperationException>(() => service.Respond(Environment.ProcessId + 1, first.DialogId, firstButton.ButtonId, default));
+                Assert.Throws<KeyNotFoundException>(() => service.Respond(Environment.ProcessId + 1, first.DialogId, firstButton.ButtonId, default));
                 var current = Assert.Single(service.List(Environment.ProcessId, default), d => d.Title == "Modal dialog test");
-                Assert.Throws<InvalidOperationException>(() => service.Respond(Environment.ProcessId, first.DialogId, firstButton.ButtonId, default));
+                Assert.Throws<KeyNotFoundException>(() => service.Respond(Environment.ProcessId, first.DialogId, firstButton.ButtonId, default));
                 var currentButton = Assert.Single(current.Buttons, b => b.Name == "Cancel");
                 Assert.True(service.Respond(Environment.ProcessId, current.DialogId, currentButton.ButtonId, default));
-                Assert.Throws<InvalidOperationException>(() => service.Respond(Environment.ProcessId, current.DialogId, currentButton.ButtonId, default));
+                Assert.Throws<KeyNotFoundException>(() => service.Respond(Environment.ProcessId, current.DialogId, currentButton.ButtonId, default));
             }).WaitAsync(TimeSpan.FromSeconds(15));
             await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         }
