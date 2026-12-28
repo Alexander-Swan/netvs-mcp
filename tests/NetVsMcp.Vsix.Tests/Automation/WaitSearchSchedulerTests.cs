@@ -28,18 +28,19 @@ public sealed class WaitSearchSchedulerTests
     [Fact]
     public async Task RunAsync_NeverRunsMoreWorkersThanSlotsWhenSearchesIgnoreCancellation()
     {
-        using var release = new ManualResetEventSlim();
+        // Waits without holding a thread: the thread pool of a small machine has none to spare for four of them.
+        using var release = new SemaphoreSlim(0);
         var slots = new WaitSearchSlots();
         var running = 0;
         var peak = 0;
 
-        Task<int?> BlockedAsync(CancellationToken _)
+        async Task<int?> BlockedAsync(CancellationToken _)
         {
             var now = Interlocked.Increment(ref running);
             InterlockedMax(ref peak, now);
-            release.Wait();  // a UIA call stuck in the provider: cancellation is not observed
+            await release.WaitAsync();  // a UIA call stuck in the provider: cancellation is not observed
             Interlocked.Decrement(ref running);
-            return Task.FromResult<int?>(null);
+            return null;
         }
 
         var outcome = await WaitSearchScheduler.RunAsync<int>(BlockedAsync, TimeSpan.FromMilliseconds(600), slots, 4, Fast,
@@ -55,7 +56,7 @@ public sealed class WaitSearchSchedulerTests
         Assert.Equal(WaitSearchOutcomeKind.Starved, second.Kind);
         Assert.Equal(4, peak);
 
-        release.Set();
+        release.Release(4);
         await WaitUntilAsync(() => slots.Live == 0);
     }
 
