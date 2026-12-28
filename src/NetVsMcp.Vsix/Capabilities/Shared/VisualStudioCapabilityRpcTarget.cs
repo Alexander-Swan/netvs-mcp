@@ -845,8 +845,8 @@ internal sealed class VisualStudioCapabilityRpcTarget
         { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.InspectionUnavailable }; }
         catch (ArgumentException ex)
         { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.InvalidRequest }; }
-        // A debugger in the wrong mode is the caller's to correct, not an RPC failure.
-        catch (InvalidDebuggerStateException ex)
+        // A missing file or a debugger in the wrong mode is the caller's to correct, not an RPC failure.
+        catch (Exception ex) when (ex is System.IO.FileNotFoundException or System.IO.DirectoryNotFoundException or InvalidDebuggerStateException)
         { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.InvalidRequest }; }
         catch (NotSupportedException ex)
         { throw new LocalRpcException(ex.Message) { ErrorCode = NetVsMcp.Contracts.Protocol.VsRpcErrorCodes.FeatureUnavailable }; }
