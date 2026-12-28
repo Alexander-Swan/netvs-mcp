@@ -621,6 +621,8 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         string? project, vsBuildScope scope, vsBuildAction action, Action issue, bool wait, CancellationToken cancellationToken,
         ErrorListRequest? captureDiagnostics = null, IVsOutputWindow? outputWindow = null)
     {
+        // What the Build pane holds before this build, read before the build is registered.
+        var outputBaseline = wait ? await ReadBuildPaneAsync(dte, cancellationToken) : null;
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (solutionBuild.BuildState == vsBuildState.vsBuildStateInProgress)
@@ -653,6 +655,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             // tracked until its completion event or VS's idle state ends it; build_cancel is the
             // explicit control.
             if (wait) await WaitForTicketAsync(solutionBuild, ticket, cancellationToken);
+            if (wait && ticket.Completed.HasValue) await WaitForBuildOutputAsync(dte, outputBaseline, cancellationToken);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             var errors = ticket.Completed.HasValue ? ticket.Errors ?? -1 : solutionBuild.LastBuildInfo;
             var outcome = ticket.Outcome;
@@ -706,6 +709,35 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         {
             System.Diagnostics.Trace.TraceWarning("NetVsMcp: build state unavailable: {0}", ex.Message);
         }
+    }
+
+    // VS writes the build summary to the Build pane after its build-done event. A waited build
+    // returns once this build's summary has appeared after the text the pane held before it, and
+    // the pane has stopped changing (at most 5 seconds), so an output_read right after it sees the
+    // whole build. Unchanged output of an earlier build does not count.
+    private async Task WaitForBuildOutputAsync(DTE2 dte, string? baseline, CancellationToken cancellationToken)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        string? previous = null;
+        while (waited.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            var current = await ReadBuildPaneAsync(dte, cancellationToken);
+            if (current is null) return;
+            if (BuildOutputCompletion.HasSummary(BuildOutputCompletion.Added(baseline, current)))
+            {
+                if (current == previous) return;
+                previous = current;
+            }
+            await Task.Delay(150, cancellationToken);
+        }
+    }
+
+    private async Task<string?> ReadBuildPaneAsync(DTE2 dte, CancellationToken cancellationToken)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        var panes = dte.ToolWindows?.OutputWindow?.OutputWindowPanes;
+        var pane = panes is null ? null : FindOutputPane(panes, null);
+        return pane is null ? null : await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken);
     }
 
     private void OnTrackedBuildBegin(vsBuildScope scope, vsBuildAction action)
