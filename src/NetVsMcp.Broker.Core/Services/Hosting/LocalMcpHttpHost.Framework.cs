@@ -18,6 +18,8 @@ namespace NetVsMcp.Broker.Services;
 // A managed listener avoids HTTP.sys URL reservations and administrator requirements.
 internal sealed class LocalMcpHttpHost : IAsyncDisposable
 {
+    private const int MaxBodyLength = 30_000_000;
+    private static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(3);
     private static readonly JsonSerializerOptions Serializer = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -108,10 +110,17 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
 
     private async Task ServeAsync(IHttpContextImpl context, CancellationToken token)
     {
+        ChunkedRequestBody? chunked = null;
         try
         {
             var request = context.Request;
             var response = context.Response;
+            if (request.Headers["Transfer-Encoding"] is not null)
+            {
+                if (!ChunkedRequestBody.IsChunked(request))
+                { response.KeepAlive = false; response.StatusCode = 501; return; }
+                chunked = ChunkedRequestBody.Open(request);
+            }
             var path = request.Url.AbsolutePath.TrimEnd('/');
             var origin = request.Headers["Origin"];
             if (origin is not null && (!Uri.TryCreate(origin, UriKind.Absolute, out var originUri) ||
@@ -155,12 +164,17 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             // Cap input independently of Content-Length (including chunked requests).
             using var input = new MemoryStream();
             var buffer = new byte[8192];
-            int count;
-            while ((count = await request.InputStream.ReadAsync(buffer, 0, buffer.Length, token).ConfigureAwait(false)) > 0)
+            try
             {
-                if (input.Length + count > 30_000_000) { response.StatusCode = 413; return; }
-                input.Write(buffer, 0, count);
+                int count;
+                while ((count = await (chunked?.ReadAsync(buffer, token) ??
+                    request.InputStream.ReadAsync(buffer, 0, buffer.Length, token)).ConfigureAwait(false)) > 0)
+                {
+                    if (input.Length + count > MaxBodyLength) { response.StatusCode = 413; return; }
+                    input.Write(buffer, 0, count);
+                }
             }
+            catch (InvalidDataException) { response.StatusCode = 400; return; }
             input.Position = 0;
             JsonRpcMessage? message;
             try { message = await JsonSerializer.DeserializeAsync<JsonRpcMessage>(input, cancellationToken: token); }
@@ -205,7 +219,19 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             try { context.Response.StatusCode = 500; }
             catch (InvalidOperationException) { /* The response stream may already be committed. */ }
         }
-        finally { context.Close(); }
+        finally
+        {
+            // Unread chunks would be taken for the next request.
+            if (chunked is { IsComplete: false } &&
+                !await chunked.TryDrainAsync(MaxBodyLength, DrainTimeout, token).ConfigureAwait(false))
+            {
+                try { context.Response.KeepAlive = false; }
+                catch (InvalidOperationException) { /* The response stream may already be committed. */ }
+            }
+            // EmbedIO sends nothing at all, not even the status, for a response whose stream was never opened.
+            _ = context.Response.OutputStream;
+            context.Close();
+        }
     }
 
     private McpServerOptions CreateOptions(bool webAutomation, string? profile)

@@ -245,9 +245,9 @@ public sealed class ClientTests : OfflineRun
             .Select(request => request.Arguments.GetString("buttonId")));
     }
 
-    /// <summary>The server does not read chunked bodies yet, see <see cref="KnownLengthHandler"/>.</summary>
+    /// <summary>The MCP library sends chunks. So every live test also covers that the server reads them.</summary>
     [Fact]
-    public async Task RequestsDeclareTheirLength()
+    public async Task RequestsAreSentInChunks()
     {
         var before = Studio.ChunkedRequests;
 
@@ -258,7 +258,7 @@ public sealed class ClientTests : OfflineRun
             Studio.Received.Last(request => request.Tool == "breakpoint_list").Arguments
                 .GetString("nameContains")!.Length);
 
-        Assert.Equal(before, Studio.ChunkedRequests);
+        Assert.True(Studio.ChunkedRequests > before);
     }
 
     [Fact]

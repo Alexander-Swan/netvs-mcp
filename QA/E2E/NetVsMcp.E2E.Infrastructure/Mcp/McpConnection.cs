@@ -12,7 +12,7 @@ internal sealed class McpConnection(Uri endpoint, Uri webEndpoint, Action<object
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(300);
 
     private readonly HttpClient _http =
-        new(new KnownLengthHandler(new SocketsHttpHandler { PooledConnectionIdleTimeout = TimeSpan.FromSeconds(4) }))
+        new(new SocketsHttpHandler { PooledConnectionIdleTimeout = TimeSpan.FromSeconds(4) })
         {
             Timeout = Timeout.InfiniteTimeSpan,
         };
