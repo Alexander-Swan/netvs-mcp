@@ -38,6 +38,7 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
     internal Action? OnStop;
     internal int StopCalls;
     internal int BaselineCalls;
+    internal Func<bool> IsCommandAvailable = () => true;
     internal Action OnBaselineApply = () => { };
 
     internal DebuggerIntegrationFixture(bool designMode = false, IHotReloadInitializationNotification? notification = null)
@@ -85,7 +86,7 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
         });
         var dteEvents = Proxy<Events>.Create(call => call.MethodName == "get_DebuggerEvents" ? events : throw new NotSupportedException(call.MethodName));
         var solution = Proxy<Solution>.Create(call => call.MethodName == "get_FullName" ? SolutionPath : throw new NotSupportedException(call.MethodName));
-        var command = Proxy<Command>.Create(call => call.MethodName == "get_IsAvailable" ? true : throw new NotSupportedException(call.MethodName));
+        var command = Proxy<Command>.Create(call => call.MethodName == "get_IsAvailable" ? IsCommandAvailable() : throw new NotSupportedException(call.MethodName));
         var commands = Proxy<Commands>.Create(call => call.MethodName == "Item" ? command : throw new NotSupportedException(call.MethodName));
         var dte = Proxy<DTE>.Create(call => call.MethodName switch
         {

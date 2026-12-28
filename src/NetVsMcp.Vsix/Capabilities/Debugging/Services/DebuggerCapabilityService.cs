@@ -329,6 +329,19 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                 "Hot Reload session initialization was not confirmed before editing was allowed. Restart debugging before editing source and applying changes.",
                 Array.Empty<ErrorListItemInfo>());
 
+        // VS enables the command only after it has processed the edited buffer; a call made
+        // right after an edit can otherwise be rejected as "not available".
+        var availability = System.Diagnostics.Stopwatch.StartNew();
+        while (!IsCommandAvailable(dte, "Debug.ApplyCodeChanges") && availability.Elapsed < TimeSpan.FromSeconds(3))
+        {
+            await Task.Delay(100, cancellationToken);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode)
+                return new HotReloadApplyResult(false,
+                    "The debugger is not running; Hot Reload requires an active debug session.",
+                    Array.Empty<ErrorListItemInfo>());
+        }
+
         try
         {
             // Debug.ApplyCodeChanges is the underlying command for both classic Edit and
@@ -350,6 +363,13 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             ? "Requested code changes; no compile errors were reported. Runtime behavior has not been verified. If paused, step or continue to a fresh stop before checking updated values."
             : $"Requested code changes, but {errors.Count} compile error(s) were reported.";
         return new HotReloadApplyResult(success, message, errors);
+    }
+
+    private static bool IsCommandAvailable(DTE dte, string name)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try { return dte.Commands.Item(name, 0).IsAvailable; }
+        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.COMException) { return false; }
     }
 
     private static IReadOnlyCollection<ErrorListItemInfo> ReadCompileErrors(DTE2? dte2)
