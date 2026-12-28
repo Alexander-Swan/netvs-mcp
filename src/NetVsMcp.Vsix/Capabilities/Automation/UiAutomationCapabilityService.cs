@@ -120,6 +120,11 @@ internal sealed class UiAutomationCapabilityService
         var from = Center(match.Element.Current.BoundingRectangle);
         var toX = request.X ?? (int)from.X;
         var toY = request.Y ?? (int)from.Y;
+        if (!await EnsurePointReachesElementAsync(match.Element, from, cancellationToken))
+        {
+            return CoveredFailure(request, "drag");
+        }
+
         MoveMouse((int)from.X, (int)from.Y);
         MouseEvent(MouseEventFlags.LeftDown);
         MoveMouse(toX, toY);
@@ -374,6 +379,11 @@ internal sealed class UiAutomationCapabilityService
         }
 
         var point = Center(match.Element.Current.BoundingRectangle);
+        if (!await EnsurePointReachesElementAsync(match.Element, point, cancellationToken))
+        {
+            return CoveredFailure(request, "click");
+        }
+
         MoveMouse((int)point.X, (int)point.Y);
         for (var index = 0; index < count; index++)
         {
@@ -602,6 +612,165 @@ internal sealed class UiAutomationCapabilityService
     private static void MoveMouse(int x, int y) => SetCursorPos(x, y);
 
     private static void MouseEvent(MouseEventFlags flags) => mouse_event((uint)flags, 0, 0, 0, UIntPtr.Zero);
+
+    private static AutomationResult CoveredFailure(AutomationRequest request, string action) =>
+        AutomationSupport.Failure(
+            request,
+            $"The element is covered by another window, so the {action} was not sent. Bring the target window to the front and retry, or use ui_invoke.",
+            ("backend", "uia-input"),
+            ("reason", "covered"));
+
+    // Mouse input goes to whatever is on screen at the point, so check that the element itself is there. If another
+    // window covers it, activate the element's window and check again rather than clicking into the other window.
+    private static async Task<bool> EnsurePointReachesElementAsync(AutomationElement element, System.Windows.Point point, CancellationToken cancellationToken)
+    {
+        if (PointReachesElement(element, point))
+        {
+            return true;
+        }
+
+        var window = TopLevelWindowOf(element);
+        if (window == 0 || !TrySetForegroundWindow(window))
+        {
+            return false;
+        }
+
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            await Task.Delay(50, cancellationToken).ConfigureAwait(false);
+            if (PointReachesElement(element, point))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The input reaches the element only if the window at the point is the element's own top-level window and the
+    // element under the point is the element, a part of it, or a container it sits in. A dialog, popup or other window
+    // of the same process, or a sibling control drawn over the element, would take the input instead.
+    private static bool PointReachesElement(AutomationElement element, System.Windows.Point point)
+    {
+        var window = WindowFromPoint(new NativePoint { X = (int)point.X, Y = (int)point.Y });
+        if (window == IntPtr.Zero)
+        {
+            return true; // Nothing to compare against; keep the previous behavior instead of refusing input.
+        }
+
+        var elementWindow = TopLevelWindowOf(element);
+        if (elementWindow != 0)
+        {
+            if (GetAncestor(window, GetAncestorRoot).ToInt64() != elementWindow)
+            {
+                return false;
+            }
+        }
+        else
+        {
+            // No window handle anywhere above the element: fall back to the process at the point.
+            int elementProcessId;
+            try
+            {
+                elementProcessId = element.Current.ProcessId;
+            }
+            catch (ElementNotAvailableException)
+            {
+                return false;
+            }
+
+            GetWindowThreadProcessId(window, out var windowProcessId);
+            if (windowProcessId != elementProcessId)
+            {
+                return false;
+            }
+        }
+
+        AutomationElement hit;
+        try
+        {
+            hit = AutomationElement.FromPoint(point);
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
+        {
+            return true; // The window check above already passed; UIA cannot say more about this point.
+        }
+
+        return hit is null || IsSameOrRelated(element, hit);
+    }
+
+    // The element under the point is the target, one of its descendants (a text run inside a button), or one of its
+    // ancestors (the target itself does not take part in hit testing). Any other element covers the target.
+    private static bool IsSameOrRelated(AutomationElement target, AutomationElement hit)
+    {
+        try
+        {
+            return System.Windows.Automation.Automation.Compare(target, hit) || IsAncestorOf(target, hit) || IsAncestorOf(hit, target);
+        }
+        catch (ElementNotAvailableException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsAncestorOf(AutomationElement ancestor, AutomationElement element)
+    {
+        var walker = TreeWalker.RawViewWalker;
+        var root = AutomationElement.RootElement;
+        var current = walker.GetParent(element);
+        for (var depth = 0; current is not null && depth < 256; depth++)
+        {
+            if (System.Windows.Automation.Automation.Compare(current, root))
+            {
+                return false; // The desktop contains everything; it does not make a covering element related.
+            }
+
+            if (System.Windows.Automation.Automation.Compare(current, ancestor))
+            {
+                return true;
+            }
+
+            current = walker.GetParent(current);
+        }
+
+        return false;
+    }
+
+    private static long TopLevelWindowOf(AutomationElement element)
+    {
+        var walker = TreeWalker.ControlViewWalker;
+        try
+        {
+            for (var current = element; current is not null; current = walker.GetParent(current))
+            {
+                var handle = current.Current.NativeWindowHandle;
+                if (handle != 0)
+                {
+                    return GetAncestor(new IntPtr(handle), GetAncestorRoot).ToInt64();
+                }
+            }
+        }
+        catch (ElementNotAvailableException)
+        {
+        }
+
+        return 0;
+    }
+
+    private const uint GetAncestorRoot = 2;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(NativePoint point);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
 
     private static string GetWindowText(IntPtr hwnd)
     {
