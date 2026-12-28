@@ -31,6 +31,10 @@ internal sealed class UiAutomationCapabilityService
     private readonly AsyncPackage package;
     private readonly object elementsLock = new();
     private readonly Dictionary<string, ElementRef> elements = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Queue<string> elementOrder = new();
+
+    // Every lookup registers an ID, so keep only the most recent ones over a long session.
+    internal const int MaxRegisteredElements = 4096;
     private int nextElementId;
 
     public UiAutomationCapabilityService(AsyncPackage package)
@@ -378,6 +382,11 @@ internal sealed class UiAutomationCapabilityService
         lock (elementsLock)
         {
             elements[id] = new ElementRef(element, hwnd);
+            elementOrder.Enqueue(id);
+            while (elementOrder.Count > MaxRegisteredElements)
+            {
+                elements.Remove(elementOrder.Dequeue());
+            }
         }
 
         return new ElementMatch(id, element);
