@@ -136,6 +136,7 @@ internal sealed class UiAutomationCapabilityService
         {
             return InputRejected(request, "drag");
         }
+
         return AutomationSupport.Success(request, null, ("backend", "uia-input"), ("elementId", ElementId(match)));
     }
 
@@ -204,24 +205,108 @@ internal sealed class UiAutomationCapabilityService
         return AutomationSupport.Success(request, null, ("backend", "sendkeys"));
     }
 
+    internal static readonly TimeSpan WaitSearchInterval = TimeSpan.FromMilliseconds(500);
+    internal static readonly TimeSpan MaxWaitSearchInterval = TimeSpan.FromSeconds(4);
+    internal const int MaxWaitSearches = 4;
+
+    /// <summary>The pause before the next wait search: it doubles from <see cref="WaitSearchInterval"/> up to
+    /// <see cref="MaxWaitSearchInterval"/>, so a search that must walk a large tree eventually runs long enough while
+    /// an element added late is still found by a search started soon after it appears.</summary>
+    internal static TimeSpan NextWaitSearchInterval(TimeSpan current) =>
+        current < WaitSearchInterval ? WaitSearchInterval
+        : current.Ticks * 2 > MaxWaitSearchInterval.Ticks ? MaxWaitSearchInterval : TimeSpan.FromTicks(current.Ticks * 2);
+
+    /// <summary>Wait-search workers still running, across all waits of this session. A canceled search holds its
+    /// slot until its worker returns, so a provider blocked inside a UIA call cannot pile up workers.</summary>
+    private readonly WaitSearchSlots waitSearchSlots = new();
+
     public async Task<AutomationResult> UiWaitForElementAsync(AutomationRequest request, CancellationToken cancellationToken)
     {
         var timeout = TimeSpan.FromMilliseconds(Math.Max(1, request.TimeoutMilliseconds));
-        var started = DateTime.UtcNow;
-        while (DateTime.UtcNow - started < timeout)
+        // A search that finds nothing walks the whole tree, which takes seconds in a large UI, and it misses an element
+        // added behind its walk. New searches start at growing intervals; each walks breadth-first (a shallow element
+        // that appears late is found after a few calls) and stops between UIA calls when canceled. At most
+        // MaxWaitSearches workers run: when all are busy the oldest search is canceled and the next starts once a
+        // worker has returned.
+        var outcome = await WaitSearchScheduler.RunAsync<ElementMatch>(
+            async ct => (await WaitSearchAsync(request, ct)).Select(match => (ElementMatch?)match).FirstOrDefault(match => match?.Element is not null),
+            timeout, waitSearchSlots, MaxWaitSearches, NextWaitSearchInterval, cancellationToken);
+        if (outcome.Value is { } found)
+            return AutomationSupport.Success(request, SerializeElement(found), ("backend", "uia"), ("elementId", ElementId(found)));
+
+        return outcome.Kind == WaitSearchOutcomeKind.Starved
+            ? AutomationSupport.Failure(request,
+                "Timed out waiting for UI element: earlier UI Automation searches are still blocked in the target's provider.",
+                ("backend", "uia"))
+            : AutomationSupport.Failure(request, "Timed out waiting for UI element.", ("backend", "uia"));
+    }
+
+    private async Task<IReadOnlyCollection<ElementMatch>> WaitSearchAsync(AutomationRequest request, CancellationToken cancellationToken)
+    {
+        var cached = await FindRegisteredElementAsync(request);
+        if (cached is not null)
+            return [cached.Value];
+
+        var roots = await ResolveAutomationRootsAsync(request, cancellationToken);
+        var condition = SelectorConditions.BuildSelectorCondition(request.Selector ?? string.Empty);
+        return await Task.Run(() => SearchBreadthFirst(roots, condition, cancellationToken), cancellationToken);
+    }
+
+    // Level by level: one server-side child search per node, so a match near the top is found before a large list
+    // deeper down is enumerated, and cancellation is checked between calls (a descendant FindFirst cannot be stopped).
+    private IReadOnlyCollection<ElementMatch> SearchBreadthFirst(IReadOnlyCollection<AutomationElement> roots, Condition condition,
+        CancellationToken cancellationToken)
+    {
+        var level = new List<AutomationElement>();
+        foreach (var root in roots)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var match = (await FindElementsAsync(request, firstOnly: true, cancellationToken)).FirstOrDefault();
-            if (match.Element is not null)
-            {
-                return AutomationSupport.Success(request, SerializeElement(match), ("backend", "uia"), ("elementId", ElementId(match)));
-            }
-
-            await Task.Delay(100, cancellationToken);
+            var self = TryFind(() => root.FindFirst(TreeScope.Element, condition));
+            if (self is not null)
+                return [RegisterElement(self)];
+            level.Add(root);
         }
 
-        return AutomationSupport.Failure(request, "Timed out waiting for UI element.", ("backend", "uia"));
+        var visited = 0;
+        while (level.Count > 0 && visited < MaxBreadthFirstNodes)
+        {
+            foreach (var node in level)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var hit = TryFind(() => node.FindFirst(TreeScope.Children, condition));
+                if (hit is not null)
+                    return [RegisterElement(hit)];
+            }
+
+            var next = new List<AutomationElement>();
+            foreach (var node in level)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var children = TryFindAll(() => node.FindAll(TreeScope.Children, Condition.TrueCondition));
+                foreach (AutomationElement child in children)
+                    next.Add(child);
+            }
+
+            visited += next.Count;
+            level = next;
+        }
+
+        return Array.Empty<ElementMatch>();
+
+        static AutomationElement? TryFind(Func<AutomationElement?> find)
+        {
+            try { return find(); }
+            catch (ElementNotAvailableException) { return null; }  // the node went away during the walk
+        }
+
+        static System.Collections.IEnumerable TryFindAll(Func<AutomationElementCollection> find)
+        {
+            try { return find(); }
+            catch (ElementNotAvailableException) { return Array.Empty<AutomationElement>(); }
+        }
     }
+
+    private const int MaxBreadthFirstNodes = 200_000;
 
     public async Task<AutomationResult> UiWaitIdleAsync(AutomationRequest request, CancellationToken cancellationToken)
     {
@@ -243,8 +328,18 @@ internal sealed class UiAutomationCapabilityService
     internal async Task<TargetWindow?> ResolveTargetWindowAsync(AutomationRequest request, CancellationToken cancellationToken)
     {
         var windows = await ResolveTargetWindowsAsync(request, cancellationToken);
-        return windows.Count == 0 ? null : windows.First();
+        return PickPrimaryWindow(windows);
     }
+
+    // Key input needs the app's real top-level window. WPF and WinForms processes also own untitled
+    // helper windows of similar size; activating one of those swallows the keys.
+    internal static TargetWindow? PickPrimaryWindow(IReadOnlyCollection<TargetWindow> windows) =>
+        windows.Count == 0
+            ? null
+            : windows
+                .OrderByDescending(window => !string.IsNullOrWhiteSpace(window.Title))
+                .ThenByDescending(window => (long)window.Bounds.Width * window.Bounds.Height)
+                .First();
 
     /// <summary>
     /// Resolves the candidate windows for a request (debugged-process windows plus any
@@ -325,22 +420,39 @@ internal sealed class UiAutomationCapabilityService
         }
 
         var selector = request.Selector ?? string.Empty;
-        bool hasCached;
-        ElementRef cached;
-        lock (elementsLock)
+        var cached = await FindRegisteredElementAsync(request);
+        if (cached is not null)
         {
-            hasCached = elements.TryGetValue(selector.Trim(), out cached);
-        }
-
-        if (hasCached)
-        {
-            var registered = ResolveRegisteredElement(cached.Element, cached.WindowHandle, IsElementAlive,
-                hwnd => AutomationElement.FromHandle(new IntPtr(hwnd)));
-            return registered is null ? [] : [new ElementMatch(selector.Trim(), registered)];
+            return [cached.Value];
         }
 
         var roots = await ResolveAutomationRootsAsync(request, cancellationToken);
         var condition = SelectorConditions.BuildSelectorCondition(selector);
+        // A descendant search walks the whole tree when nothing matches (seconds for a large list): never on the
+        // Visual Studio UI thread.
+        return await Task.Run(() => SearchRoots(roots, condition, firstOnly, cancellationToken), cancellationToken);
+    }
+
+    private Task<ElementMatch?> FindRegisteredElementAsync(AutomationRequest request)
+    {
+        var selector = (request.Selector ?? string.Empty).Trim();
+        bool hasCached;
+        ElementRef cached;
+        lock (elementsLock)
+        {
+            hasCached = elements.TryGetValue(selector, out cached);
+        }
+
+        if (!hasCached)
+            return Task.FromResult<ElementMatch?>(null);
+        var element = ResolveRegisteredElement(cached.Element, cached.WindowHandle, IsElementAlive,
+            hwnd => AutomationElement.FromHandle(new IntPtr(hwnd)));
+        return Task.FromResult<ElementMatch?>(element is null ? null : new ElementMatch(selector, element));
+    }
+
+    private IReadOnlyCollection<ElementMatch> SearchRoots(IReadOnlyCollection<AutomationElement> roots, Condition condition,
+        bool firstOnly, CancellationToken cancellationToken)
+    {
         var matches = new List<ElementMatch>();
         foreach (var root in roots)
         {
@@ -372,8 +484,28 @@ internal sealed class UiAutomationCapabilityService
         return matches;
     }
 
-    private async Task<ElementMatch> ResolveElementAsync(AutomationRequest request, CancellationToken cancellationToken) =>
-        (await FindElementsAsync(request, firstOnly: true, cancellationToken)).FirstOrDefault();
+    // UIA lookups can come back empty for a moment while the target UI changes (for example while a context
+    // menu closes), so a single-element action retries briefly before reporting that nothing matched.
+    internal static readonly TimeSpan ElementLookupRetryWindow = TimeSpan.FromSeconds(1);
+
+    private async Task<ElementMatch> ResolveElementAsync(AutomationRequest request, CancellationToken cancellationToken)
+    {
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                var match = (await FindElementsAsync(request, firstOnly: true, cancellationToken)).FirstOrDefault();
+                if (match.Element is not null || string.IsNullOrWhiteSpace(request.Selector) || elapsed.Elapsed >= ElementLookupRetryWindow)
+                    return match;
+            }
+            catch (ElementNotAvailableException) when (elapsed.Elapsed < ElementLookupRetryWindow)
+            {
+            }
+
+            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+        }
+    }
 
     private ElementMatch RegisterElement(AutomationElement element)
     {

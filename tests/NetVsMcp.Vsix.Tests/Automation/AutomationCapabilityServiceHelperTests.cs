@@ -308,4 +308,53 @@ public class AutomationCapabilityServiceHelperTests
         Assert.Equal(UiAutomationCapabilityService.InputGate.Blocked, gate);
         Assert.Equal(0, activations);
     }
+
+    [Fact]
+    public void NextWaitSearchInterval_DoublesFromTheFirstIntervalUpToTheCap()
+    {
+        var interval = TimeSpan.Zero;
+        var seen = new List<TimeSpan>();
+        for (var i = 0; i < 6; i++)
+        {
+            interval = UiAutomationCapabilityService.NextWaitSearchInterval(interval);
+            seen.Add(interval);
+        }
+
+        Assert.Equal(new[] { 0.5, 1, 2, 4, 4, 4 }, seen.Select(t => t.TotalSeconds));
+    }
+
+    [Fact]
+    public void WaitSearchSchedule_StartsASearchAfterAnElementAppearingTwoSecondsIn()
+    {
+        // An element appears 2 s into a 5 s wait; a search must start after that and before the deadline.
+        var start = TimeSpan.Zero;
+        var interval = TimeSpan.Zero;
+        var starts = new List<TimeSpan>();
+        while (start < TimeSpan.FromSeconds(5))
+        {
+            starts.Add(start);
+            interval = UiAutomationCapabilityService.NextWaitSearchInterval(interval);
+            start += interval;
+        }
+
+        Assert.Contains(starts, s => s > TimeSpan.FromSeconds(2) && s < TimeSpan.FromSeconds(4.5));
+    }
+
+    [Fact]
+    public void WaitSearchSchedule_KeepsStartingSearchesThroughALongWait()
+    {
+        // Past the cap the oldest search is replaced, so a 30 s wait still starts one at least every 4 s.
+        var start = TimeSpan.Zero;
+        var interval = TimeSpan.Zero;
+        var starts = new List<TimeSpan>();
+        while (start < TimeSpan.FromSeconds(30))
+        {
+            starts.Add(start);
+            interval = UiAutomationCapabilityService.NextWaitSearchInterval(interval);
+            start += interval;
+        }
+
+        Assert.True(starts.Count > UiAutomationCapabilityService.MaxWaitSearches);
+        Assert.All(starts.Zip(starts.Skip(1), (a, b) => b - a), gap => Assert.True(gap <= UiAutomationCapabilityService.MaxWaitSearchInterval));
+    }
 }
