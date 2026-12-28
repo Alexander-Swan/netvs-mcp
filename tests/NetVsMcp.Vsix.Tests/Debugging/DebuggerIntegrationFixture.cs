@@ -37,6 +37,9 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
     internal int RestartCalls;
     internal Action? OnStop;
     internal int StopCalls;
+    internal Action OnDetach = () => { };
+    internal Action OnTerminate = () => { };
+    internal int TerminateCalls;
     internal int BaselineCalls;
     internal Func<bool> IsCommandAvailable = () => true;
     internal Action OnBaselineApply = () => { };
@@ -63,8 +66,20 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
             _ => throw new NotSupportedException(call.MethodName)
         });
         var all = Collection(breakpoints, add: () => { OnAddBreakpoint(); breakpoints.Add((Breakpoint)Target); return Collection(new[] { (Breakpoint)Target }); });
-        var process = Proxy<Process>.Create(call => call.MethodName == "get_ProcessID" ? ProcessId : throw new NotSupportedException(call.MethodName));
-        var processes = Proxy<Processes>.Create(call => call.MethodName == "get_Count" ? 1 : throw new NotSupportedException(call.MethodName));
+        var process = Proxy<Process>.Create(call => call.MethodName switch
+        {
+            "get_ProcessID" => ProcessId,
+            "get_Name" => "Fixture.exe",
+            "Detach" => Set(() => OnDetach()),
+            "Terminate" => Set(() => { TerminateCalls++; OnTerminate(); }),
+            _ => throw new NotSupportedException(call.MethodName)
+        });
+        var processes = Proxy<Processes>.Create(call => call.MethodName switch
+        {
+            "get_Count" => 1,
+            "GetEnumerator" => (mode == dbgDebugMode.dbgDesignMode ? Array.Empty<Process>() : new[] { process }).GetEnumerator(),
+            _ => throw new NotSupportedException(call.MethodName)
+        });
         var debugger = Proxy<Debugger>.Create(call => call.MethodName switch
         {
             "get_CurrentMode" => mode,

@@ -1206,7 +1206,8 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
 
         var process = matches[0];
         var info = DebuggedProcessInfo.FromProcess(process);
-        process.Detach(WaitForBreakOrEnd: false);
+        await WhenAttachedAsync(() => { ThreadHelper.ThrowIfNotOnUIThread(); process.Detach(WaitForBreakOrEnd: false); }, cancellationToken);
+        await WaitUntilDetachedAsync(debugger, info.ProcessId, cancellationToken);
         return new ProcessDetachResult(true, null, info, GetDebuggerState(debugger));
     }
 
@@ -1228,12 +1229,62 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
 
         var process = matches[0];
         var info = DebuggedProcessInfo.FromProcess(process);
-        if (!TryInvoke(process, "Terminate", false) && !TryInvoke(process, "Terminate"))
+        try
         {
-            return new ProcessTerminateResult(false, "The active Visual Studio debug engine does not expose process termination through EnvDTE.", info, GetDebuggerState(debugger));
+            await WhenAttachedAsync(() => { ThreadHelper.ThrowIfNotOnUIThread(); process.Terminate(WaitForBreakOrEnd: false); }, cancellationToken);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or NotImplementedException)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            return new ProcessTerminateResult(false, $"Visual Studio did not terminate the process (HRESULT 0x{ex.HResult:X8}): {ex.Message}", info, GetDebuggerState(debugger));
         }
 
         return new ProcessTerminateResult(true, null, info, GetDebuggerState(debugger));
+    }
+
+    // "The debugger is still attaching to the process": an attach goes on for up to a second after Visual Studio
+    // reports run mode, and until then it refuses to end the process or to let it go.
+    private const int StillAttaching = unchecked((int)0x80040111);
+    private static readonly TimeSpan AttachLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan DetachLimit = TimeSpan.FromSeconds(5);
+
+    private static async Task WhenAttachedAsync(Action command, CancellationToken cancellationToken)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            try
+            {
+                command();
+                return;
+            }
+            catch (System.Runtime.InteropServices.COMException ex) when (ex.ErrorCode == StillAttaching && waited.Elapsed < AttachLimit)
+            {
+            }
+            await Task.Delay(50, cancellationToken);
+        }
+    }
+
+    // Visual Studio detaches after the call has returned. Until the session has ended, a debug_start would be taken for
+    // a command to that session. A process that takes longer is still reported as detached, with the mode as it is.
+    private static async Task WaitUntilDetachedAsync(Debugger debugger, int processId, CancellationToken cancellationToken)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (waited.Elapsed < DetachLimit)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode) return;
+            var debugged = debugger.DebuggedProcesses.Cast<Process>().Select(process =>
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                return process.ProcessID;
+            }).ToArray();
+            // The session goes on with other processes.
+            if (debugged.Length > 0 && !debugged.Contains(processId)) return;
+            await Task.Delay(50, cancellationToken);
+        }
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
     }
 
     public async Task<ThreadSwitchResult> SwitchThreadAsync(ThreadSwitchRequest request, CancellationToken cancellationToken)

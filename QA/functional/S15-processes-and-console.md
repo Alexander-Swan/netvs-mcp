@@ -2,7 +2,7 @@
 
 Local/debugged processes, attach/detach/terminate, console I/O.
 
-7 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+9 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -13,6 +13,8 @@ Local/debugged processes, attach/detach/terminate, console I/O.
 | [S15-005](#s15-005--terminate-a-process-that-is-not-owned) | Terminate a process that is not owned | P0 | negative | FX-CONSOLE |
 | [S15-C01](#s15-c01--restart-refuses-an-attached-session) | Restart refuses an attached session | P1 | positive | FX-CONSOLE |
 | [S15-C02](#s15-c02--start-does-not-wait-for-a-program-that-was-detached-and-goes-on) | Start does not wait for a program that was detached and goes on | P1 | positive | FX-CONSOLE |
+| [S15-C03](#s15-c03--a-program-can-be-terminated-right-after-an-attach) | A program can be terminated right after an attach | P1 | positive | FX-CONSOLE |
+| [S15-C04](#s15-c04--a-program-can-be-started-right-after-a-detach) | A program can be started right after a detach | P1 | positive | FX-CONSOLE |
 
 ### S15-001 — List local and debugged processes
 
@@ -203,3 +205,45 @@ Local/debugged processes, attach/detach/terminate, console I/O.
 3. Start the startup project.
 
 **Expected result**: The detached program still runs, and the start takes at most 5 seconds longer than usual.
+
+### S15-C03 — A program can be terminated right after an attach
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONSOLE |
+| Tools | `debug_attach`, `debug_status`, `process_terminate` |
+| Execution | auto |
+| C# test | [S15_Console/AttachTimingTests.cs](../E2E/NetVsMcp.E2E.Tests/S15_Console/AttachTimingTests.cs) |
+
+**Procedure**
+
+1. Start QaHelper outside the debugger.
+2. Attach to it and call `process_terminate` at once.
+3. Repeat this twice.
+
+**Expected result**: Every `process_terminate` works and ends the program.
+
+### S15-C04 — A program can be started right after a detach
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONSOLE |
+| Tools | `debug_attach`, `debug_start`, `debug_stop`, `process_detach`, `startup_project_set` |
+| Execution | auto |
+| C# test | [S15_Console/AttachTimingTests.cs](../E2E/NetVsMcp.E2E.Tests/S15_Console/AttachTimingTests.cs) |
+
+**Procedure**
+
+1. Start QaHelper outside the debugger.
+2. Attach to it, call `process_detach` at once, and `debug_start` right after that.
+3. Stop, and repeat this twice.
+
+**Expected result**: Every `process_detach` and `debug_start` works, and QaHelper keeps running.

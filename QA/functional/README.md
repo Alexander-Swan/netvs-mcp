@@ -20,7 +20,7 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 | S12 | Debug inspection and mutation | 39 | 25 | [S12-debug-inspection-and-mutation.md](S12-debug-inspection-and-mutation.md) |
 | S13 | Breakpoints and dependencies | 19 | 9 | [S13-breakpoints-and-dependencies.md](S13-breakpoints-and-dependencies.md) |
 | S14 | Tracepoints | 50 | 22 | [S14-tracepoints.md](S14-tracepoints.md) |
-| S15 | Processes and console | 7 | 3 | [S15-processes-and-console.md](S15-processes-and-console.md) |
+| S15 | Processes and console | 9 | 3 | [S15-processes-and-console.md](S15-processes-and-console.md) |
 | S16 | Modal dialogs | 5 | 2 | [S16-modal-dialogs.md](S16-modal-dialogs.md) |
 | S17 | Desktop UI automation (/mcp-wu) | 8 | 4 | [S17-desktop-ui-automation-mcp-wu.md](S17-desktop-ui-automation-mcp-wu.md) |
 | S18 | Web and Blazor (/mcp-wu) | 7 | 3 | [S18-web-and-blazor-mcp-wu.md](S18-web-and-blazor-mcp-wu.md) |
@@ -29,4 +29,4 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 | S21 | Performance | 2 | 0 | [S21-payloads-and-startup.md](S21-payloads-and-startup.md) |
 | S90 | Schema negatives (generated) | 170 | 0 | [S90-schema-negatives-generated.md](S90-schema-negatives-generated.md) |
 
-Total: 478 cases.
+Total: 480 cases.
