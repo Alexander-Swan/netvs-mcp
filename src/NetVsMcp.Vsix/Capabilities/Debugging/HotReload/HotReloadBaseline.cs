@@ -55,16 +55,20 @@ internal static class HotReloadBaseline
 
     // The callback checks session identity before every query/issue. Accepted requests
     // are never replayed: ExecuteCommand does not expose asynchronous apply completion.
-    internal static async Task InitializeAsync(Func<CancellationToken, Task<HotReloadBaselineAttempt>> attempt,
+    // Returns whether a request was issued.
+    internal static async Task<bool> InitializeAsync(Func<CancellationToken, Task<HotReloadBaselineAttempt>> attempt,
         CancellationToken cancellationToken, Func<CancellationToken, Task>? delay = null)
     {
         delay ??= ct => Task.Delay(100, ct);
         for (var index = 0; index < MaxAttempts; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (await attempt(cancellationToken) != HotReloadBaselineAttempt.NotReady) return;
+            var outcome = await attempt(cancellationToken);
+            if (outcome != HotReloadBaselineAttempt.NotReady) return outcome == HotReloadBaselineAttempt.Accepted;
             if (index + 1 < MaxAttempts) await delay(cancellationToken);
         }
+
+        return false;
     }
 
     internal static bool IsRejectedBeforeExecution(Exception exception) =>

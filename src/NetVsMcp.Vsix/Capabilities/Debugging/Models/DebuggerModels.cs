@@ -14,7 +14,7 @@ internal sealed class DebuggerStateInfo
 {
     public DebuggerStateInfo(string mode, string? breakReason = null, string? outcome = null,
         long? generation = null, string? stopId = null, long? executionSequence = null, IReadOnlyList<int>? launchedProcessIds = null,
-        NetVsMcp.Contracts.Build.BuildDiagnosticsCapture? buildErrors = null)
+        NetVsMcp.Contracts.Build.BuildDiagnosticsCapture? buildErrors = null, string? hotReload = null)
     {
         Mode = mode;
         BreakReason = breakReason;
@@ -24,6 +24,7 @@ internal sealed class DebuggerStateInfo
         ExecutionSequence = executionSequence;
         LaunchedProcessIds = launchedProcessIds;
         BuildErrors = buildErrors;
+        HotReload = hotReload;
     }
 
     public string Mode { get; }
@@ -34,6 +35,7 @@ internal sealed class DebuggerStateInfo
     public long? ExecutionSequence { get; }
     public IReadOnlyList<int>? LaunchedProcessIds { get; }
     public NetVsMcp.Contracts.Build.BuildDiagnosticsCapture? BuildErrors { get; }
+    public string? HotReload { get; }
 }
 
 internal static class DebuggerBreakReason

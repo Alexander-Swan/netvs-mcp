@@ -57,7 +57,9 @@ public sealed record DebuggerStateInfo(
     /// <summary>Where a continue or step stopped: the top frame, or the caller Visual Studio shows when the top frame has no source. Null elsewhere.</summary>
     CallStackFrameInfo? StoppedAt = null,
     /// <summary>Set by a debug start only when the build before it failed, so nothing was started: the errors of that build.</summary>
-    BuildDiagnosticsCapture? BuildErrors = null);
+    BuildDiagnosticsCapture? BuildErrors = null,
+    /// <summary>Set by a new debug start only when Hot Reload could not be initialized for the running session; says how to recover.</summary>
+    string? HotReload = null);
 
 /// <summary>An original IDE command retained while the client answers a modal dialog.</summary>
 public sealed record DebugOperationInfo(

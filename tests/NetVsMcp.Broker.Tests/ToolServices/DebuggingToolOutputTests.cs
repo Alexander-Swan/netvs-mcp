@@ -325,6 +325,15 @@ public sealed class DebuggingToolOutputTests
     }
 
     [Fact]
+    public void DebugStartReportsHotReloadOnlyWhenItIsNotInitialized()
+    {
+        var (ready, _) = Output("debug_start", new DebuggerStateInfo("dbgRunMode", Outcome: "running"));
+        Assert.False(ready!.AsObject().ContainsKey("hotReload"));
+        var (notReady, _) = Output("debug_start", new DebuggerStateInfo("dbgRunMode", Outcome: "running", HotReload: "Not initialized"));
+        Assert.Equal("Not initialized", notReady!["hotReload"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void LaunchIdsAreObservedNotInvented()
     {
         var (single, _) = Output("debug_start_without_debugging", new DebuggerStateInfo("dbgDesignMode", LaunchedProcessIds: [123]));

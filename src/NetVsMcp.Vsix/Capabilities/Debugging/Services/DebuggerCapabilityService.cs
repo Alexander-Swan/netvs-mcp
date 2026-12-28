@@ -89,7 +89,10 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
     private const int DefaultCallStackFrameLimit = 2;
     private readonly Func<Task<DTE?>> getDte;
     private readonly Func<CancellationToken, Task<IHotReloadInitializationNotification?>> subscribeHotReload;
+    private const string HotReloadTurnedOff =
+        "Hot Reload is turned off in Visual Studio options. Debugging works; to apply edits, rebuild or turn it on and restart debugging.";
     private long? unconfirmedHotReloadGeneration;
+    private bool hotReloadTurnedOff;
     private readonly List<string> watchExpressions = new();
     private readonly DebugExecutionTracker execution = new();
 
@@ -167,39 +170,80 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             throw new StaleDebugContextException("The selected debugger or solution changed during startup preparation; no command was issued.");
         var state = await ExecuteAsync(debugger, () => { ThreadHelper.ThrowIfNotOnUIThread(); debugger.Go(WaitForBreakOrEnd: false); },
             waitForStop: false, newSession: newSession, cancellationToken);
-        if (newSession) unconfirmedHotReloadGeneration = state.Generation;
-        using var activeNotification = newSession && preparedNotification is null ? await subscribeHotReload(cancellationToken) : null;
-        var notification = preparedNotification ?? activeNotification;
-        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-        if (newSession && debugger.CurrentMode != dbgDebugMode.dbgDesignMode)
-        {
-            await InitializeHotReloadBaselineAsync(cancellationToken, () => notification?.Arm());
-            if (notification is null) unconfirmedHotReloadGeneration = null;
-            if (notification is not null)
-            {
-                var generation = state.Generation;
-                var dte = await GetDteAsync();
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-                var solution = dte.Solution?.FullName;
-                var processId = debugger.CurrentProcess?.ProcessID;
-                unconfirmedHotReloadGeneration = generation;
-#pragma warning disable VSTHRD003 // The task is an external Hot Reload event signal; the bounded wait does not block the UI thread.
-                var started = await HotReloadBaseline.WaitForInitializationAsync(notification.Completed, TimeSpan.FromSeconds(10), cancellationToken);
-#pragma warning restore VSTHRD003
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-                var sameSession = execution.ObservedState().Generation == generation && debugger.CurrentMode != dbgDebugMode.dbgDesignMode &&
-                    string.Equals(solution, dte.Solution?.FullName, StringComparison.OrdinalIgnoreCase) &&
-                    (!processId.HasValue || debugger.CurrentProcess?.ProcessID == processId);
-                unconfirmedHotReloadGeneration = started && sameSession ? null : generation;
-                Events.Publish(started && sameSession ? "hotReload.initialized" : "hotReload.unconfirmed");
-            }
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-            return GetDebuggerState(debugger);
-        }
-        return state;
+        if (!newSession) return state;
+        return await EstablishHotReloadBaselineAsync(debugger, state, preparedNotification, cancellationToken);
     }
 
-    private async Task InitializeHotReloadBaselineAsync(CancellationToken cancellationToken, Action? beforeIssue = null)
+    // A newly started debug session needs its Hot Reload baseline before
+    // edits are allowed: VS otherwise initializes it lazily on the first apply, which can accept the edit
+    // as the baseline or leave the managed engine unable to continue after an apply.
+    private async Task<DebuggerStateInfo> EstablishHotReloadBaselineAsync(Debugger debugger, DebuggerStateInfo state,
+        IHotReloadInitializationNotification? preparedNotification, CancellationToken cancellationToken)
+    {
+        unconfirmedHotReloadGeneration = state.Generation;
+        hotReloadTurnedOff = false;
+        using var activeNotification = preparedNotification is not { CanConfirm: true } ? await subscribeHotReload(cancellationToken) : null;
+        var notification = activeNotification ?? preparedNotification;
+        var turnedOff = notification is not null && await notification.IsTurnedOffAsync(cancellationToken);
+        var startupDte = await GetDteAsync();
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode) return state;
+        if (notification?.IsReady == false && StartsOnlyNativeProjects(startupDte))
+        {
+            // No code update provider ever registers for a native session, and native Edit and Continue has no baseline.
+            unconfirmedHotReloadGeneration = null;
+            return GetDebuggerState(debugger);
+        }
+        if (turnedOff)
+        {
+            hotReloadTurnedOff = true;
+            Events.Publish("hotReload.turnedOff");
+            return WithHotReloadNote(GetDebuggerState(debugger), HotReloadTurnedOff);
+        }
+        var requested = await InitializeHotReloadBaselineAsync(notification, cancellationToken);
+        if (notification is null || requested && !notification.CanConfirm) unconfirmedHotReloadGeneration = null;
+        else if (!requested) Events.Publish("hotReload.unconfirmed"); // No request, so no result will arrive.
+        else
+        {
+            var generation = state.Generation;
+            var dte = await GetDteAsync();
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var solution = dte.Solution?.FullName;
+            var processId = debugger.CurrentProcess?.ProcessID;
+            unconfirmedHotReloadGeneration = generation;
+#pragma warning disable VSTHRD003 // The task is an external Hot Reload event signal; the bounded wait does not block the UI thread.
+            var started = await HotReloadBaseline.WaitForInitializationAsync(notification.Completed, TimeSpan.FromSeconds(10), cancellationToken);
+#pragma warning restore VSTHRD003
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var sameSession = execution.ObservedState().Generation == generation && debugger.CurrentMode != dbgDebugMode.dbgDesignMode &&
+                string.Equals(solution, dte.Solution?.FullName, StringComparison.OrdinalIgnoreCase) &&
+                (!processId.HasValue || debugger.CurrentProcess?.ProcessID == processId);
+            unconfirmedHotReloadGeneration = started && sameSession ? null : generation;
+            Events.Publish(started && sameSession ? "hotReload.initialized" : "hotReload.unconfirmed");
+        }
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        var current = GetDebuggerState(debugger);
+        if (debugger.CurrentMode == dbgDebugMode.dbgDesignMode || unconfirmedHotReloadGeneration is null ||
+            unconfirmedHotReloadGeneration != current.Generation) return current;
+        return WithHotReloadNote(current, "Not initialized for this session: debugging works, but restart it before editing source for Hot Reload.");
+    }
+
+    private static DebuggerStateInfo WithHotReloadNote(DebuggerStateInfo state, string note) =>
+        new(state.Mode, state.BreakReason, state.Outcome, state.Generation, state.StopId, state.ExecutionSequence, hotReload: note);
+
+    private static bool StartsOnlyNativeProjects(DTE dte)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try
+        {
+            return dte.Solution?.SolutionBuild?.StartupProjects is Array { Length: > 0 } projects &&
+                projects.Cast<object>().All(project => project is string name && name.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (System.Runtime.InteropServices.COMException) { return false; }
+    }
+
+    private async Task<bool> InitializeHotReloadBaselineAsync(IHotReloadInitializationNotification? notification,
+        CancellationToken cancellationToken)
     {
         // VS can initialize its Hot Reload baseline lazily on the first apply request.
         // Request it before returning a new session to the caller: if the first request
@@ -210,7 +254,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var generation = execution.ObservedState().Generation;
         var solution = dte.Solution?.FullName;
         var processId = dte.Debugger.CurrentProcess?.ProcessID;
-        await HotReloadBaseline.InitializeAsync(async ct =>
+        return await HotReloadBaseline.InitializeAsync(async ct =>
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(ct);
             return HotReloadBaseline.Attempt(
@@ -218,8 +262,8 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                     execution.ObservedState().Generation == generation &&
                     (!processId.HasValue || dte.Debugger.CurrentProcess?.ProcessID == processId) &&
                     string.Equals(dte.Solution?.FullName, solution, StringComparison.OrdinalIgnoreCase); },
-                () => { ThreadHelper.ThrowIfNotOnUIThread(); return dte.Commands.Item("Debug.ApplyCodeChanges", 0).IsAvailable; },
-                () => { ThreadHelper.ThrowIfNotOnUIThread(); beforeIssue?.Invoke(); dte.ExecuteCommand("Debug.ApplyCodeChanges"); });
+                () => { ThreadHelper.ThrowIfNotOnUIThread(); return notification?.IsReady != false && dte.Commands.Item("Debug.ApplyCodeChanges", 0).IsAvailable; },
+                () => { ThreadHelper.ThrowIfNotOnUIThread(); notification?.Arm(); dte.ExecuteCommand("Debug.ApplyCodeChanges"); });
         }, cancellationToken);
     }
 
@@ -325,7 +369,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         }
 
         if (unconfirmedHotReloadGeneration == execution.ObservedState().Generation)
-            return new HotReloadApplyResult(false,
+            return new HotReloadApplyResult(false, hotReloadTurnedOff ? HotReloadTurnedOff :
                 "Hot Reload session initialization was not confirmed before editing was allowed. Restart debugging before editing source and applying changes.",
                 Array.Empty<ErrorListItemInfo>());
 

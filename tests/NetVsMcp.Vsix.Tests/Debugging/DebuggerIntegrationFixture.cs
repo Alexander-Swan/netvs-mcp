@@ -40,6 +40,7 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
     internal int BaselineCalls;
     internal Func<bool> IsCommandAvailable = () => true;
     internal Action OnBaselineApply = () => { };
+    internal object[] StartupProjects = { @"Fixture\Fixture.csproj" };
 
     internal DebuggerIntegrationFixture(bool designMode = false, IHotReloadInitializationNotification? notification = null)
     {
@@ -85,7 +86,13 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
             return null;
         });
         var dteEvents = Proxy<Events>.Create(call => call.MethodName == "get_DebuggerEvents" ? events : throw new NotSupportedException(call.MethodName));
-        var solution = Proxy<Solution>.Create(call => call.MethodName == "get_FullName" ? SolutionPath : throw new NotSupportedException(call.MethodName));
+        var solutionBuild = Proxy<SolutionBuild>.Create(call => call.MethodName == "get_StartupProjects" ? StartupProjects : throw new NotSupportedException(call.MethodName));
+        var solution = Proxy<Solution>.Create(call => call.MethodName switch
+        {
+            "get_FullName" => SolutionPath,
+            "get_SolutionBuild" => solutionBuild,
+            _ => throw new NotSupportedException(call.MethodName)
+        });
         var command = Proxy<Command>.Create(call => call.MethodName == "get_IsAvailable" ? IsCommandAvailable() : throw new NotSupportedException(call.MethodName));
         var commands = Proxy<Commands>.Create(call => call.MethodName == "Item" ? command : throw new NotSupportedException(call.MethodName));
         var dte = Proxy<DTE>.Create(call => call.MethodName switch
