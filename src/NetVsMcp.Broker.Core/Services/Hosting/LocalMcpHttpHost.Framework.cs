@@ -274,8 +274,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             ServerInfo = new Implementation { Name = "NetVsMcp", Version = typeof(LocalMcpHttpHost).Assembly.GetName().Version!.ToString() },
             ToolCollection = selected,
             ResourceCollection = resources,
-            ServerInstructions = selected.Any(t => formatter.Handles(t.ProtocolTool.Name))
-                ? "Tool results use reduced JSON without success/value wrappers. Source paths are solution-relative when possible and locations use file:line:column. Call failures set isError and retain an error message and any recovery metadata." : null,
+            ServerInstructions = McpServerInstructions.Create(webAutomation, selected.Any(t => formatter.Handles(t.ProtocolTool.Name))),
             Filters = new McpServerFilters
             {
               Request = new McpRequestFilters

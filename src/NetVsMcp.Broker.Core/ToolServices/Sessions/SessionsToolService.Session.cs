@@ -218,7 +218,7 @@ internal sealed partial class SessionsToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false)]
     [McpServerTool(Name = "netvs_get_best_practices", Title = "Get NetVsMcp Best Practices", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Without arguments, lists all bundled guides/files. Read the tool family's small entrypoint, then relevant references. guide and optional file return one file with only that guide's metadata.")]
+    [Description("Tells how to use these tools, including which calls depend on others. Without arguments, lists all bundled guides/files. Read the tool family's small entrypoint, then relevant references. guide and optional file return one file with only that guide's metadata.")]
     public ToolResponse<BestPracticeGuideToolResult> NetVsGetBestPractices(
         string? guide = null,
         string? file = null)

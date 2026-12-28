@@ -27,9 +27,9 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.EditDirect, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "document_write", Title = "Document Write", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Replaces the whole document buffer; prefer editor_insert/editor_replace for targeted edits. path/text are required despite optional compatibility schema fields. Unsaved unless saveAfterWrite=true; createIfMissing permits a new file.")]
+    [Description("Replaces the whole document buffer; editor_insert/editor_replace change a range. path/text are required despite optional compatibility schema fields. Unsaved unless saveAfterWrite=true; createIfMissing permits a new file.")]
     public Task<ToolResponse<DocumentMutationResult>> DocumentWrite(
-        [Description("Required path argument; solution-relative or absolute file path. Prefer forward slashes.")]
+        [Description("Required path argument; solution-relative or absolute file path. Use forward slashes.")]
         string? path = null,
         [Description("Required replacement or inserted text. Empty text is valid; omission is rejected.")]
         string? text = null,
@@ -90,7 +90,7 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
     [McpServerTool(Name = "editor_insert", Title = "Editor Insert", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Inserts text at a 1-based line and column in a source document buffer. path, line, column, and text are required. Changes stay unsaved unless saveAfterEdit=true.")]
     public Task<ToolResponse<DocumentMutationResult>> EditorInsert(
-        [Description("Required path argument; solution-relative or absolute file path. Prefer forward slashes.")]
+        [Description("Required path argument; solution-relative or absolute file path. Use forward slashes.")]
         string? path = null,
         [Description(LineParameterDescription)]
         int? line = null,
@@ -140,7 +140,7 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
     [McpServerTool(Name = "editor_replace", Title = "Editor Replace", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Replaces the source range from startLine/startColumn up to endLine/endColumn (exclusive) with text. path, all four 1-based coordinates, and text are required. Empty text deletes the range. Changes stay unsaved unless saveAfterEdit=true.")]
     public Task<ToolResponse<DocumentMutationResult>> EditorReplace(
-        [Description("Required path argument; solution-relative or absolute file path. Prefer forward slashes.")]
+        [Description("Required path argument; solution-relative or absolute file path. Use forward slashes.")]
         string? path = null,
         [Description(LineParameterDescription)]
         int? startLine = null,

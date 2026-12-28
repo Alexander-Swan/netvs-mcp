@@ -25,13 +25,13 @@ internal abstract class BrokerToolServiceBase
         _dialogs = dialogs ?? runtime.Dialogs;
         _inspectionResponseFormatter = formatter;
     }
-    protected const string DocumentPathParameterDescription = "Solution-relative or absolute path; prefer forward slashes.";
+    protected const string DocumentPathParameterDescription = "Solution-relative or absolute path; use forward slashes.";
 
-    protected const string PathParameterDescription = "Use the argument name path, not documentPath. Solution-relative or absolute path; prefer forward slashes.";
+    protected const string PathParameterDescription = "Use the argument name path, not documentPath. Solution-relative or absolute path; use forward slashes.";
 
-    protected const string OptionalDocumentPathParameterDescription = "Optional solution-relative or absolute path; prefer forward slashes.";
+    protected const string OptionalDocumentPathParameterDescription = "Optional solution-relative or absolute path; use forward slashes.";
 
-    protected const string DocumentPathsParameterDescription = "Solution-relative or absolute paths; prefer forward slashes.";
+    protected const string DocumentPathsParameterDescription = "Solution-relative or absolute paths; use forward slashes.";
 
     protected const string LineParameterDescription = "1-based line number.";
 
@@ -901,7 +901,7 @@ internal abstract class BrokerToolServiceBase
 
     protected const string DialogSolutionNameDescription = "Open solution name when sessionId is omitted. Ambiguous names require sessionId or full solutionPath.";
 
-    protected const string DialogSolutionPathDescription = "Absolute open .sln/.slnx path when sessionId is omitted. Prefer forward slashes, e.g. D:/Work/App/App.slnx.";
+    protected const string DialogSolutionPathDescription = "Absolute open .sln/.slnx path when sessionId is omitted. Use forward slashes, e.g. D:/Work/App/App.slnx.";
 
     protected Task<ToolResponse<T>> DispatchDebugValueAsync<T>(string? sessionId, string? solutionName, string? solutionPath,
         Func<IVisualStudioSessionRpc, VsSessionInfo, CancellationToken, Task<T>> operation,

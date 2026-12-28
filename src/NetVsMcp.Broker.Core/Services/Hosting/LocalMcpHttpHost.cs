@@ -180,13 +180,9 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             }
         }
 
-        if (toolCollection.Any(tool => _responseFormatter.Handles(tool.ProtocolTool.Name)))
-        {
-            options.ServerInstructions =
-                "Tool results use reduced JSON without success/value wrappers. " +
-                "Source paths are solution-relative when possible and locations use file:line:column. " +
-                "Call failures set isError and retain an error message and any recovery metadata.";
-        }
+        options.ServerInstructions = McpServerInstructions.Create(
+            isWebAutomationEndpoint,
+            toolCollection.Any(tool => _responseFormatter.Handles(tool.ProtocolTool.Name)));
 
         return Task.CompletedTask;
     }

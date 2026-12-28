@@ -17,13 +17,13 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "console_read", Title = "Console Read", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Reads output from a live console debuggee with an available VSIX console backend. Call console_get_info first and pass its returned target when one is provided.")]
+    [Description("Reads output from a live console debuggee with an available VSIX console backend. Call console_get_info first and pass its returned target when one is provided. A resolved process without a console fails with reason no-console; use output_read for Visual Studio panes.")]
     public Task<ToolResponse<AutomationResult>> ConsoleRead(string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchAutomation("console_read", target, null, null, null, null, null, null, null, timeoutMilliseconds, sessionId, solutionName, solutionPath, static (connection, request, ct) => connection.ConsoleReadAsync(request, ct), cancellationToken);
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "console_send", Title = "Console Send", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Sends input to a live console debuggee with an available VSIX console backend. Start a console debuggee first, call console_get_info to discover its target, then pass that target here. A desktop GUI debuggee without a console cannot receive console input.")]
+    [Description("Sends input to a live console debuggee with an available VSIX console backend. Each \\n, \\r or \\r\\n in text presses Enter once. Start a console debuggee first, call console_get_info to discover its target, then pass that target here. A desktop GUI debuggee without a console cannot receive console input.")]
     public Task<ToolResponse<AutomationResult>> ConsoleSend(string text, string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchAutomation("console_send", target, null, null, text, null, null, null, null, timeoutMilliseconds, sessionId, solutionName, solutionPath, static (connection, request, ct) => connection.ConsoleSendAsync(request, ct), cancellationToken);
 
@@ -59,7 +59,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "ui_find_elements", Title = "Ui Find Elements", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Finds UI automation elements with an available VSIX UIA backend. Start the UI app; prefer a visible target window/process and UIA selectors or visible/accessibility text, not CSS.")]
+    [Description("Finds UI automation elements with an available VSIX UIA backend. Start the UI app first. target is a visible window/process; selectors are UIA or visible/accessibility text, not CSS.")]
     public Task<ToolResponse<AutomationResult>> UiFindElements([Description(UiSelectorParameterDescription)] string? selector = null, string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
     {
         if (ValidateSelector(selector) is { } validation)
@@ -72,7 +72,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "ui_get_element", Title = "Ui Get Element", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Returns one UI automation element with an available VSIX UIA backend. Start the UI app; prefer a visible target window/process and UIA selectors or visible/accessibility text, not CSS.")]
+    [Description("Returns one UI automation element with an available VSIX UIA backend. Start the UI app first. target is a visible window/process; selectors are UIA or visible/accessibility text, not CSS.")]
     public Task<ToolResponse<AutomationResult>> UiGetElement([Description(UiSelectorParameterDescription)] string? selector = null, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
     {
         if (ValidateSelector(selector) is { } validation)
@@ -85,7 +85,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "ui_click", Title = "Ui Click", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
-    [Description("Clicks a UI automation element with an available VSIX UIA backend. Requires a visible/addressable UIA element; first use ui_find_elements/ui_wait_for_element with the same target/selector.")]
+    [Description("Clicks a UI automation element with an available VSIX UIA backend. Requires a visible/addressable UIA element; first use ui_find_elements/ui_wait_for_element with the same target/selector. A disabled or covered element is refused with reason disabled or covered; nothing is sent.")]
     public Task<ToolResponse<AutomationResult>> UiClick([Description(UiSelectorParameterDescription)] string selector, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchAutomation("ui_click", target, selector, null, null, null, null, null, null, 5000, sessionId, solutionName, solutionPath, static (connection, request, ct) => connection.UiClickAsync(request, ct), cancellationToken);
 
@@ -103,7 +103,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "ui_drag", Title = "Ui Drag", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
-    [Description("Drags a UI automation element with an available VSIX UIA backend. Requires a visible/addressable UIA element; first use ui_find_elements/ui_wait_for_element with the same target/selector.")]
+    [Description("Drags a UI automation element with an available VSIX UIA backend to the screen point x, y (screen pixels, not relative to the window). Requires a visible/addressable UIA element; first use ui_find_elements/ui_wait_for_element with the same target/selector.")]
     public Task<ToolResponse<AutomationResult>> UiDrag([Description(UiSelectorParameterDescription)] string selector, int x, int y, string? target = null, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchAutomation("ui_drag", target, selector, null, null, x, y, null, null, 5000, sessionId, solutionName, solutionPath, static (connection, request, ct) => connection.UiDragAsync(request, ct), cancellationToken);
 
@@ -127,7 +127,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "ui_wait_for_element", Title = "Ui Wait For Element", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Waits for a UI automation element with an available VSIX UIA backend. Start the UI app; prefer a visible target window/process and UIA selectors or visible/accessibility text, not CSS.")]
+    [Description("Waits for a UI automation element with an available VSIX UIA backend. Start the UI app first. target is a visible window/process; selectors are UIA or visible/accessibility text, not CSS.")]
     public Task<ToolResponse<AutomationResult>> UiWaitForElement([Description(UiSelectorParameterDescription)] string? selector = null, string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
     {
         if (ValidateSelector(selector) is { } validation)

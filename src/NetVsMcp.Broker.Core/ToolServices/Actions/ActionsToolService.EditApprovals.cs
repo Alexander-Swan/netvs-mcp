@@ -14,7 +14,7 @@ internal sealed partial class ActionsToolService : BrokerToolServiceBase
     public Task<ToolResponse<EditPreviewResult>> EditPreview(
         [Description("Required operation: write (whole buffer), insert (line/column), or replace (start/end coordinates).")]
         string? operation = null,
-        [Description("Required path argument; solution-relative or absolute file path. Prefer forward slashes.")]
+        [Description("Required path argument; solution-relative or absolute file path. Use forward slashes.")]
         string? path = null,
         [Description("Required replacement or inserted text. Empty text is valid; omission is rejected.")]
         string? text = null,

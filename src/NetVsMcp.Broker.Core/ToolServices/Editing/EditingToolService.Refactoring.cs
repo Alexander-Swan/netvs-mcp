@@ -41,7 +41,7 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.EditDirect, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "rename_symbol_apply", Title = "Rename Symbol Apply", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Applies a Roslyn solution-wide rename for the symbol at a code position through the routed VS session.")]
+    [Description("Applies a Roslyn solution-wide rename for the symbol at a code position through the routed VS session. rename_symbol_preview shows the changes without applying them; apply recomputes them.")]
     public Task<ToolResponse<RenameSymbolApplyResult>> RenameSymbolApply(
         [Description(DocumentPathParameterDescription)]
         string documentPath,
@@ -115,7 +115,7 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.EditDirect, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "code_actions_apply", Title = "Code Actions Apply", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Applies a code fix or refactoring. Prefer actionId returned by code_actions_list: it binds the original action to the workspace snapshot and rejects stale or reused selections. IDs expire after two minutes. Legacy index-only calls recompute actions and do not provide stale-selection protection.")]
+    [Description("Applies a code fix or refactoring. Pass an actionId from code_actions_list at the same position: it binds the original action to the workspace snapshot and rejects stale or reused selections. IDs expire after two minutes. Legacy index-only calls recompute actions and do not provide stale-selection protection.")]
     public Task<ToolResponse<CodeActionsApplyResult>> CodeActionsApply(
         [Description(DocumentPathParameterDescription)]
         string documentPath,

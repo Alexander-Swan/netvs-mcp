@@ -196,7 +196,7 @@ public sealed class LocalMcpHttpHostTests
             foreach (var removed in new[] { "operation_start", "operation_status", "operation_result", "operation_cancel", "operation_list" })
                 Assert.DoesNotContain($"\"name\":\"{removed}\"", body.Replace(" ", string.Empty));
             Assert.Contains("netvs_get_best_practices", body);
-            Assert.Contains("Solution-relative or absolute path; prefer forward slashes.", body);
+            Assert.Contains("Solution-relative or absolute path; use forward slashes.", body);
             Assert.DoesNotContain("Document/editor tools name this parameter", body);
             // Report catalog growth without forcing essential guidance under a byte ceiling.
             // Verify discovery completeness and parameter guidance instead.
@@ -409,6 +409,18 @@ public sealed class LocalMcpHttpHostTests
             Assert.Contains("only without dedicated browser tooling", webConnectDescription);
             Assert.Contains("Playwright", webConnectDescription);
             Assert.Contains("Chrome DevTools", webConnectDescription);
+            foreach (var tool in tools.EnumerateArray())
+            {
+                var name = tool.GetProperty("name").GetString()!;
+                if (name.StartsWith("web_blazor_", StringComparison.Ordinal) || name is "web_js_execute" or "web_console" or "web_network")
+                    Assert.Contains("Needs web_connect to a CDP endpoint first.", tool.GetProperty("description").GetString());
+            }
+
+            var initializeBody = await initialize.Content.ReadAsStringAsync();
+            using var initialized = JsonDocument.Parse(initializeBody[initializeBody.IndexOf('{')..]);
+            var instructions = initialized.RootElement.GetProperty("result").GetProperty("instructions").GetString();
+            Assert.Contains("guide://netvsmcp/automate-visual-studio.md", instructions);
+            Assert.DoesNotContain("netvs_get_best_practices", instructions);
         }
         finally
         {
@@ -502,6 +514,8 @@ public sealed class LocalMcpHttpHostTests
             using var initialized = JsonDocument.Parse(initializeBody[initializeBody.IndexOf('{')..]);
             var instructions = initialized.RootElement.GetProperty("result").GetProperty("instructions").GetString();
             Assert.Contains("Tool results use reduced JSON", instructions);
+            Assert.Contains("netvs_get_best_practices", instructions);
+            Assert.Contains("vs_list_sessions", instructions);
             Assert.DoesNotContain("Compact output", instructions);
 
             using var listTools = await PostMcpAsync(http, "/mcp", new

@@ -279,10 +279,10 @@ internal sealed partial class NavigationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "find_in_files", Title = "Find In Files", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Runs Visual Studio Find in Files for a solution or root path. Returns position/text matches with match/context information and truncation evidence.")]
+    [Description("Searches the files of the open solution, or every file under rootPath, including unsaved editor text; binary files are skipped. useRegex takes a .NET regular expression. Returns position/text matches with contextLines of context and truncation evidence.")]
     public Task<ToolResponse<TextSearchResult>> FindInFiles(
         string query,
-        [Description("Optional search root relative to the solution or an absolute path. Prefer forward slashes, for example src/Project; if using Windows backslashes in JSON, escape them as double backslashes.")]
+        [Description("Optional search root relative to the solution or an absolute path. Use forward slashes, for example src/Project; if using Windows backslashes in JSON, escape them as double backslashes.")]
         string? rootPath = null,
         string? filePattern = null,
         bool matchCase = false,
