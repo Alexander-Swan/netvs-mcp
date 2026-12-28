@@ -54,4 +54,28 @@ public class BreakpointOverlapTests
     [InlineData(9, 1, true)]
     public void SameStatement_ComparesTheColumnsVisualStudioChose(int existing, int added, bool expected) =>
         Assert.Equal(expected, DebuggerCapabilityService.SameStatement(existing, added));
+
+    [Fact]
+    public void ADependentPointConflictsWithAnyPointAtItsStatement()
+    {
+        var existing = new BreakpointMetadata { ActionMessage = "x" };
+        var request = new BreakpointSetRequest { Condition = "i == 1" };
+
+        Assert.False(DebuggerCapabilityService.Conflicts(string.Empty, existing, request));
+
+        request.DependsOnBreakpointName = "Program.cs, line 3";
+
+        Assert.True(DebuggerCapabilityService.Conflicts(string.Empty, existing, request));
+    }
+
+    [Fact]
+    public void TheRefusalNamesTheExistingPointAndTheReason()
+    {
+        var repeated = DebuggerCapabilityService.OverlapMessage("Program.cs", 9, "Program.cs, line 9", "mine", false);
+        var dependent = DebuggerCapabilityService.OverlapMessage("Program.cs", 9, "Program.cs, line 9", null, true);
+
+        Assert.Contains("already exists at 'Program.cs:9' (name 'Program.cs, line 9', group 'mine')", repeated);
+        Assert.Contains("cannot share a statement", dependent);
+        Assert.Contains("(name 'Program.cs, line 9')", dependent);
+    }
 }

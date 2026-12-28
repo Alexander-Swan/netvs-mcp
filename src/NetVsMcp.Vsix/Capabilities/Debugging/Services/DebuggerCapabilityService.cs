@@ -444,10 +444,10 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         // Without a column, VS takes the first statement of the line. Most often that is where the text starts, and the
         // repeat is known before anything is added; otherwise the added point tells.
         var conflicting = existingPoints.FindAll(point =>
-            SameSettings(ReadCondition(point), BreakpointMetadata.FromBreakpoint(point), request));
+            Conflicts(ReadCondition(point), BreakpointMetadata.FromBreakpoint(point), request));
         var statement = conflicting.Count == 0 ? 1 : request.Column > 1 ? request.Column : FirstTextColumn(file, request.Line);
         if (conflicting.Find(point => SameStatement(ReadColumn(point), statement)) is { } repeated)
-            throw OverlapError(file, request.Line, repeated);
+            throw OverlapError(file, request.Line, repeated, dependency is not null);
 
         EnvDTE.Breakpoints breakpoints;
         try
@@ -480,7 +480,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         }
 
         if (pointsBefore > 0 && PointsAt(debugger, file, request.Line).Count <= pointsBefore)
-            throw OverlapError(file, request.Line, existingPoints[0]);
+            throw OverlapError(file, request.Line, existingPoints[0], dependency is not null);
 
         if (conflicting.Count > 0)
         {
@@ -488,7 +488,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             if (conflicting.Find(point => SameStatement(ReadColumn(point), ReadColumn(added))) is { } same)
             {
                 added.Delete();
-                throw OverlapError(file, request.Line, same);
+                throw OverlapError(file, request.Line, same, dependency is not null);
             }
         }
 
@@ -1591,14 +1591,22 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         }), refresh: refresh);
     }
 
-    private static ArgumentException OverlapError(string file, int line, Breakpoint existing)
+    private static ArgumentException OverlapError(string file, int line, Breakpoint existing, bool dependent)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var group = BreakpointMetadata.FromBreakpoint(existing).GroupName;
-        return new ArgumentException($"A breakpoint like this already exists at '{file}:{line}' (name '{existing.Name}'" +
-            (string.IsNullOrEmpty(group) ? string.Empty : $", group '{group}'") +
-            "), so no second point was added: remove it with breakpoint_group_remove or breakpoint_remove, " +
-            "give the new point a different condition, hit count or message, or choose another statement.");
+        return new ArgumentException(
+            OverlapMessage(file, line, existing.Name, BreakpointMetadata.FromBreakpoint(existing).GroupName, dependent));
+    }
+
+    internal static string OverlapMessage(string file, int line, string name, string? group, bool dependent)
+    {
+        var existing = $"(name '{name}'" + (string.IsNullOrEmpty(group) ? string.Empty : $", group '{group}'") + ")";
+        return dependent
+            ? $"A dependent breakpoint cannot share a statement with another breakpoint, and '{file}:{line}' has one {existing}. " +
+              "Nothing was added: remove that one first, or choose another statement."
+            : $"A breakpoint like this already exists at '{file}:{line}' {existing}, so no second point was added: " +
+              "remove it with breakpoint_group_remove or breakpoint_remove, " +
+              "give the new point a different condition, hit count or message, or choose another statement.";
     }
 
     private static string?[] GroupsOf(IEnumerable<Breakpoint> points)
@@ -1635,6 +1643,12 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         SameCondition(condition, request.Condition) &&
         SameAction(existing.ActionMessage, request.ActionMessage) &&
         SameHitCount(existing, request);
+
+    /// <summary>Tells whether the requested point cannot be added at the statement of an existing one. A dependent
+    /// point cannot share its statement with any: VS names both alike, and the name is what identifies the point
+    /// that gets the prerequisite.</summary>
+    internal static bool Conflicts(string? condition, BreakpointMetadata existing, BreakpointSetRequest request) =>
+        !string.IsNullOrWhiteSpace(request.DependsOnBreakpointName) || SameSettings(condition, existing, request);
 
     private static bool SameHitCount(BreakpointMetadata existing, BreakpointSetRequest request)
     {
