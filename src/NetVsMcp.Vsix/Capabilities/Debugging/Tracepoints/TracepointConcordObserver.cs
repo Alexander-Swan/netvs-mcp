@@ -6,6 +6,7 @@ using System.Linq;
 using Microsoft.VisualStudio.Debugger;
 using Microsoft.VisualStudio.Debugger.Breakpoints;
 using Microsoft.VisualStudio.Debugger.CallStack;
+using Microsoft.VisualStudio.Debugger.Clr;
 using Microsoft.VisualStudio.Debugger.ComponentInterfaces;
 using Microsoft.VisualStudio.Debugger.Evaluation;
 
@@ -97,6 +98,8 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
 
         private readonly DkmThread thread;
         private readonly DkmStackWalkFrame frame;
+        private readonly int depth;
+        private readonly bool leftMethod;
         private readonly DkmInspectionSession session;
         private readonly DkmLanguage language;
         private DkmInspectionContext? checkContext;
@@ -107,6 +110,16 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         {
             this.thread = thread;
             frame = thread.GetTopStackFrame();
+            if (Method((breakpoint.Target as DkmRuntimeInstructionBreakpoint)?.InstructionAddress) is { } traced &&
+                Method(frame.InstructionAddress) != traced)
+            {
+                var frames = Walk(thread);
+                depth = TracepointFrames.Find(frames.Select(item => Method(item.InstructionAddress)).ToArray(), traced);
+                leftMethod = depth < 0;
+                if (leftMethod) depth = 0;
+                else frame = frames[depth];
+            }
+
             if (frame.RuntimeInstance is null) throw new InvalidOperationException("The tracepoint frame cannot be inspected.");
             language = DkmLanguage.Create(string.Empty, Compiler(breakpoint, documentName));
             session = DkmInspectionSession.Create(thread.Process, null);
@@ -116,6 +129,27 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
         {
             try { return Compilers[documentName] = breakpoint.PendingBreakpoint.CompilerId; }
             catch (ObjectDisposedException) when (Compilers.ContainsKey(documentName)) { return Compilers[documentName]; }
+        }
+
+        private static TracedMethod? Method(DkmInstructionAddress? address) =>
+            address is DkmClrInstructionAddress clr ? new(clr.ModuleInstance.Mvid, clr.MethodId.Token) : null;
+
+        private static DkmStackWalkFrame[] Walk(DkmThread thread)
+        {
+            var walker = DkmStackWalkContext.Create(thread, null, null);
+            try
+            {
+                var all = new System.Collections.Generic.List<DkmStackWalkFrame>();
+                bool end;
+                do
+                {
+                    var frames = walker.RuntimeWalkNextFrames(32, out end);
+                    all.AddRange(frames);
+                    if (frames.Length == 0) break;
+                } while (!end);
+                return all.ToArray();
+            }
+            finally { walker.Close(); }
         }
 
         // Side-effect-free classification. The debugger refuses an increment, assignment or call
@@ -145,6 +179,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
 
         private (string? Value, string? Type, string? Failure, bool Refused) EvaluateOnce(string text, bool sideEffectFree)
         {
+            if (leftMethod) return (null, null, TracepointFrames.LeftMethod, false);
             var context = Context(sideEffectFree);
             var expression = DkmLanguageExpression.Create(language, EvaluationFlags(sideEffectFree), text, null);
             try
@@ -198,24 +233,7 @@ public sealed class TracepointConcordObserver : IDkmBoundBreakpointHitNotificati
             return name ?? "<unavailable>";
         }
 
-        private string[] Stack()
-        {
-            if (stack is not null) return stack;
-            var walker = DkmStackWalkContext.Create(thread, null, null);
-            try
-            {
-                var names = new System.Collections.Generic.List<string>();
-                bool end;
-                do
-                {
-                    var frames = walker.RuntimeWalkNextFrames(32, out end);
-                    foreach (var item in frames) names.Add(FrameName(item));
-                    if (frames.Length == 0) break;
-                } while (!end);
-                return stack = names.ToArray();
-            }
-            finally { walker.Close(); }
-        }
+        private string[] Stack() => stack ??= Walk(thread).Skip(depth).Select(FrameName).ToArray();
 
         public string Keyword(string keyword)
         {

@@ -47,8 +47,10 @@ internal static class TracepointValueFallback
         value is { Length: >= 2 } && value[0] == '{' && value[value.Length - 1] == '}' &&
         !string.IsNullOrEmpty(type) && !IsSteadyType(type);
 
-    // Any failure other than a compile error may be a call the notification could not make.
-    internal static bool MayNeedRealCall(string failure) => !CompileError.IsMatch(failure);
+    // Any failure other than a compile error may be a call the notification could not make. A hit whose method the thread
+    // has left keeps its error: Visual Studio could not find the values either, and later hits are not affected.
+    internal static bool MayNeedRealCall(string failure) =>
+        failure != TracepointFrames.LeftMethod && !CompileError.IsMatch(failure);
 
     // Routes one expression from its side-effect-free result. A "{Type}" value goes to VS: telling a
     // type without a display of its own apart would need a call, and VS shows the same text for it.

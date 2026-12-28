@@ -27,6 +27,10 @@ Every hit is first checked without side effects. In that mode the debugger refus
 - A handed-off hit whose text never arrives (for example because the program ended) is recorded with an `evaluationError`. So is a text that lacks the fixed words of the tracepoint's message.
 - A tracepoint inside a method that a message calls is not hit by that call, and VS can then show an outdated result of the call.
 
+## Several threads
+
+With several threads a hit can be reported when its thread has already run a little further, for example into a method that the traced line calls. The values are then read in the traced method, further down the call stack. If the thread has already left that method, the record has an `evaluationError` that says so.
+
 ## Select and read
 
 Omit selectors to read the whole VS session, or supply exactly one of:
