@@ -282,14 +282,46 @@ internal sealed class ConsoleAutomationCapabilityService
 
     private static ConsoleInputRecord[] BuildConsoleInputRecords(string text)
     {
-        var records = new List<ConsoleInputRecord>(text.Length * 2);
-        foreach (var ch in text)
+        var keys = ToConsoleKeys(text);
+        var records = new List<ConsoleInputRecord>(keys.Count * 2);
+        foreach (var key in keys)
         {
-            records.Add(ConsoleInputRecord.Key(ch, keyDown: true));
-            records.Add(ConsoleInputRecord.Key(ch, keyDown: false));
+            records.Add(ConsoleInputRecord.Key(key.Character, key.VirtualKey, key.ScanCode, keyDown: true));
+            records.Add(ConsoleInputRecord.Key(key.Character, key.VirtualKey, key.ScanCode, keyDown: false));
         }
 
         return records.ToArray();
+    }
+
+    private const ushort VirtualKeyReturn = 0x0D;
+    private const ushort ScanCodeReturn = 0x1C;
+
+    /// <summary>
+    /// Keys to write for text. A console's line editor submits a line only on an Enter key event, whose character is
+    /// a carriage return: \n, \r and \r\n each become one Enter, so "text\n" submits a line as callers expect.
+    /// Other characters carry no virtual-key code, which console line input accepts.
+    /// </summary>
+    internal static IReadOnlyList<(char Character, ushort VirtualKey, ushort ScanCode)> ToConsoleKeys(string text)
+    {
+        var keys = new List<(char, ushort, ushort)>(text.Length);
+        for (var index = 0; index < text.Length; index++)
+        {
+            var ch = text[index];
+            if (ch == '\r' || ch == '\n')
+            {
+                if (ch == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
+                {
+                    index++;
+                }
+
+                keys.Add(('\r', VirtualKeyReturn, ScanCodeReturn));
+                continue;
+            }
+
+            keys.Add((ch, 0, 0));
+        }
+
+        return keys;
     }
 
     private static string FormatConsoleBuffer(string raw, int width)
@@ -392,7 +424,7 @@ internal sealed class ConsoleAutomationCapabilityService
         public short EventType;
         public ConsoleKeyEventRecord KeyEvent;
 
-        public static ConsoleInputRecord Key(char character, bool keyDown) =>
+        public static ConsoleInputRecord Key(char character, ushort virtualKey, ushort scanCode, bool keyDown) =>
             new()
             {
                 EventType = ConsoleAutomationCapabilityService.KeyEvent,
@@ -400,6 +432,8 @@ internal sealed class ConsoleAutomationCapabilityService
                 {
                     KeyDown = keyDown,
                     RepeatCount = 1,
+                    VirtualKeyCode = virtualKey,
+                    VirtualScanCode = scanCode,
                     UnicodeChar = character
                 }
             };

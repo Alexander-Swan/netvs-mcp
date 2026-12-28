@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NetVsMcp.Vsix.Capabilities.Automation;
 using NetVsMcp.Vsix.Capabilities.WebDebugging;
@@ -191,5 +192,34 @@ public class AutomationCapabilityServiceHelperTests
         Assert.Contains("1234", message);
         Assert.Contains("AttachConsole failed: 6", message);
         Assert.Contains("output_read", message);
+    }
+
+    [Theory]
+    [InlineData("ab\n")]
+    [InlineData("ab\r")]
+    [InlineData("ab\r\n")]
+    public void ToConsoleKeys_EveryLineEndingIsOneEnterKey(string text)
+    {
+        var keys = ConsoleAutomationCapabilityService.ToConsoleKeys(text);
+
+        Assert.Equal(3, keys.Count);
+        Assert.Equal(('a', (ushort)0, (ushort)0), keys[0]);
+        Assert.Equal(('b', (ushort)0, (ushort)0), keys[1]);
+        Assert.Equal(('\r', (ushort)0x0D, (ushort)0x1C), keys[2]);
+    }
+
+    [Fact]
+    public void ToConsoleKeys_SeparatesLinesAndKeepsBlankLines()
+    {
+        var keys = ConsoleAutomationCapabilityService.ToConsoleKeys("x\n\ny\r\n");
+
+        Assert.Equal(new[] { 'x', '\r', '\r', 'y', '\r' }, keys.Select(k => k.Character).ToArray());
+        Assert.Equal(3, keys.Count(k => k.VirtualKey == 0x0D));
+    }
+
+    [Fact]
+    public void ToConsoleKeys_EmptyText_HasNoKeys()
+    {
+        Assert.Empty(ConsoleAutomationCapabilityService.ToConsoleKeys(string.Empty));
     }
 }
