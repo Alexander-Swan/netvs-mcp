@@ -158,7 +158,7 @@ internal sealed class GeneralIdeCapabilityService : IGeneralIdeCapabilityService
 
         var dte = await GetDteAsync()
             ?? throw new InvalidOperationException("Visual Studio DTE2 service is unavailable.");
-        var window = FindWindow(dte, request.Caption, request.ObjectKind);
+        var window = FindWindow(dte, request.Caption, request.ObjectKind, open: false);
         if (window is null)
         {
             return new ToolWindowResult(false, "Tool window was not found.", null);
@@ -195,7 +195,7 @@ internal sealed class GeneralIdeCapabilityService : IGeneralIdeCapabilityService
             GetWindowVisible(window));
     }
 
-    private static Window? FindWindow(DTE2 dte, string? caption, string? objectKind)
+    internal static Window? FindWindow(DTE2 dte, string? caption, string? objectKind, bool open = true)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
@@ -214,7 +214,8 @@ internal sealed class GeneralIdeCapabilityService : IGeneralIdeCapabilityService
         }
 
         // Captions follow VS's display language; a well-known English caption ("Solution Explorer")
-        // also finds the tool window by its kind, opening it if it was never shown.
+        // also finds the tool window by its kind, opening it if it was never shown and
+        // the caller wants it open.
         var wellKnown = VisualStudioWellKnownNames.ToolWindow(normalizedCaption);
         if (wellKnown is null)
         {
@@ -222,7 +223,7 @@ internal sealed class GeneralIdeCapabilityService : IGeneralIdeCapabilityService
         }
 
         found = dte.Windows.Cast<Window>().FirstOrDefault(window => VisualStudioWellKnownNames.SameId(GetWindowObjectKind(window), wellKnown));
-        if (found is not null)
+        if (found is not null || !open)
         {
             return found;
         }
