@@ -194,6 +194,33 @@ public sealed class ReferenceFileContractTests(RunFixture fixture) : QaSuite(fix
         }
     });
 
+    [QaCase("S04-C012", "References: removing one keeps those whose names start with it", Priority.P1,
+        Fixture.Contracts, Tools = "project_remove_reference solution_add_project")]
+    public Task RemovingOneKeepsLongerNames() => Contract(async test =>
+    {
+        const string References = """
+              <ItemGroup>
+                <Reference Include="System" />
+                <Reference Include="System.Core" />
+                <Reference Include="System.Xml" />
+              </ItemGroup>
+            </Project>
+            """;
+
+        var text = Library.Replace("</Project>", References);
+        var project = await AddProjectAsync(test, "Assemblies", Encoding.UTF8.GetBytes(text));
+
+        await test.Ok(new ProjectRemoveReference("Assemblies", "System", "assembly"));
+
+        var left = SharedFile.LoadXml(project)
+            .Descendants("Reference")
+            .Select(reference => reference.Attribute("Include")!.Value);
+
+        test.Check(
+            left.SequenceEqual(["System.Core", "System.Xml"]),
+            "Removing System left these references: " + string.Join(", ", left));
+    });
+
     /// <summary>Cleanup removes files the fixture does not have.</summary>
     private static async Task<string> AddProjectAsync(ContractSteps test, string name, byte[] content)
     {

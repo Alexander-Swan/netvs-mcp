@@ -2,7 +2,7 @@
 
 Open/close, overview, project files, references, startup project, configuration.
 
-20 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+21 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -26,6 +26,7 @@ Open/close, overview, project files, references, startup project, configuration.
 | [S04-C009](#s04-c009--references-a-reference-and-a-file-added-right-after-it-are-both-kept) | References: a reference and a file added right after it are both kept | P1 | positive | FX-CONTRACTS |
 | [S04-C010](#s04-c010--projects-an-unknown-project-is-the-callers-mistake) | Projects: an unknown project is the caller's mistake | P1 | negative | FX-CONTRACTS |
 | [S04-C011](#s04-c011--projects-a-file-outside-every-project-adds-none) | Projects: a file outside every project adds none | P2 | positive | FX-FULL |
+| [S04-C012](#s04-c012--references-removing-one-keeps-those-whose-names-start-with-it) | References: removing one keeps those whose names start with it | P1 | positive | FX-CONTRACTS |
 
 ### S04-001 — Solution info, overview and project list
 
@@ -475,3 +476,23 @@ Open/close, overview, project files, references, startup project, configuration.
 2. Open a file of the solution folder that belongs to no project, and read `project_list` again.
 
 **Expected result**: Both lists have the same projects, without Miscellaneous Files.
+
+### S04-C012 — References: removing one keeps those whose names start with it
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `project_remove_reference`, `solution_add_project` |
+| Execution | auto |
+| C# test | [S04_Projects/ReferenceFileContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S04_Projects/ReferenceFileContractTests.cs) |
+
+**Procedure**
+
+1. Add a project that references the assemblies System, System.Core and System.Xml.
+2. Remove the reference `System`.
+
+**Expected result**: System.Core and System.Xml are still referenced.

@@ -9,7 +9,7 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 | S01 | Discovery, help and guides | 5 | 1 | [S01-discovery-help-and-guides.md](S01-discovery-help-and-guides.md) |
 | S02 | Sessions and routing | 8 | 6 | [S02-sessions-and-routing.md](S02-sessions-and-routing.md) |
 | S03 | Status, events, logs and analytics | 6 | 2 | [S03-status-events-logs-and-analytics.md](S03-status-events-logs-and-analytics.md) |
-| S04 | Solution and projects | 20 | 2 | [S04-solution-and-projects.md](S04-solution-and-projects.md) |
+| S04 | Solution and projects | 21 | 2 | [S04-solution-and-projects.md](S04-solution-and-projects.md) |
 | S05 | Documents and navigation | 20 | 6 | [S05-documents-and-navigation.md](S05-documents-and-navigation.md) |
 | S06 | Editing and refactoring | 23 | 18 | [S06-editing-and-refactoring.md](S06-editing-and-refactoring.md) |
 | S07 | Build, diagnostics and output | 21 | 9 | [S07-build-diagnostics-and-output.md](S07-build-diagnostics-and-output.md) |

@@ -834,18 +834,27 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         string? resolvedInclude = null)
     {
         var normalizedReference = reference.Trim();
-        return root.Descendants()
-            .Where(element => element.Name.LocalName == itemName)
-            .Where(element =>
-            {
-                var include = element.Attribute("Include")?.Value;
-                return SameItem(itemName, include, normalizedReference, projectDirectory) ||
-                    SameItem(itemName, include, resolvedInclude, projectDirectory) ||
-                    SameText(Path.GetFileNameWithoutExtension(include ?? string.Empty), normalizedReference) ||
-                    SameText(Path.GetFileName(include ?? string.Empty), normalizedReference);
-            })
+        var items = root.Descendants()
+            .Where(element => element.Name.LocalName == itemName && element.Attribute("Include") is not null)
             .ToArray();
+        var matches = items
+            .Where(element => SameItem(itemName, Include(element), normalizedReference, projectDirectory) ||
+                SameItem(itemName, Include(element), resolvedInclude, projectDirectory))
+            .ToArray();
+        if (matches.Length == 0)
+        {
+            matches = items.Where(element => MatchesReferenceName(Include(element), normalizedReference)).ToArray();
+            var includes = matches.Select(Include).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (includes.Length > 1)
+                throw new ArgumentException(
+                    $"'{normalizedReference}' matches {includes.Length} references: {string.Join("; ", includes)}. Pass one of them exactly.",
+                    nameof(reference));
+        }
+
+        return matches;
     }
+
+    private static string Include(XElement item) => item.Attribute("Include")!.Value;
 
     private static bool SameText(string value, string? other) => string.Equals(value, other, StringComparison.OrdinalIgnoreCase);
 
@@ -867,6 +876,18 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         {
             return null;
         }
+    }
+
+    // The name may leave out the folder, the file extension, and an assembly's version and key. Only a real file
+    // extension is cut off: "System.Core" is a name of its own, not "System" with an extension.
+    private static bool MatchesReferenceName(string include, string name)
+    {
+        var fileName = Path.GetFileName(include.Split(',')[0].Trim());
+        if (SameText(fileName, name)) return true;
+        var extension = Path.GetExtension(fileName);
+        var isFile = SameText(extension, ".dll") || SameText(extension, ".exe") ||
+            extension.EndsWith("proj", StringComparison.OrdinalIgnoreCase);
+        return isFile && SameText(Path.GetFileNameWithoutExtension(fileName), name);
     }
 
     // Tools that rewrite the project file on disk (references, dotnet add/remove package) must not save the

@@ -23,6 +23,23 @@ public sealed class ProjectReferenceResolutionTests : IDisposable
 
     public void Dispose() => Directory.Delete(root, recursive: true);
 
+    [Theory]
+    [InlineData("System", "System")]
+    [InlineData("System.Core", "System.Core")]
+    [InlineData("Lib", @"..\bin\Lib.dll")]
+    [InlineData("Lib.dll", @"..\bin\Lib.dll")]
+    [InlineData("Newtonsoft.Json", "Newtonsoft.Json, Version=13.0.0.0, Culture=neutral")]
+    public void RemovingAReference_LeavesLongerNames(string reference, string removed)
+    {
+        string[] includes = ["System", "System.Core", "System.Xml", @"..\bin\Lib.dll", "Lib.Extra",
+            "Newtonsoft.Json, Version=13.0.0.0, Culture=neutral"];
+        var project = Items("Reference", includes);
+
+        Assert.Equal(1, Remove(project, "Reference", reference));
+
+        Assert.Equal(includes.Where(include => include != removed), Includes(project));
+    }
+
     [Fact]
     public void RemovingAProjectByName_LeavesLongerNames()
     {
@@ -31,6 +48,20 @@ public sealed class ProjectReferenceResolutionTests : IDisposable
         Assert.Equal(1, Remove(project, "ProjectReference", "App"));
 
         Assert.Equal([@"..\App.Core\App.Core.csproj"], Includes(project));
+    }
+
+    [Fact]
+    public void RemovingAnAmbiguousName_IsRefused()
+    {
+        var project = Items("ProjectReference", @"..\A\Lib.csproj", @"..\B\Lib.csproj");
+
+        var error = Assert.Throws<ArgumentException>(
+            () => Remove(project, "ProjectReference", "Lib"));
+
+        Assert.Contains(@"..\A\Lib.csproj; ..\B\Lib.csproj", error.Message);
+        Assert.Equal(2, Includes(project).Length);
+        Assert.Equal(1, Remove(project, "ProjectReference", "Lib", @"..\B\Lib.csproj"));
+        Assert.Equal([@"..\A\Lib.csproj"], Includes(project));
     }
 
     [Theory]
