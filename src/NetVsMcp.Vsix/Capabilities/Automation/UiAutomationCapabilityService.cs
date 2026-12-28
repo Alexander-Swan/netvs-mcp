@@ -125,10 +125,10 @@ internal sealed class UiAutomationCapabilityService
             return CoveredFailure(request, "drag");
         }
 
-        MoveMouse((int)from.X, (int)from.Y);
-        MouseEvent(MouseEventFlags.LeftDown);
-        MoveMouse(toX, toY);
-        MouseEvent(MouseEventFlags.LeftUp);
+        if (!MouseInput.Drag((int)from.X, (int)from.Y, toX, toY))
+        {
+            return InputRejected(request, "drag");
+        }
         return AutomationSupport.Success(request, null, ("backend", "uia-input"), ("elementId", ElementId(match)));
     }
 
@@ -384,19 +384,9 @@ internal sealed class UiAutomationCapabilityService
             return CoveredFailure(request, "click");
         }
 
-        MoveMouse((int)point.X, (int)point.Y);
-        for (var index = 0; index < count; index++)
+        if (!MouseInput.Click((int)point.X, (int)point.Y, clickKind == MouseClickKind.Right, count))
         {
-            if (clickKind == MouseClickKind.Right)
-            {
-                MouseEvent(MouseEventFlags.RightDown);
-                MouseEvent(MouseEventFlags.RightUp);
-            }
-            else
-            {
-                MouseEvent(MouseEventFlags.LeftDown);
-                MouseEvent(MouseEventFlags.LeftUp);
-            }
+            return InputRejected(request, "click");
         }
 
         return AutomationSupport.Success(request, null, ("backend", "uia-input"), ("elementId", ElementId(match)));
@@ -609,9 +599,9 @@ internal sealed class UiAutomationCapabilityService
         }
     }
 
-    private static void MoveMouse(int x, int y) => SetCursorPos(x, y);
-
-    private static void MouseEvent(MouseEventFlags flags) => mouse_event((uint)flags, 0, 0, 0, UIntPtr.Zero);
+    private static AutomationResult InputRejected(AutomationRequest request, string action) =>
+        AutomationSupport.Failure(request, $"Windows did not accept the {action}. Retry, or use ui_invoke.",
+            ("backend", "uia-input"), ("reason", "rejected"));
 
     private static AutomationResult CoveredFailure(AutomationRequest request, string action) =>
         AutomationSupport.Failure(
@@ -813,12 +803,6 @@ internal sealed class UiAutomationCapabilityService
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
 
-    [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
-
-    [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
-
     private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
 
     internal readonly struct TargetWindow
@@ -865,15 +849,6 @@ internal sealed class UiAutomationCapabilityService
     {
         Left,
         Right
-    }
-
-    [Flags]
-    private enum MouseEventFlags : uint
-    {
-        LeftDown = 0x0002,
-        LeftUp = 0x0004,
-        RightDown = 0x0008,
-        RightUp = 0x0010
     }
 
     [StructLayout(LayoutKind.Sequential)]
