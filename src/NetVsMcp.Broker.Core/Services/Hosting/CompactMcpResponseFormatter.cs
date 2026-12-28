@@ -452,7 +452,10 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
     private static JsonNode? ShapeTestDiscover(JsonObject obj)
     {
         if (obj["results"] is JsonArray noResults && noResults.Count == 0) obj.Remove("results");
-        return Collection(obj, "tests", true, "message", "backend");
+        // An empty discovery keeps its message: it says why nothing was found and what to do next.
+        return obj["tests"] is JsonArray { Count: 0 }
+            ? Collection(obj, "tests", true, "backend")
+            : Collection(obj, "tests", true, "message", "backend");
     }
 
     private static JsonNode? ShapeTestCoverageRun(JsonObject obj)

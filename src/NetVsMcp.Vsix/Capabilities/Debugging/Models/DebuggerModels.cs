@@ -567,6 +567,8 @@ internal sealed class CallStackFrameInfo
     public int? FrameIndex { get; }
     public bool? IsCurrent { get; }
 
+    public CallStackFrameInfo WithColumn(int column) => new(FunctionName, File, Line, column, FrameIndex, IsCurrent);
+
     public static CallStackFrameInfo FromStackFrame(StackFrame frame, int? frameIndex = null, bool? isCurrent = null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();

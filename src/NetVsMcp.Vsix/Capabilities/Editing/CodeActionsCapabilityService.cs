@@ -384,6 +384,7 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
         int? endColumn,
         CancellationToken cancellationToken)
     {
+        await Navigation.SolutionLoadWaiter.WaitAsync(package, cancellationToken);
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
 
         var dte = await GetDteAsync();

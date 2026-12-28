@@ -12,10 +12,14 @@ internal static class TrxResultReader
         .Where(element => element.Name.LocalName == "UnitTestResult")
         .Select(element => new TestResultInfo(
             element.Attribute("testName")?.Value ?? element.Attribute("testId")?.Value ?? "Unknown",
-            element.Attribute("outcome")?.Value ?? "Unknown", element.Attribute("duration")?.Value,
+            Outcome(element.Attribute("outcome")?.Value), element.Attribute("duration")?.Value,
             element.Descendants().FirstOrDefault(child => child.Name.LocalName == "Message")?.Value,
             element.Attribute("testId")?.Value, element.Attribute("executionId")?.Value,
             element.Descendants().FirstOrDefault(child => child.Name.LocalName == "StackTrace")?.Value)).ToArray();
+
+    // dotnet test writes a skipped test to the TRX file as NotExecuted.
+    private static string Outcome(string? value) =>
+        string.Equals(value, "NotExecuted", StringComparison.OrdinalIgnoreCase) ? "Skipped" : value ?? "Unknown";
 
     public static string Classify(int exitCode, IReadOnlyCollection<TestResultInfo> results)
     {

@@ -607,8 +607,10 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                     ThreadHelper.ThrowIfNotOnUIThread();
                     debugger.CurrentStackFrame = frame;
                 }, cancellationToken);
-            return new DebugSelectFrameResult(GetDebuggerState(debugger), request.FrameIndex,
-                CallStackFrameInfo.FromStackFrame(selected, request.FrameIndex, true));
+            var info = CallStackFrameInfo.FromStackFrame(selected, request.FrameIndex, true);
+            if (request.FrameIndex == 1 && debugger.CurrentThread is { } thread)
+                info = WithTopFrameColumn(info, ProcessIdOf(thread), thread.ID);
+            return new DebugSelectFrameResult(GetDebuggerState(debugger), request.FrameIndex, info);
         }
         catch (System.Runtime.InteropServices.COMException ex)
         {
@@ -742,6 +744,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                 frames.Add(CallStackFrameInfo.FromStackFrame(DebuggerFrameSelector.RequireAvailable(stackFrame, "enumerated stack frame"), frames.Count + 1,
                     DebuggerFrameSelector.IsCurrentFrame(stackFrame, currentFrame, isCurrentThread, GetFrameDepth)));
             }
+            if (frames.Count > 0) frames[0] = WithTopFrameColumn(frames[0], context.ProcessId, thread.ID);
             if (frames.Count == 0)
                 throw new InspectionUnavailableException("Visual Studio reports a pause but stack enumeration is not ready. Wait for frame readiness without repeating execution.");
             callStack = new CallStackResult(state, frames, availableFrames.Count > frames.Count, context);
@@ -1170,6 +1173,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             frames.Add(CallStackFrameInfo.FromStackFrame(frame));
         }
 
+        if (frames.Count > 0) frames[0] = WithTopFrameColumn(frames[0], ProcessIdOf(thread), thread.ID);
         return new ThreadCallStackResult(true, null, DebugThreadInfo.FromThread(thread, debugger.CurrentThread), frames);
     }
 
@@ -1352,10 +1356,13 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                 continue;
             }
 
+            var isTop = true;
             foreach (StackFrame frame in stackFrames)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var source = CallStackFrameInfo.FromStackFrame(frame);
+                if (isTop) source = WithTopFrameColumn(source, ProcessIdOf(thread), thread.ID);
+                isTop = false;
                 frames.Add(new ParallelStackFrameInfo(thread.ID, thread.Name, source.FunctionName, source.File, source.Line, source.Column));
             }
         }
