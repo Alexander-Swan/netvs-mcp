@@ -283,6 +283,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
                     var result = ToolArgumentValidator.Validate(request) ?? await next(request, ct);
                     if (request.Params is { } parameters && formatter.Handles(parameters.Name))
                         formatter.Apply(result, parameters.Name, tools.GetResponseSolutionPath(parameters.Arguments), parameters.Arguments);
+                    ToolFailureMarker.Apply(result);
                     surfacer.AppendGuideIfFirstUse(request, result);
                     return result;
                 }]

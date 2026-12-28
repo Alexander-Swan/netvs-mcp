@@ -83,6 +83,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
                     if (request.Params is { } parameters && _responseFormatter.Handles(parameters.Name))
                         _responseFormatter.Apply(result, parameters.Name,
                             _tools.GetResponseSolutionPath(parameters.Arguments), parameters.Arguments);
+                    ToolFailureMarker.Apply(result);
                     request.Services
                         ?.GetService<BestPracticeGuideSurfacer>()
                         ?.AppendGuideIfFirstUse(request, result);

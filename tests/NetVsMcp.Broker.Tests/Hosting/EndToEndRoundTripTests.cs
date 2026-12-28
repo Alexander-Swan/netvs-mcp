@@ -115,6 +115,56 @@ public sealed class EndToEndRoundTripTests
         }
     }
 
+    [Theory]
+    [InlineData("dialog_list")]      // full envelope output
+    [InlineData("debug_get_mode")]   // compact output
+    [InlineData("netvs_get_best_practices")]
+    public async Task FailedToolCalls_SetIsErrorThroughTheRealHttpEndpoint(string tool)
+    {
+        var port = GetAvailablePort();
+        var runtime = new BrokerRuntime(
+            new BrokerOptions($"http://127.0.0.1:{port}", $@"\\.\pipe\netvs-mcp-e2e-{Guid.NewGuid():N}"),
+            new SessionRegistry());
+        await runtime.StartAsync(CancellationToken.None);
+        try
+        {
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+            using var initialize = await PostMcpAsync(http, new
+            {
+                jsonrpc = "2.0",
+                id = 1,
+                method = "initialize",
+                @params = new
+                {
+                    protocolVersion = "2025-11-25",
+                    capabilities = new { },
+                    clientInfo = new { name = "NetVsMcp.Broker.Tests", version = "1.0" }
+                }
+            });
+            initialize.EnsureSuccessStatusCode();
+
+            // No session is registered, and the guide name does not exist: each call fails.
+            object arguments = tool == "netvs_get_best_practices" ? new { guide = "no-such-guide" } : new { sessionId = "vs-missing" };
+            using var callTool = await PostMcpAsync(http, new
+            {
+                jsonrpc = "2.0",
+                id = 2,
+                method = "tools/call",
+                @params = new { name = tool, arguments }
+            });
+            callTool.EnsureSuccessStatusCode();
+
+            var body = await callTool.Content.ReadAsStringAsync();
+            using var document = JsonDocument.Parse(body[body.IndexOf('{')..]);
+            var result = document.RootElement.GetProperty("result");
+            Assert.True(result.TryGetProperty("isError", out var isError) && isError.GetBoolean(), body);
+        }
+        finally
+        {
+            await runtime.StopAsync();
+        }
+    }
+
     private static async Task<HttpResponseMessage> PostMcpAsync(HttpClient http, object request)
     {
         var json = JsonSerializer.Serialize(request);
