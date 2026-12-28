@@ -29,7 +29,7 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "project_add_reference", Title = "Project Add Reference", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Adds an assembly or project reference to a project in the routed solution. Returns true on success.")]
+    [Description("Adds an assembly or project reference to a project in the routed solution. For referenceType \"project\", reference is a solution project name or an existing project file path. Returns true on success.")]
     public Task<ToolResponse<ProjectReferenceResult>> ProjectAddReference(
         string projectName,
         string reference,

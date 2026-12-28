@@ -217,9 +217,10 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         var root = projectFile.Document.Root ?? throw new InvalidOperationException("Project file has no root element.");
         var referenceType = NormalizeReferenceType(request.ReferenceType);
         var referenceItemName = referenceType == "project" ? "ProjectReference" : "Reference";
-        var include = ResolveReferenceInclude(projectPath, request.Reference, referenceType);
+        var include = ResolveReferenceInclude(projectPath, request.Reference, referenceType,
+            SolutionDirectory(dte), name => FindSolutionProjectPath(dte, name));
 
-        if (!HasItem(root, referenceItemName, include))
+        if (!HasItem(root, referenceItemName, include, Path.GetDirectoryName(projectPath)!))
         {
             projectFile.AddItem(referenceItemName, include, referenceType == "assembly" ? EmptyToNull(request.HintPath) : null);
             projectFile.Save(projectPath);
@@ -241,7 +242,9 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         var root = projectFile.Document.Root ?? throw new InvalidOperationException("Project file has no root element.");
         var referenceType = NormalizeReferenceType(request.ReferenceType);
         var referenceItemName = referenceType == "project" ? "ProjectReference" : "Reference";
-        var references = FindReferences(root, referenceItemName, request.Reference);
+        var resolvedInclude = TryResolveReferenceInclude(projectPath, request.Reference, referenceType,
+            SolutionDirectory(dte), name => FindSolutionProjectPath(dte, name));
+        var references = FindReferences(root, referenceItemName, request.Reference, Path.GetDirectoryName(projectPath)!, resolvedInclude);
         var removed = references.Length;
         if (removed > 0)
         {
@@ -747,7 +750,8 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         throw new ArgumentException("Reference type must be 'assembly' or 'project'.", nameof(referenceType));
     }
 
-    private static string ResolveReferenceInclude(string projectPath, string reference, string referenceType)
+    internal static string ResolveReferenceInclude(string projectPath, string reference, string referenceType,
+        string? solutionDirectory = null, Func<string, string?>? findSolutionProjectPath = null)
     {
         if (string.IsNullOrWhiteSpace(reference))
         {
@@ -760,10 +764,46 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             return trimmed;
         }
 
-        var fullReferencePath = Path.IsPathRooted(trimmed)
-            ? Path.GetFullPath(trimmed)
-            : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(projectPath) ?? Environment.CurrentDirectory, trimmed));
-        return GetRelativePath(Path.GetDirectoryName(projectPath) ?? Environment.CurrentDirectory, fullReferencePath);
+        var projectDirectory = Path.GetDirectoryName(projectPath) ?? Environment.CurrentDirectory;
+        var fullReferencePath = ResolveProjectReferencePath(projectDirectory, solutionDirectory, trimmed, findSolutionProjectPath);
+        if (SameText(fullReferencePath, Path.GetFullPath(projectPath)))
+        {
+            throw new ArgumentException("A project cannot reference itself.", nameof(reference));
+        }
+
+        return GetRelativePath(projectDirectory, fullReferencePath);
+    }
+
+    // A project reference may name a solution project, or give a project file path that is absolute,
+    // relative to the referencing project, or relative to the solution. The resolved file must exist,
+    // so a bare name is never written as an unloadable Include.
+    internal static string ResolveProjectReferencePath(string projectDirectory, string? solutionDirectory, string reference,
+        Func<string, string?>? findSolutionProjectPath)
+    {
+        var solutionProjectPath = findSolutionProjectPath?.Invoke(reference);
+        if (!string.IsNullOrEmpty(solutionProjectPath) && File.Exists(solutionProjectPath))
+        {
+            return Path.GetFullPath(solutionProjectPath);
+        }
+
+        var candidates = new List<string>();
+        if (Path.IsPathRooted(reference))
+        {
+            candidates.Add(Path.GetFullPath(reference));
+        }
+        else
+        {
+            candidates.Add(Path.GetFullPath(Path.Combine(projectDirectory, reference)));
+            if (!string.IsNullOrEmpty(solutionDirectory))
+            {
+                candidates.Add(Path.GetFullPath(Path.Combine(solutionDirectory, reference)));
+            }
+        }
+
+        return candidates.FirstOrDefault(File.Exists)
+            ?? throw new ArgumentException(
+                $"Project reference '{reference}' was not found. Pass a project name from the solution, or an existing project file path (absolute, relative to the project, or relative to the solution).",
+                nameof(reference));
     }
 
     private static string CreateDotnetAddPackageArguments(string projectPath, string packageId, string? version)
@@ -783,14 +823,15 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         return arguments.ToString();
     }
 
-    private static bool HasItem(XElement root, string itemName, string include)
+    internal static bool HasItem(XElement root, string itemName, string include, string projectDirectory)
     {
         return root.Descendants()
             .Where(element => element.Name.LocalName == itemName)
-            .Any(element => string.Equals(element.Attribute("Include")?.Value, include, StringComparison.OrdinalIgnoreCase));
+            .Any(element => SameItem(itemName, element.Attribute("Include")?.Value, include, projectDirectory));
     }
 
-    private static XElement[] FindReferences(XElement root, string itemName, string reference)
+    internal static XElement[] FindReferences(XElement root, string itemName, string reference, string projectDirectory,
+        string? resolvedInclude = null)
     {
         var normalizedReference = reference.Trim();
         return root.Descendants()
@@ -798,11 +839,34 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             .Where(element =>
             {
                 var include = element.Attribute("Include")?.Value;
-                return string.Equals(include, normalizedReference, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(Path.GetFileNameWithoutExtension(include ?? string.Empty), normalizedReference, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(Path.GetFileName(include ?? string.Empty), normalizedReference, StringComparison.OrdinalIgnoreCase);
+                return SameItem(itemName, include, normalizedReference, projectDirectory) ||
+                    SameItem(itemName, include, resolvedInclude, projectDirectory) ||
+                    SameText(Path.GetFileNameWithoutExtension(include ?? string.Empty), normalizedReference) ||
+                    SameText(Path.GetFileName(include ?? string.Empty), normalizedReference);
             })
             .ToArray();
+    }
+
+    private static bool SameText(string value, string? other) => string.Equals(value, other, StringComparison.OrdinalIgnoreCase);
+
+    // A project file can be written with other slashes, "." segments or an absolute path and still be the same file.
+    private static bool SameItem(string itemName, string? include, string? other, string projectDirectory) =>
+        include is not null && other is not null &&
+        (SameText(include, other) || (itemName == "ProjectReference" &&
+            FullPath(include, projectDirectory) is { } path && SameText(path, FullPath(other, projectDirectory))));
+
+    /// <summary>Null when only MSBuild can tell which file or files the text means.</summary>
+    private static string? FullPath(string include, string projectDirectory)
+    {
+        if (include.IndexOfAny(['$', '@', '%', '*', '?', ';']) >= 0) return null;
+        try
+        {
+            return Path.GetFullPath(Path.Combine(projectDirectory, include.Trim()));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     // Tools that rewrite the project file on disk (references, dotnet add/remove package) must not save the
@@ -966,6 +1030,27 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         }
 
         return null;
+    }
+
+    private static string? FindSolutionProjectPath(DTE2 dte, string projectName)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var project = FindProject(dte.Solution, projectName);
+        return project is null ? null : EmptyToNull(GetProjectFullName(project));
+    }
+
+    private static string? SolutionDirectory(DTE2 dte)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var solutionPath = EmptyToNull(dte.Solution?.FullName);
+        return solutionPath is null ? null : Path.GetDirectoryName(solutionPath);
+    }
+
+    private static string? TryResolveReferenceInclude(string projectPath, string reference, string referenceType,
+        string? solutionDirectory, Func<string, string?> findSolutionProjectPath)
+    {
+        try { return ResolveReferenceInclude(projectPath, reference, referenceType, solutionDirectory, findSolutionProjectPath); }
+        catch (ArgumentException) { return null; }
     }
 
     private static ProjectItem? FindProjectItem(ProjectItems? items, string filePath)
