@@ -2,7 +2,7 @@
 
 Open/close, overview, project files, references, startup project, configuration.
 
-17 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+18 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
