@@ -252,4 +252,9 @@ public sealed record GitContextResult(
     string Message,
     /// <summary>Repository root as resolved by git, which may differ from the solution's directory.</summary>
     string? RootPath,
-    IReadOnlyCollection<string> ChangedFiles);
+    /// <summary>Changed files under the searched root, relative to <see cref="RootPath"/>.</summary>
+    IReadOnlyCollection<string> ChangedFiles,
+    /// <summary>The checked-out branch; null when HEAD is detached or unknown.</summary>
+    string? Branch = null,
+    /// <summary>True when more changed files exist than maxFiles returned.</summary>
+    bool Truncated = false);
