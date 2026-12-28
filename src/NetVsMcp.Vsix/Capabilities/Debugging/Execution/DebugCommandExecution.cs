@@ -30,7 +30,7 @@ internal static class DebugCommandExecution
                     throw new InvalidOperationException("Debugger state changed while waiting for command readiness; the command was not retried. Read debug_status before issuing another command.");
                 validateContext?.Invoke();
                 issue();
-            }), cancellationToken, delay);
+            }), cancellationToken, delay, newSession ? DebugCommandRetry.MaxLaunchAttempts : DebugCommandRetry.MaxAttempts);
         }
         catch
         {

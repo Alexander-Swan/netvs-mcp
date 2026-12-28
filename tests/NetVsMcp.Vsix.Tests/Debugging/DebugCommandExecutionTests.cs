@@ -97,6 +97,18 @@ public class DebugCommandExecutionTests
     }
 
     [Fact]
+    public async Task ALaunchWaitsLongerForTheDebuggerToAcceptIt()
+    {
+        var tracker = new DebugExecutionTracker();
+        tracker.Initialize("dbgDesignMode");
+        var attempts = 0;
+        await DebugCommandExecution.IssueAsync(tracker, EnterAsync, () => "dbgDesignMode",
+            () => { if (++attempts <= DebugCommandRetry.MaxAttempts) throw Unavailable(); }, true,
+            CancellationToken.None, delay: NoDelayAsync);
+        Assert.Equal(DebugCommandRetry.MaxAttempts + 1, attempts);
+    }
+
+    [Fact]
     public async Task ExhaustedRejectionCanBeReconciledWithoutRestoringAnOldStop()
     {
         var tracker = new DebugExecutionTracker();

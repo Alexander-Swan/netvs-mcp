@@ -2,7 +2,7 @@
 
 Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 
-32 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+33 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -38,6 +38,7 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 | [S11-C016](#s11-c016--start-a-failed-build-returns-the-compiler-errors-and-starts-nothing) | Start: a failed build returns the compiler errors and starts nothing | P0 | positive | FX-CONTRACTS |
 | [S11-C017](#s11-c017--start-an-error-in-a-project-the-program-does-not-need-is-no-obstacle) | Start: an error in a project the program does not need is no obstacle | P1 | positive | FX-CONTRACTS |
 | [S11-C018](#s11-c018--restart-a-failed-build-returns-the-compiler-errors) | Restart: a failed build returns the compiler errors | P1 | negative | FX-CONTRACTS |
+| [S11-C019](#s11-c019--start-right-after-a-solution-opened) | Start right after a solution opened | P1 | positive | FX-CPP |
 
 ### S11-001 — Start, break at breakpoint, continue, stop
 
@@ -888,3 +889,24 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 2. Add a source file that does not compile to its folder and restart.
 
 **Expected result**: The restart returns the compiler error, opens no dialog and starts nothing. The previous session has ended.
+
+### S11-C019 — Start right after a solution opened
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CPP |
+| Tools | `debug_start`, `debug_stop`, `solution_close`, `solution_open` |
+| Execution | auto |
+| C# test | [S11_Debugger/EarlyStartTests.cs](../E2E/NetVsMcp.E2E.Tests/S11_Debugger/EarlyStartTests.cs) |
+
+**Procedure**
+
+1. Start the C++ program once, which builds it, and stop it.
+2. Close the solution, open it again and call `debug_start` at once.
+3. Stop, and repeat this twice.
+
+**Expected result**: Every `debug_start` works.

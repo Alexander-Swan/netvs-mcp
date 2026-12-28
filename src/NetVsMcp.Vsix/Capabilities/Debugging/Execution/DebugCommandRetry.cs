@@ -12,8 +12,12 @@ internal static class DebugCommandRetry
     internal const int MethodUnavailable = unchecked((int)0x89711007);
     internal const int MaxAttempts = 20;
 
+    // Starting a session right after a solution opens waits for its projects to finish loading (a C++ project can
+    // keep the debugger busy for seconds); nothing runs yet, so retrying the launch longer replays nothing.
+    internal const int MaxLaunchAttempts = 100;
+
     public static async Task ExecuteAsync(Func<CancellationToken, Task> issue, CancellationToken cancellationToken,
-        Func<CancellationToken, Task>? delay = null)
+        Func<CancellationToken, Task>? delay = null, int maxAttempts = MaxAttempts)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -23,7 +27,7 @@ internal static class DebugCommandRetry
                 await issue(cancellationToken).ConfigureAwait(false);
                 return;
             }
-            catch (COMException ex) when (ex.ErrorCode == MethodUnavailable && attempt < MaxAttempts)
+            catch (COMException ex) when (ex.ErrorCode == MethodUnavailable && attempt < maxAttempts)
             {
                 // The caller must revalidate its command and mode on the UI thread
                 // before every attempt. Never replay a successfully issued command.
