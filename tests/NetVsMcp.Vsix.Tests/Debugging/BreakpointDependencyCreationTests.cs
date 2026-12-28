@@ -102,11 +102,11 @@ public sealed class BreakpointDependencyCreationTests
         Assert.Equal(0, callerDeletes);
     }
 
-    private static IntPtr Identity(object value)
-    {
-        var identity = Marshal.GetIUnknownForObject(value);
-        try { return identity; } finally { Marshal.Release(identity); }
-    }
+    /// <summary>
+    /// Keeps the reference it takes. Without one .NET may free the address and give it to the next object, which then
+    /// counts as an existing breakpoint. Visual Studio holds its breakpoints itself.
+    /// </summary>
+    private static IntPtr Identity(object value) => Marshal.GetIUnknownForObject(value);
 
     private sealed class Proxy<T>(Func<IMethodCallMessage, object?> invoke) : RealProxy(typeof(T)) where T : class
     {
