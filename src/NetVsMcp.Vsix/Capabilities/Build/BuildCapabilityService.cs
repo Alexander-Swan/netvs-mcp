@@ -64,7 +64,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             ?? throw new InvalidOperationException($"Project '{request.ProjectName}' was not found.");
 
         return await RunTrackedBuildAsync(dte, solutionBuild, projectUniqueName, vsBuildScope.vsBuildScopeProject,
-            vsBuildAction.vsBuildActionBuild, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.BuildProject(solutionBuild.ActiveConfiguration.Name, projectUniqueName, false); },
+            vsBuildAction.vsBuildActionBuild, () => { ThreadHelper.ThrowIfNotOnUIThread(); solutionBuild.BuildProject(ActiveConfigurationName(solutionBuild), projectUniqueName, false); },
             request.WaitForBuildToFinish, cancellationToken);
     }
 
