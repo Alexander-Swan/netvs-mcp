@@ -540,8 +540,22 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             pane.Activate();
         }
 
-        pane.OutputString(request.Text ?? string.Empty);
-        return new OutputReadResult(pane.Name, await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken), false);
+        var written = request.Text ?? string.Empty;
+        var before = await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken);
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        pane.OutputString(written);
+        // OutputString queues the text; VS appends it to the pane buffer later. Wait (bounded) until it is
+        // readable, so the returned text and an immediate output_read both include this write.
+        var text = await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken);
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!OutputPaneTextReader.ContainsWrite(before, text, written) && waited.Elapsed < TimeSpan.FromSeconds(3))
+        {
+            await Task.Delay(50, cancellationToken);
+            text = await OutputPaneTextReader.ReadAsync(package, pane, cancellationToken);
+        }
+
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        return new OutputReadResult(pane.Name, text, false);
     }
 
     private async Task<DTE?> GetDteAsync()
