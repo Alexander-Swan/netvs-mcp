@@ -325,6 +325,11 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             return new TaskListResult(Array.Empty<TaskListItemInfo>());
         }
 
+        if (request.IncludeCommentTasks)
+        {
+            await StartCommentTasksAsync(taskItems, cancellationToken);
+        }
+
         var items = new List<TaskListItemInfo>();
         var maxItems = request.MaxItems <= 0 ? int.MaxValue : request.MaxItems;
         for (var index = 1; index <= taskItems.Count && items.Count < maxItems; index++)
@@ -346,7 +351,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
                     info.Description,
                     info.File,
                     info.Line,
-                    providerItem.Priority.ToString(),
+                    TaskListItemInfo.PriorityName(providerItem.Priority),
                     info.Category,
                     info.IsUserTask,
                     providerItem.Checked);
@@ -366,6 +371,51 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         }
 
         return new TaskListResult(items);
+    }
+
+    private static readonly TimeSpan CommentTaskScanTime = TimeSpan.FromSeconds(5);
+    private bool commentTasksStarted;
+
+    /// <summary>
+    /// Visual Studio collects comment tasks only once its Task List window has been shown, and goes on when it is hidden
+    /// again. Shows a hidden window for its first scan, without taking the focus.
+    /// </summary>
+    private async Task StartCommentTasksAsync(TaskItems taskItems, CancellationToken cancellationToken)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        if (commentTasksStarted || HasCommentTask(taskItems)) return;
+        if (await package.GetServiceAsync(typeof(SVsUIShell)) is not IVsUIShell shell) return;
+        var window = new Guid(ToolWindowGuids80.TaskList);
+        if (ErrorHandler.Failed(shell.FindToolWindow((uint)__VSFINDTOOLWIN.FTW_fForceCreate, ref window, out var frame)) || frame is null) return;
+
+        commentTasksStarted = true;
+        if (frame.IsVisible() == VSConstants.S_OK || ErrorHandler.Failed(frame.ShowNoActivate())) return;
+        try
+        {
+            // The scan runs in the background, and a solution without comment tasks never shows its end.
+            var scan = System.Diagnostics.Stopwatch.StartNew();
+            while (!HasCommentTask(taskItems) && scan.Elapsed < CommentTaskScanTime)
+            {
+                await Task.Delay(100, cancellationToken);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            }
+        }
+        finally
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            frame.Hide();
+        }
+    }
+
+    private static bool HasCommentTask(TaskItems items)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        for (var index = 1; index <= items.Count; index++)
+        {
+            if (items.Item(index) is { } item && !TaskListItemInfo.FromTaskItem(index, item).IsUserTask) return true;
+        }
+
+        return false;
     }
 
     public async Task<TaskListMutationResult> AddTaskItemAsync(TaskListAddRequest request, CancellationToken cancellationToken)

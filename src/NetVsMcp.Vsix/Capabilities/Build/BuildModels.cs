@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using EnvDTE;
 using EnvDTE80;
@@ -211,11 +212,19 @@ internal sealed class TaskListItemInfo
             item.Description,
             item.FileName,
             item.Line,
-            item.Priority.ToString(),
+            PriorityName(item.Priority),
             item.Category,
             isUserTask,
             isChecked);
     }
+
+    /// <summary>The names task_list_add takes, whichever of Visual Studio's own types holds the priority.</summary>
+    internal static string PriorityName(Enum priority) => priority.ToString() switch
+    {
+        "High" or "vsTaskPriorityHigh" => "High",
+        "Low" or "vsTaskPriorityLow" => "Low",
+        _ => "Medium",
+    };
 }
 
 internal sealed class TaskListAddRequest
