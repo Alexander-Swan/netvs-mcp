@@ -33,6 +33,10 @@ public sealed class AttachSelectorsTests
     [InlineData("DOTNET.EXE", "dotnet.exe", true)]
     [InlineData(@"C:\Program Files\dotnet\dotnet.exe", "dotnet.exe", true)]
     [InlineData("dotnet.exe", "other.exe", false)]
+    [InlineData(@"C:\apps\AutomationDesktop.exe", "AutomationDesktop", true)]
+    [InlineData(@"C:\apps\AutomationDesktop.exe", "automationdesktop", true)]
+    [InlineData(@"C:\apps\AutomationDesktop.exe", "Automation", false)]
+    [InlineData(@"C:\apps\AutomationDesktop.exe", "AutomationDesktop.dll", false)]
     public void MatchesProcessSelector_ProcessNameFilter_MatchesFullNameOrFileName(string candidateName, string filterName, bool expected)
     {
         Assert.Equal(expected, AttachSelectors.MatchesProcessSelector(1234, candidateName, null, filterName));

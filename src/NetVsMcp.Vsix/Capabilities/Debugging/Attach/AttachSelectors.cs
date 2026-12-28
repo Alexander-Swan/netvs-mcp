@@ -41,7 +41,10 @@ internal static class AttachSelectors
 
         if (!string.IsNullOrWhiteSpace(filterProcessName)
             && !string.Equals(Path.GetFileName(candidateProcessName), filterProcessName, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(candidateProcessName, filterProcessName, StringComparison.OrdinalIgnoreCase))
+            && !string.Equals(candidateProcessName, filterProcessName, StringComparison.OrdinalIgnoreCase)
+            // Task Manager and process_list_local users often give the image name without ".exe".
+            && !(Path.GetExtension(filterProcessName).Length == 0
+                && string.Equals(Path.GetFileNameWithoutExtension(candidateProcessName), filterProcessName, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }
