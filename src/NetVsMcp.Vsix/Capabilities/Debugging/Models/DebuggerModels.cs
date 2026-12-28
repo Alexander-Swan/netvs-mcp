@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using EnvDTE;
 using Microsoft.VisualStudio.Shell;
+using NetVsMcp.Vsix.Capabilities.Debugging.Breakpoints;
 using NetVsMcp.Vsix.Capabilities.Debugging.Services;
 using DebugStepKind = NetVsMcp.Vsix.Capabilities.Debugging.Services.DebugStepKind;
 using ErrorListItemInfo = NetVsMcp.Vsix.Capabilities.Build.ErrorListItemInfo;
@@ -314,7 +315,8 @@ internal sealed class BreakpointInfo
         string? hitCountType = null,
         string? dependsOnBreakpointName = null,
         string? groupName = null,
-        bool? dependencyEnforced = null)
+        bool? dependencyEnforced = null,
+        string? dependencyError = null)
     {
         Name = name;
         File = file;
@@ -331,6 +333,7 @@ internal sealed class BreakpointInfo
         DependsOnBreakpointName = dependsOnBreakpointName;
         GroupName = groupName;
         DependencyEnforced = dependencyEnforced;
+        DependencyError = dependencyError;
     }
 
     public string? Name { get; }
@@ -348,13 +351,15 @@ internal sealed class BreakpointInfo
     public string? DependsOnBreakpointName { get; }
     public string? GroupName { get; }
     public bool? DependencyEnforced { get; }
+    // Why the native relationship could not be read; null when it was read.
+    public string? DependencyError { get; }
 
-    public static BreakpointInfo FromBreakpoint(Breakpoint breakpoint)
+    public static BreakpointInfo FromBreakpoint(Breakpoint breakpoint, BreakpointDependencyReader? dependencies = null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
         var metadata = BreakpointMetadata.FromBreakpoint(breakpoint);
-        var dependency = DebuggerCapabilityService.ReadBreakpointDependency(breakpoint, metadata.DependsOnBreakpointName);
+        var dependency = DebuggerCapabilityService.ReadBreakpointDependency(breakpoint, metadata.DependsOnBreakpointName, dependencies);
         return new BreakpointInfo(
             breakpoint.Name,
             breakpoint.File,
@@ -370,7 +375,8 @@ internal sealed class BreakpointInfo
             metadata.HitCountType,
             dependency.Name,
             metadata.GroupName,
-            dependency.Enforced);
+            dependency.Enforced,
+            dependency.Error);
     }
 }
 

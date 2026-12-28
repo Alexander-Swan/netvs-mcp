@@ -31,18 +31,35 @@ explicitly. Source file/line matching is never used as breakpoint identity.
 
 `dependencyEnforced: true` confirms a native relationship. Reads of tagged
 dependencies consult the native relationship, so clearing the checkbox or
-deleting the prerequisite overrides old metadata. If native evidence cannot be
-read, `dependencyEnforced: false` preserves that uncertainty. This flag describes
-configuration, not whether the prerequisite has already fired. Older extensions
+deleting the prerequisite overrides old metadata. This flag describes
+configuration, not whether the prerequisite has already fired.
+
+- `dependencyEnforced: false` with no `dependencyError`: Visual Studio reports no
+  relationship (the checkbox was cleared or the prerequisite was deleted), and
+  `dependsOnBreakpointName` is null.
+- `dependencyEnforced: false` with `dependencyError`: the relationship could not be
+  read, and `dependsOnBreakpointName` keeps the tagged name. The error carries the
+  reason, including the underlying cause when the internal interface cannot be
+  loaded (for example after a Visual Studio update), a native label that no longer
+  matches the automation name, or a prerequisite later changed into a tracepoint.
+  A failed `breakpoint_set` includes the same reason in its error message.
+
+One read covers a whole request: `breakpoint_list`, `breakpoint_enable` and
+`breakpoint_group_enable` connect to the internal interface once and read the
+native and automation breakpoint labels once, however many dependents they return.
+A connection failure is reported for every dependent without reconnecting. Older extensions
 that only store metadata do not return the confirmation flag; the broker retains
 a warning for those responses.
 
 ## Validation
 
 Adapter tests cover exact/ambiguous selection, cycles, native rejection, and
-identity readback. Creation tests cover reuse, rollback, cleanup failure, and
-preservation of caller breakpoints. Broker tests cover confirmed, unsupported,
-and older-extension responses.
+identity readback. Reader tests cover one connection and one native read per
+request, a kept connection failure with its cause, label mismatch, cleared
+relationships and tracepoint prerequisites. Creation tests cover reuse, rollback,
+cleanup failure, and preservation of caller breakpoints. Broker tests cover
+confirmed, unsupported, and older-extension responses and the returned
+`dependencyError`.
 
 Live verification in a disposable Debug/experimental instance confirmed
 B-before-A is skipped, B-after-A stops, restart resets the relationship, and

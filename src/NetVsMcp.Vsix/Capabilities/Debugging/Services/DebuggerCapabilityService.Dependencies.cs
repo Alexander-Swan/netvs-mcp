@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using EnvDTE;
 using Microsoft.VisualStudio.Shell;
@@ -34,9 +33,32 @@ internal sealed partial class DebuggerCapabilityService
     internal static void ValidateBreakpointPrerequisite(Breakpoint breakpoint)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (breakpoint is not EnvDTE80.Breakpoint2 native || !native.BreakWhenHit)
-            throw new NotSupportedException("A dependent breakpoint currently requires a stopping prerequisite. Non-stopping tracepoint prerequisites are unsupported because tracepoint collection suppresses the native hit notification.");
+        if (!IsStopping(breakpoint))
+            throw new NotSupportedException(BreakpointDependencyReader.StoppingPrerequisiteRequired);
     }
+
+    private static bool IsStopping(Breakpoint breakpoint)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return breakpoint is EnvDTE80.Breakpoint2 native && native.BreakWhenHit;
+    }
+
+    // One reader per request: pass it to every BreakpointInfo.FromBreakpoint call that
+    // reads the same collection without creating or deleting breakpoints in between.
+    internal static BreakpointDependencyReader CreateDependencyReader(EnvDTE.Breakpoints collection) =>
+        new(NativeBreakpointDependencies.Connect, () =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return collection.Cast<Breakpoint>().Select(point =>
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                return new AutomationBreakpointLabel(point.Name, point.FunctionName, () =>
+                {
+                    ThreadHelper.ThrowIfNotOnUIThread();
+                    return IsStopping(point);
+                });
+            }).ToArray();
+        });
 
     internal static void ConfigureBreakpointDependency(EnvDTE.Breakpoints created,
         (NativeBreakpointDependencies Adapter, object Parent, HashSet<IntPtr> Existing) dependency, Action configure)
@@ -67,32 +89,12 @@ internal sealed partial class DebuggerCapabilityService
         }
     }
 
-    internal static (string? Name, bool? Enforced) ReadBreakpointDependency(Breakpoint breakpoint, string? taggedName)
+    internal static BreakpointDependencyState ReadBreakpointDependency(Breakpoint breakpoint, string? taggedName,
+        BreakpointDependencyReader? reader = null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (string.IsNullOrWhiteSpace(taggedName)) return (null, null);
-        try
-        {
-            var adapter = NativeBreakpointDependencies.Connect();
-            // VS owns the relationship, including conversion to a normal breakpoint
-            // when the prerequisite is deleted or the user clears the checkbox.
-            var actual = adapter.ReadPrerequisite(adapter.Resolve(breakpoint.Name, breakpoint.FunctionName),
-                breakpoint.Collection.Cast<Breakpoint>().Select(point =>
-                {
-                    ThreadHelper.ThrowIfNotOnUIThread();
-                    return (point.Name, (string?)point.FunctionName);
-                }));
-            if (actual is not null)
-            {
-                foreach (Breakpoint parent in breakpoint.Collection)
-                    if (parent.Name == actual) ValidateBreakpointPrerequisite(parent);
-            }
-            return (actual, actual is not null);
-        }
-        catch (Exception ex)
-        {
-            Trace.WriteLine("NetVsMcp: native breakpoint dependency unavailable: " + ex.Message);
-            return (taggedName, false);
-        }
+        if (string.IsNullOrWhiteSpace(taggedName)) return BreakpointDependencyState.None;
+        reader ??= CreateDependencyReader(breakpoint.Collection);
+        return reader.Read(breakpoint.Name, breakpoint.FunctionName, taggedName);
     }
 }

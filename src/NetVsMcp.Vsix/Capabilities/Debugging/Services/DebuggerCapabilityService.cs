@@ -10,6 +10,7 @@ using Microsoft.VisualStudio.Shell;
 using NetVsMcp.Contracts.Debugging;
 using NetVsMcp.Contracts.Sessions;
 using NetVsMcp.Vsix.Capabilities.Debugging.Attach;
+using NetVsMcp.Vsix.Capabilities.Debugging.Breakpoints;
 using NetVsMcp.Vsix.Capabilities.Debugging.Exceptions;
 using NetVsMcp.Vsix.Capabilities.Debugging.Execution;
 using NetVsMcp.Vsix.Capabilities.Debugging.HotReload;
@@ -459,7 +460,8 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
                     RefreshTracepointSources(debugger);
                     result = BreakpointInfo.FromBreakpoint(breakpoint);
                     if (result.DependencyEnforced != true)
-                        throw new InvalidOperationException("Visual Studio could not confirm the native breakpoint dependency.");
+                        throw new InvalidOperationException("Visual Studio could not confirm the native breakpoint dependency." +
+                            (result.DependencyError is { } reason ? " " + reason : string.Empty));
                 });
                 return result!;
             }
@@ -481,10 +483,12 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
 
         try
         {
-            foreach (Breakpoint breakpoint in debugger.Breakpoints)
+            var all = debugger.Breakpoints;
+            var dependencies = CreateDependencyReader(all);
+            foreach (Breakpoint breakpoint in all)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                breakpoints.Add(BreakpointInfo.FromBreakpoint(breakpoint));
+                breakpoints.Add(BreakpointInfo.FromBreakpoint(breakpoint, dependencies));
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
@@ -518,7 +522,6 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
 
             foreach (var breakpoint in matches)
             {
-                var info = BreakpointInfo.FromBreakpoint(breakpoint);
                 breakpoint.Delete();
                 removed++;
             }
@@ -541,8 +544,10 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         var resolvedDocumentPath = ResolveOptionalDocumentPath(dte, request.DocumentPath);
         var updated = 0;
         var breakpoints = new List<BreakpointInfo>();
-
-        foreach (Breakpoint breakpoint in debugger.Breakpoints)
+        // Enabling or disabling changes no breakpoint names, so one reader serves the request.
+        var all = debugger.Breakpoints;
+        var dependencies = CreateDependencyReader(all);
+        foreach (Breakpoint breakpoint in all)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -553,7 +558,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
 
             breakpoint.Enabled = request.Enabled;
             updated++;
-            var info = BreakpointInfo.FromBreakpoint(breakpoint);
+            var info = BreakpointInfo.FromBreakpoint(breakpoint, dependencies);
             breakpoints.Add(info);
         }
 

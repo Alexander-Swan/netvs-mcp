@@ -136,6 +136,35 @@ public sealed class SameLineContractTests(RunFixture fixture) : QaSuite(fixture)
         test.Check(changed is not null, "The list does not have the hit count that the user set.");
     });
 
+    [QaCase("S13-C011", "Breakpoints: a dependency that cannot be read says why", Priority.P1, Fixture.Contracts,
+        Tools = "breakpoint_list breakpoint_set")]
+    public Task AnUnreadableDependencySaysWhy() => Contract(async test =>
+    {
+        var (path, line) = await PrepareAsync(test);
+        var firstLine = LineOf(Source, "// FIRST");
+        var first = JsonValue.Text(await test.Ok(new BreakpointSet(path, firstLine, groupName: test.Group)));
+        await test.Ok(new BreakpointSet(path, line, dependsOnBreakpointName: first, groupName: test.Group));
+
+        var readable = await DependentAsync(test);
+        test.Check(readable.Get("dependencyEnforced") is true, "The dependency was not set.");
+        test.Check(readable.GetString("dependencyError") is null, "A readable dependency has an error.");
+
+        // Visual Studio names both after the line, so the link no longer leads to one breakpoint.
+        await test.Ok(new BreakpointSet(path, firstLine, condition: "sum == 0", groupName: test.Group));
+
+        var unreadable = await DependentAsync(test);
+        test.Check(unreadable.Get("dependencyEnforced") is false, "The dependency is reported as readable.");
+        test.Check(unreadable.GetString("dependsOnBreakpointName") == first, "The name of the first one is missing.");
+        test.Check(
+            !string.IsNullOrWhiteSpace(unreadable.GetString("dependencyError")),
+            "The list does not say why the dependency cannot be read.");
+    });
+
+    private static async Task<object?> DependentAsync(ContractSteps test) =>
+        (await test.Ok(new BreakpointList()))
+            .Items()
+            .Single(point => point.GetString("dependsOnBreakpointName") is not null);
+
     private static async Task<(string Path, int Line)> PrepareAsync(ContractSteps test)
     {
         var path = test.PathOf("Program.cs");

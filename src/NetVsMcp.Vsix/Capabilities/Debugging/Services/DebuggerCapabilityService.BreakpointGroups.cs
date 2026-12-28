@@ -21,7 +21,10 @@ internal sealed partial class DebuggerCapabilityService
         var debugger = await GetDebuggerAsync();
         var group = request.GroupName.Trim();
         var handles = new BreakpointGroupHandles<Breakpoint>();
-        foreach (Breakpoint breakpoint in debugger.Breakpoints)
+        var all = debugger.Breakpoints;
+        // Only used when enabling or disabling; deletion returns no rows.
+        var dependencies = CreateDependencyReader(all);
+        foreach (Breakpoint breakpoint in all)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (string.Equals(BreakpointMetadata.FromBreakpoint(breakpoint).GroupName, group, StringComparison.OrdinalIgnoreCase))
@@ -36,9 +39,10 @@ internal sealed partial class DebuggerCapabilityService
             if (request.Enabled is { } enabled)
             {
                 breakpoint.Enabled = enabled;
-                var row = BreakpointInfo.FromBreakpoint(breakpoint);
+                var row = BreakpointInfo.FromBreakpoint(breakpoint, dependencies);
                 updated.Add(new(row.Name, row.File, row.Line, row.Column, row.FunctionName, row.Condition, row.Enabled,
-                    row.Action, row.ActionMessage, row.ContinueAfterAction, row.HitCount, row.HitCountType, row.DependsOnBreakpointName, row.GroupName, row.DependencyEnforced));
+                    row.Action, row.ActionMessage, row.ContinueAfterAction, row.HitCount, row.HitCountType, row.DependsOnBreakpointName, row.GroupName, row.DependencyEnforced,
+                    row.DependencyError));
             }
             else breakpoint.Delete();
         }, cancellationToken);

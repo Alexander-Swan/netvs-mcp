@@ -2,7 +2,7 @@
 
 Breakpoint set/list/enable/remove, groups, hit counts, conditions, dependencies.
 
-17 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+18 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -23,6 +23,7 @@ Breakpoint set/list/enable/remove, groups, hit counts, conditions, dependencies.
 | [S13-C008](#s13-c008--breakpoints-one-at-a-later-statement-does-not-block-the-line) | Breakpoints: one at a later statement does not block the line | P1 | positive | FX-CONTRACTS |
 | [S13-C009](#s13-c009--breakpoints-a-refused-ambiguous-name-tells-how-to-remove-one-of-them) | Breakpoints: a refused ambiguous name tells how to remove one of them | P2 | positive | FX-CONTRACTS |
 | [S13-C010](#s13-c010--breakpoints-the-list-has-the-hit-count-the-user-set-in-visual-studio) | Breakpoints: the list has the hit count the user set in Visual Studio | P1 | positive | FX-CONTRACTS |
+| [S13-C011](#s13-c011--breakpoints-a-dependency-that-cannot-be-read-says-why) | Breakpoints: a dependency that cannot be read says why | P1 | state | FX-CONTRACTS |
 
 ### S13-001 — Set, list, disable, enable, remove
 
@@ -477,3 +478,23 @@ Breakpoint set/list/enable/remove, groups, hit counts, conditions, dependencies.
 2. Change the hit count to 7 in Visual Studio's own window, with mouse and keyboard.
 
 **Expected result**: `breakpoint_list` shows 7.
+
+### S13-C011 — Breakpoints: a dependency that cannot be read says why
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | state |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `breakpoint_list`, `breakpoint_set` |
+| Execution | auto |
+| C# test | [S13_Breakpoints/SameLineContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S13_Breakpoints/SameLineContractTests.cs) |
+
+**Procedure**
+
+1. Set a breakpoint, and a second one that depends on it.
+2. Set another one with a condition on the line of the first. Visual Studio gives both the same name, so the link is no longer unique.
+
+**Expected result**: `breakpoint_list` shows the dependent one with `dependencyEnforced` false, the name it was set with, and the reason in `dependencyError`.

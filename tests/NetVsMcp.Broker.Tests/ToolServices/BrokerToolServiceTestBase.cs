@@ -1148,13 +1148,18 @@ public abstract class BrokerToolServiceTestBase
         }
 
         public bool? BreakpointDependencyEnforced { get; set; }
+        public string? BreakpointDependencyError { get; set; }
 
         public Task<BreakpointInfo> BreakpointSetAsync(
             BreakpointSetRequest request,
             CancellationToken cancellationToken)
         {
             LastBreakpointSetRequest = request;
-            return Task.FromResult(CreateBreakpoint(request.Condition, request) with { DependencyEnforced = BreakpointDependencyEnforced });
+            return Task.FromResult(CreateBreakpoint(request.Condition, request) with
+            {
+                DependencyEnforced = BreakpointDependencyEnforced,
+                DependencyError = BreakpointDependencyError
+            });
         }
 
         public TracepointResultsRequest? LastTracepointRequest { get; private set; }

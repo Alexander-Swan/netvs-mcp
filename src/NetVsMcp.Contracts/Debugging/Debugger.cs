@@ -380,7 +380,8 @@ public sealed record BreakpointInfo(
     string? HitCountType = null,
     string? DependsOnBreakpointName = null,
     string? GroupName = null,
-    bool? DependencyEnforced = null);
+    bool? DependencyEnforced = null,
+    string? DependencyError = null);
 
 public sealed record BreakpointGroupListResult(
     IReadOnlyCollection<string> Groups,

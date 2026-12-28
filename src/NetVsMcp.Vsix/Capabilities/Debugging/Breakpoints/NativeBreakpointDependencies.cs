@@ -54,13 +54,46 @@ internal sealed class NativeBreakpointDependencies
         }
     }
 
-    internal object Resolve(string exactName, string? functionName = null)
+    // Reads every native breakpoint label once. Reuse one snapshot across a
+    // read-only request; take a fresh one after creating or deleting breakpoints.
+    internal Snapshot Capture()
     {
-        var points = ((IEnumerable?)Read(breakpoints, manager) ?? throw Unsupported()).Cast<object>().ToArray();
-        var candidates = points.Where(point => MatchesLabel((string?)Read(name, point), exactName, functionName)).ToArray();
-        if (candidates.Length != 1)
-            throw new InvalidOperationException($"Breakpoint name '{exactName}' must identify exactly one native breakpoint (found {candidates.Length}). Use a unique breakpoint name.");
-        return candidates[0];
+        var points = ((IEnumerable?)Read(breakpoints, manager) ?? throw Unsupported()).Cast<object>()
+            .Select(point => (Point: point, Label: (string?)Read(name, point))).ToArray();
+        return new(this, points);
+    }
+
+    internal object Resolve(string exactName, string? functionName = null) => Capture().Resolve(exactName, functionName);
+
+    internal sealed class Snapshot
+    {
+        private readonly NativeBreakpointDependencies owner;
+        private readonly (object Point, string? Label)[] points;
+
+        internal Snapshot(NativeBreakpointDependencies owner, (object Point, string? Label)[] points)
+        {
+            this.owner = owner;
+            this.points = points;
+        }
+
+        internal object Resolve(string exactName, string? functionName = null)
+        {
+            var candidates = points.Where(entry => MatchesLabel(entry.Label, exactName, functionName)).ToArray();
+            if (candidates.Length != 1)
+                throw new InvalidOperationException($"Breakpoint name '{exactName}' must identify exactly one native breakpoint (found {candidates.Length}). Use a unique breakpoint name.");
+            return candidates[0].Point;
+        }
+
+        internal string? ReadPrerequisite(object point, IEnumerable<(string Name, string? FunctionName)> automationLabels)
+        {
+            var parent = Read(owner.prerequisite, point);
+            if (parent is null) return null;
+            var nativeName = (string?)Read(owner.name, parent);
+            var matches = automationLabels.Where(label => MatchesLabel(nativeName, label.Name, label.FunctionName)).ToArray();
+            if (matches.Length != 1 || !IdentityComparer.Instance.Equals(Resolve(matches[0].Name, matches[0].FunctionName), parent))
+                throw new InvalidOperationException("The native prerequisite cannot be mapped to one exact automation breakpoint.");
+            return matches[0].Name;
+        }
     }
 
     // VS's native label optionally appends the resolved function to DTE.Name.
@@ -69,16 +102,8 @@ internal sealed class NativeBreakpointDependencies
         string.Equals(nativeName, automationName, StringComparison.Ordinal) ||
         (!string.IsNullOrEmpty(functionName) && string.Equals(nativeName, automationName + " ('" + functionName + "')", StringComparison.Ordinal));
 
-    internal string? ReadPrerequisite(object point, IEnumerable<(string Name, string? FunctionName)> automationLabels)
-    {
-        var parent = Read(prerequisite, point);
-        if (parent is null) return null;
-        var nativeName = (string?)Read(name, parent);
-        var matches = automationLabels.Where(label => MatchesLabel(nativeName, label.Name, label.FunctionName)).ToArray();
-        if (matches.Length != 1 || !IdentityComparer.Instance.Equals(Resolve(matches[0].Name, matches[0].FunctionName), parent))
-            throw new InvalidOperationException("The native prerequisite cannot be mapped to one exact automation breakpoint.");
-        return matches[0].Name;
-    }
+    internal string? ReadPrerequisite(object point, IEnumerable<(string Name, string? FunctionName)> automationLabels) =>
+        Capture().ReadPrerequisite(point, automationLabels);
 
     internal string? ReadPrerequisite(object point)
     {
