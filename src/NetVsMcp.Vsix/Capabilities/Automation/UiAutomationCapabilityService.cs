@@ -118,13 +118,16 @@ internal sealed class UiAutomationCapabilityService
         }
 
         var from = Center(match.Element.Current.BoundingRectangle);
-        var toX = request.X ?? (int)from.X;
-        var toY = request.Y ?? (int)from.Y;
-        if (!await EnsurePointReachesElementAsync(match.Element, from, cancellationToken))
+        var element = match.Element;
+        var gate = await GateMouseInputAsync(() => ReadEnabled(element), () => EnsurePointReachesElementAsync(element, from, cancellationToken),
+            () => WindowAcceptsInput(element));
+        if (gate != InputGate.Send)
         {
-            return CoveredFailure(request, "drag");
+            return GateFailure(request, gate, "drag");
         }
 
+        var toX = request.X ?? (int)from.X;
+        var toY = request.Y ?? (int)from.Y;
         if (!MouseInput.Drag((int)from.X, (int)from.Y, toX, toY))
         {
             return InputRejected(request, "drag");
@@ -138,6 +141,11 @@ internal sealed class UiAutomationCapabilityService
         if (match.Element is null)
         {
             return AutomationSupport.Failure(request, "No matching UI element was found for value mutation.", ("backend", "uia"));
+        }
+
+        if (!IsEnabled(match.Element))
+        {
+            return DisabledFailure(request, "value change", "uia");
         }
 
         if (match.Element.TryGetCurrentPattern(ValuePattern.Pattern, out var valuePatternObject) &&
@@ -163,6 +171,11 @@ internal sealed class UiAutomationCapabilityService
         if (match.Element is null)
         {
             return AutomationSupport.Failure(request, "No matching UI element was found for invoke.", ("backend", "uia"));
+        }
+
+        if (!IsEnabled(match.Element))
+        {
+            return DisabledFailure(request, "invoke", "uia");
         }
 
         if (match.Element.TryGetCurrentPattern(InvokePattern.Pattern, out var invokePatternObject) &&
@@ -379,9 +392,12 @@ internal sealed class UiAutomationCapabilityService
         }
 
         var point = Center(match.Element.Current.BoundingRectangle);
-        if (!await EnsurePointReachesElementAsync(match.Element, point, cancellationToken))
+        var element = match.Element;
+        var gate = await GateMouseInputAsync(() => ReadEnabled(element), () => EnsurePointReachesElementAsync(element, point, cancellationToken),
+            () => WindowAcceptsInput(element));
+        if (gate != InputGate.Send)
         {
-            return CoveredFailure(request, "click");
+            return GateFailure(request, gate, "click");
         }
 
         if (!MouseInput.Click((int)point.X, (int)point.Y, clickKind == MouseClickKind.Right, count))
@@ -599,9 +615,69 @@ internal sealed class UiAutomationCapabilityService
         }
     }
 
+    // Windows delivers mouse input to a disabled control's parent or drops it, and UIA patterns throw
+    // ElementNotEnabledException, so input to a disabled element is refused up front with a clear reason.
+    private static bool IsEnabled(AutomationElement element) => ReadEnabled(element) != false;
+
+    /// <summary>The element's enabled state, or null when it no longer exists.</summary>
+    private static bool? ReadEnabled(AutomationElement element)
+    {
+        try
+        {
+            return element.Current.IsEnabled;
+        }
+        catch (ElementNotAvailableException)
+        {
+            return null;
+        }
+    }
+
+    internal enum InputGate { Send, Disabled, Covered, Gone, Blocked }
+
+    /// <summary>
+    /// Decides whether mouse input may be sent. Reaching the element can activate its window and wait, and activation
+    /// or a timer can disable or remove the element meanwhile, so the state is read again after that step, right
+    /// before the caller emits input.
+    /// </summary>
+    internal static async Task<InputGate> GateMouseInputAsync(Func<bool?> readEnabled, Func<Task<bool>> ensureReachable,
+        Func<bool>? windowAcceptsInput = null)
+    {
+        var enabled = readEnabled();
+        if (enabled is null) return InputGate.Gone;
+        if (enabled == false) return InputGate.Disabled;
+        // A modal dialog disables its owner window: Windows then discards the input although the element itself
+        // still reports enabled and nothing covers it.
+        if (windowAcceptsInput?.Invoke() == false) return InputGate.Blocked;
+        if (!await ensureReachable()) return InputGate.Covered;
+        return readEnabled() switch
+        {
+            null => InputGate.Gone,
+            false => InputGate.Disabled,
+            _ => InputGate.Send
+        };
+    }
+
+    private static AutomationResult GateFailure(AutomationRequest request, InputGate gate, string action) => gate switch
+    {
+        InputGate.Disabled => DisabledFailure(request, action, "uia-input"),
+        InputGate.Covered => CoveredFailure(request, action),
+        InputGate.Blocked => AutomationSupport.Failure(request,
+            $"The element's window is disabled, usually by an open modal dialog, so the {action} was not sent. " +
+            "Close the dialog first (ui_find_elements selector=type=window lists it), then retry.",
+            ("backend", "uia-input"), ("reason", "blocked")),
+        _ => AutomationSupport.Failure(request, $"The element is no longer available, so the {action} was not sent.",
+            ("backend", "uia-input"), ("reason", "gone"))
+    };
+
     private static AutomationResult InputRejected(AutomationRequest request, string action) =>
         AutomationSupport.Failure(request, $"Windows did not accept the {action}. Retry, or use ui_invoke.",
             ("backend", "uia-input"), ("reason", "rejected"));
+
+    internal static string DisabledMessage(string action) =>
+        $"The element is disabled, so the {action} was not sent. Wait until ui_get_element no longer reports enabled=false, then retry.";
+
+    private static AutomationResult DisabledFailure(AutomationRequest request, string action, string backend) =>
+        AutomationSupport.Failure(request, DisabledMessage(action), ("backend", backend), ("reason", "disabled"));
 
     private static AutomationResult CoveredFailure(AutomationRequest request, string action) =>
         AutomationSupport.Failure(
@@ -748,6 +824,16 @@ internal sealed class UiAutomationCapabilityService
     }
 
     private const uint GetAncestorRoot = 2;
+
+    private static bool WindowAcceptsInput(AutomationElement element)
+    {
+        var window = TopLevelWindowOf(element);
+        return window == 0 || IsWindowEnabled(new IntPtr(window));
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowEnabled(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);

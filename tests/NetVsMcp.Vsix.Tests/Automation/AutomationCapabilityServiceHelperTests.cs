@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using NetVsMcp.Vsix.Capabilities.Automation;
 using NetVsMcp.Vsix.Capabilities.WebDebugging;
 
@@ -228,5 +229,83 @@ public class AutomationCapabilityServiceHelperTests
     {
         var line = ConsoleAutomationCapabilityService.ConsoleWindowLine(4242, 131072, "QaHelper");
         Assert.Equal("pid=4242; hwnd=131072; title=\"QaHelper\"; console=true", line);
+    }
+
+    [Theory]
+    [InlineData("click")]
+    [InlineData("invoke")]
+    public void DisabledMessage_SaysNothingWasSent(string action)
+    {
+        var message = UiAutomationCapabilityService.DisabledMessage(action);
+
+        Assert.Contains($"the {action} was not sent", message);
+        Assert.Contains("enabled=false", message);
+    }
+
+    [Fact]
+    public async Task GateMouseInput_TargetDisabledDuringActivation_SendsNothing()
+    {
+        var enabled = true;
+        var gate = await UiAutomationCapabilityService.GateMouseInputAsync(
+            () => enabled,
+            () => { enabled = false; return Task.FromResult(true); }); // e.g. an OnActivated handler disables it
+
+        Assert.Equal(UiAutomationCapabilityService.InputGate.Disabled, gate);
+    }
+
+    [Fact]
+    public async Task GateMouseInput_TargetRemovedDuringActivation_SendsNothing()
+    {
+        bool? enabled = true;
+        var gate = await UiAutomationCapabilityService.GateMouseInputAsync(
+            () => enabled,
+            () => { enabled = null; return Task.FromResult(true); });
+
+        Assert.Equal(UiAutomationCapabilityService.InputGate.Gone, gate);
+    }
+
+    [Fact]
+    public async Task GateMouseInput_DisabledTarget_NeverActivatesWindow()
+    {
+        var activations = 0;
+        var gate = await UiAutomationCapabilityService.GateMouseInputAsync(
+            () => false,
+            () => { activations++; return Task.FromResult(true); });
+
+        Assert.Equal(UiAutomationCapabilityService.InputGate.Disabled, gate);
+        Assert.Equal(0, activations);
+    }
+
+    [Fact]
+    public async Task GateMouseInput_CoveredTarget_IsCovered()
+    {
+        var gate = await UiAutomationCapabilityService.GateMouseInputAsync(() => true, () => Task.FromResult(false));
+
+        Assert.Equal(UiAutomationCapabilityService.InputGate.Covered, gate);
+    }
+
+    [Fact]
+    public async Task GateMouseInput_EnabledAndReachable_ReadsStateAgainBeforeSending()
+    {
+        var reads = 0;
+        var gate = await UiAutomationCapabilityService.GateMouseInputAsync(
+            () => { reads++; return true; },
+            () => Task.FromResult(true));
+
+        Assert.Equal(UiAutomationCapabilityService.InputGate.Send, gate);
+        Assert.Equal(2, reads);
+    }
+
+    [Fact]
+    public async Task GateMouseInput_WindowDisabledByModalDialog_IsBlockedWithoutActivation()
+    {
+        var activations = 0;
+        var gate = await UiAutomationCapabilityService.GateMouseInputAsync(
+            () => true,
+            () => { activations++; return Task.FromResult(true); },
+            () => false);
+
+        Assert.Equal(UiAutomationCapabilityService.InputGate.Blocked, gate);
+        Assert.Equal(0, activations);
     }
 }
