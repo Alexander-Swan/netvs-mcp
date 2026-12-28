@@ -31,6 +31,28 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
         this.events = events;
     }
 
+    /// <summary>Observe every build from session start, so vs_events reports build.started/build.completed for
+    /// builds started from the VS UI, debug startup or execute_command, not only after the first build tool call.</summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        if (await GetDte2Async() is { } dte)
+        {
+            SubscribeBuildEvents(dte);
+            observedBuild ??= dte.Solution?.SolutionBuild;
+        }
+    }
+
+    private void SubscribeBuildEvents(DTE2 dte)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (buildEvents is not null)
+            return;
+        buildEvents = dte.Events.BuildEvents;
+        buildEvents.OnBuildBegin += OnTrackedBuildBegin;
+        buildEvents.OnBuildDone += OnTrackedBuildDone;
+    }
+
     public async Task<BuildSolutionResult> BuildSolutionAsync(BuildSolutionRequest request, CancellationToken cancellationToken)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -643,12 +665,7 @@ internal sealed class BuildCapabilityService : IBuildCapabilityService, IDisposa
             throw new InvalidOperationException("Visual Studio is already building. Reconcile the existing build instead of submitting another.");
         // VS is idle, so an earlier tracked build whose events never arrived has ended.
         ReconcileTracker(solutionBuild, force: true);
-        if (buildEvents is null)
-        {
-            buildEvents = dte.Events.BuildEvents;
-            buildEvents.OnBuildBegin += OnTrackedBuildBegin;
-            buildEvents.OnBuildDone += OnTrackedBuildDone;
-        }
+        SubscribeBuildEvents(dte);
         observedBuild = solutionBuild;
         var configuration = solutionBuild.ActiveConfiguration;
         var platform = (configuration as SolutionConfiguration2)?.PlatformName ?? string.Empty;

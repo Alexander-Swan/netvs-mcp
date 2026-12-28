@@ -52,6 +52,7 @@ public sealed class NetVsMcpPackage : AsyncPackage
         debuggerService = new DebuggerCapabilityService(this);
         await debuggerService.InitializeAsync(cancellationToken);
         buildService = new BuildCapabilityService(this, debuggerService.Events);
+        await buildService.InitializeAsync(cancellationToken);
         debuggerService.BuildStartupProjects = buildService.BuildStartupProjectsAsync;
         var capabilities = new VisualStudioCapabilityCatalog(
             new GeneralIdeCapabilityService(this),
@@ -85,7 +86,11 @@ public sealed class NetVsMcpPackage : AsyncPackage
             notification,
             debuggerService.Events);
 
-        stateMonitor.StateChanged += (_, args) => debuggerService?.Events.Publish(args.Kind.ToString());
+        stateMonitor.StateChanged += (_, args) =>
+        {
+            if (VisualStudioStateChangeEvents.EventKind(args.Kind) is { } kind)
+                debuggerService?.Events.Publish(kind);
+        };
 
         await lifecycle.StartAsync(cancellationToken);
         var commands = await GetServiceAsync(typeof(IMenuCommandService)) as OleMenuCommandService;

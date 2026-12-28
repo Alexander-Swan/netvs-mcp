@@ -28,6 +28,22 @@ internal enum VisualStudioStateChangeKind
     DocumentSaved
 }
 
+internal static class VisualStudioStateChangeEvents
+{
+    /// <summary>The vs_events kind for a state change, named like the other session events; null for build changes,
+    /// which the build service already publishes as build.started/build.completed with their operation id.</summary>
+    public static string? EventKind(VisualStudioStateChangeKind kind) => kind switch
+    {
+        VisualStudioStateChangeKind.SolutionOpened => "solution.opened",
+        VisualStudioStateChangeKind.SolutionClosed => "solution.closed",
+        VisualStudioStateChangeKind.ActiveDocumentChanged => "document.activeChanged",
+        VisualStudioStateChangeKind.DebuggerModeChanged => "debugger.modeChanged",
+        VisualStudioStateChangeKind.ActiveWindowChanged => "window.activeChanged",
+        VisualStudioStateChangeKind.DocumentSaved => "document.saved",
+        _ => null,
+    };
+}
+
 internal sealed class VisualStudioStateChangeMonitor : IVisualStudioStateChangeMonitor
 {
     private readonly AsyncPackage package;
