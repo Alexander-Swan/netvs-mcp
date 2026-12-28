@@ -2,7 +2,7 @@
 
 UIA tree/find/get/wait/invoke/value/keys/mouse/capture on owned WinForms/WPF apps.
 
-8 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+9 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -14,6 +14,7 @@ UIA tree/find/get/wait/invoke/value/keys/mouse/capture on owned WinForms/WPF app
 | [S17-006](#s17-006--capture-window-and-region) | Capture window and region | P1 | positive | FX-WPF |
 | [S17-007](#s17-007--disabled-and-removed-elements) | Disabled and removed elements | P1 | negative | FX-WPF |
 | [S17-008](#s17-008--more-than-4096-registered-elements) | More than 4096 registered elements | P1 | state | FX-WPF |
+| [S17-C001](#s17-c001--keys-go-to-the-active-window-not-to-a-tool-window-above-it) | Keys go to the active window, not to a tool window above it | P1 | state | FX-WINFORMS |
 
 ### S17-001 — Tree, snapshot, find and get
 
@@ -254,3 +255,25 @@ UIA tree/find/get/wait/invoke/value/keys/mouse/capture on owned WinForms/WPF app
 **Independent oracle**: Id numbers against the BigView AutomationIds recorded at registration.
 
 **Cleanup**: Close the case's own QaWpf (even after a failure): if pid ${fx.appPid} still exists with start time ${appStart}, stop exactly that process; never stop an app the case did not start.
+
+### S17-C001 — Keys go to the active window, not to a tool window above it
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | state |
+| Endpoint | /mcp-wu |
+| Fixture | FX-WINFORMS |
+| Tools | `ui_click`, `ui_get_element`, `ui_send_keys` |
+| Execution | auto |
+| C# test | [S17_DesktopUi/InputTests.cs](../E2E/NetVsMcp.E2E.Tests/S17_DesktopUi/InputTests.cs) |
+
+**Procedure**
+
+1. Start `QaWinForms --tool-window`. It shows a second window with a text box; that window belongs to the main one and lies above it.
+2. Click `NameBox` in the main window and send the keys `main` with the process as the target.
+3. Click `ToolBox` in the tool window and send the keys `tool` the same way.
+4. Read both boxes.
+
+**Expected result**: `NameBox` has the text `main` and `ToolBox` has the text `tool`.

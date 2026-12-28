@@ -195,7 +195,7 @@ internal sealed class UiAutomationCapabilityService
 
     public async Task<AutomationResult> UiSendKeysAsync(AutomationRequest request, CancellationToken cancellationToken)
     {
-        var target = await ResolveTargetWindowAsync(request, cancellationToken);
+        var target = await ResolveKeyWindowAsync(request, cancellationToken);
         if (target is not null && !TrySetForegroundWindow(target.Value.WindowHandle))
         {
             return AutomationSupport.Failure(request, "Unable to activate target window for key input.", ("backend", "sendkeys"));
@@ -340,6 +340,40 @@ internal sealed class UiAutomationCapabilityService
                 .OrderByDescending(window => !string.IsNullOrWhiteSpace(window.Title))
                 .ThenByDescending(window => (long)window.Bounds.Width * window.Bounds.Height)
                 .First();
+
+    // A named target decides alone; the windows of a debugged program are only a fallback.
+    private async Task<TargetWindow?> ResolveKeyWindowAsync(AutomationRequest request, CancellationToken cancellationToken)
+    {
+        var windows = new List<TargetWindow>();
+        if (!string.IsNullOrWhiteSpace(request.Target))
+        {
+            AddTargetWindows(request.Target ?? string.Empty, windows);
+        }
+
+        return PickKeyWindow(
+            windows.Count > 0 ? windows : await ResolveTargetWindowsAsync(request, cancellationToken),
+            GetForegroundWindow().ToInt64(),
+            window => GetLastActivePopup(new IntPtr(window)).ToInt64());
+    }
+
+    /// <summary>
+    /// The window that a user's keys would reach: the one in front if it belongs to the target, otherwise the one that
+    /// was active last. The topmost window is no guide, because a floating tool window lies above its main window
+    /// without being active.
+    /// </summary>
+    internal static TargetWindow? PickKeyWindow(IReadOnlyCollection<TargetWindow> windows, long foreground,
+        Func<long, long> lastActivePopup)
+    {
+        TargetWindow? Find(long handle) =>
+            windows.Where(window => window.WindowHandle == handle).Select(window => (TargetWindow?)window).FirstOrDefault();
+
+        if (Find(foreground) is { } active)
+        {
+            return active;
+        }
+
+        return PickPrimaryWindow(windows) is { } primary ? Find(lastActivePopup(primary.WindowHandle)) ?? primary : null;
+    }
 
     /// <summary>
     /// Resolves the candidate windows for a request (debugged-process windows plus any
@@ -1029,6 +1063,12 @@ internal sealed class UiAutomationCapabilityService
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetLastActivePopup(IntPtr hwnd);
 
     private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
 

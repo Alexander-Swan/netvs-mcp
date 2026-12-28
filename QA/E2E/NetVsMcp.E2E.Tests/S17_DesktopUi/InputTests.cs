@@ -64,6 +64,46 @@ public sealed class InputTests(RunFixture fixture) : QaSuite(fixture)
             () => test.Records.TextsAre("QaWinForms/oracle-winforms-${fx.appPid}.jsonl", "QA", "QAa", "QAab", "QAabc"));
     });
 
+    /// <summary>
+    /// A tool window lies above the main window that owns it, but the keys belong to the window that is active.
+    /// </summary>
+    [QaCase("S17-C001", "Keys go to the active window, not to a tool window above it", Priority.P1, Fixture.WinForms,
+        Tools = "ui_click ui_get_element ui_send_keys")]
+    public Task KeysGoToTheActiveWindow() => Run(async test =>
+    {
+        await test.Desktop.StartWinForms("--tool-window");
+
+        await test.Call(
+            new UiClick("id=NameBox", "${fx.appPid}"),
+            expect: "the main window is active",
+            check: ["ok", "value.success == true"]);
+
+        await test.Call(
+            new UiSendKeys("main", "${fx.appPid}"),
+            expect: "the main window takes the keys",
+            check: ["ok", "value.success == true"]);
+
+        await test.Call(
+            new UiClick("id=ToolBox", "${fx.appPid}"),
+            expect: "the tool window is active",
+            check: ["ok", "value.success == true"]);
+
+        await test.Call(
+            new UiSendKeys("tool", "${fx.appPid}"),
+            expect: "the tool window takes the keys",
+            check: ["ok", "value.success == true"]);
+
+        await test.Call(
+            new UiGetElement("id=NameBox", "${fx.appPid}"),
+            expect: "the box of the main window has only the first text",
+            check: ["ok", "value.success == true", "..text =~ value=\"main\"(;|$)"]);
+
+        await test.Call(
+            new UiGetElement("id=ToolBox", "${fx.appPid}"),
+            expect: "the box of the tool window has only the second text",
+            check: ["ok", "value.success == true", "..text =~ value=\"tool\"(;|$)"]);
+    });
+
     /// <summary>Each counter increments exactly once.</summary>
     [QaCase("S17-003", "Mouse actions on the target", Priority.P0, Fixture.WinForms,
         Tools = "ui_click ui_double_click ui_drag ui_right_click")]

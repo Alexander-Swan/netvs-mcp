@@ -25,14 +25,14 @@ internal sealed class DesktopSteps(TestCase test)
                 return new Observation(program.FirstRecord);
             });
 
-    public Task StartWinForms() =>
+    public Task StartWinForms(params string[] arguments) =>
         test.Step(
             "start a fresh QaWinForms owned by this case (QaFull build output, outside the debugger, its own folder as "
                 + "the working folder); "
                 + "wait for its `ready` record in QaWinForms/oracle-winforms-<pid>.jsonl; bind its pid with bind.py "
                     + "--set FX-WINFORMS.<name>=<pid> for appPid and winformsPid; "
                 + "dropX/dropY come from the ready record; record its start time as ${appStart}",
-            () => Start("QaWinForms"));
+            () => Start("QaWinForms", arguments));
 
     public Task StartWpf(params string[] arguments) =>
         test.Step(

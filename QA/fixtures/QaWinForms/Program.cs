@@ -5,6 +5,7 @@ namespace QaWinForms;
 
 // FX-WINFORMS. UIA AutomationIds equal the control Names: CountButton, NameBox, List, DragSource, DropTarget.
 // Every event is appended to oracle-winforms-<pid>.jsonl in the working directory, with running counters.
+// --tool-window: also show an owned window, which lies above the main one without being active.
 // --selftest: write "ready" with control screen rectangles, then exit after 1 s.
 internal static class Program
 {
@@ -12,7 +13,7 @@ internal static class Program
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new FixtureForm(args.Contains("--selftest")));
+        Application.Run(new FixtureForm(args.Contains("--selftest"), args.Contains("--tool-window")));
     }
 }
 
@@ -21,7 +22,7 @@ internal sealed class FixtureForm : Form
     private readonly string oracle = Path.Combine(Directory.GetCurrentDirectory(), $"oracle-winforms-{Environment.ProcessId}.jsonl");
     private int clicks, doubleClicks, rightClicks, drops, textChanges;
 
-    public FixtureForm(bool selfTest)
+    public FixtureForm(bool selfTest, bool toolWindow)
     {
         Text = "QA WinForms Fixture";
         Name = "QaWinFormsFixture";
@@ -49,6 +50,11 @@ internal sealed class FixtureForm : Form
 
         Shown += (_, _) =>
         {
+            if (toolWindow)
+            {
+                ShowToolWindow();
+            }
+
             var rect = target.RectangleToScreen(target.ClientRectangle);
             Record("ready", 0, null, new { dropX = rect.Left + rect.Width / 2, dropY = rect.Top + rect.Height / 2 });
             if (selfTest)
@@ -58,6 +64,16 @@ internal sealed class FixtureForm : Form
                 timer.Start();
             }
         };
+    }
+
+    private void ShowToolWindow()
+    {
+        var window = new Form { Text = "QA Tool Window", ClientSize = new Size(260, 80), StartPosition = FormStartPosition.Manual, Location = new Point(700, 100) };
+        var box = new TextBox { Name = "ToolBox", Bounds = new Rectangle(20, 20, 200, 24) };
+        box.TextChanged += (_, _) => Record("tool-text", 0, box.Text);
+        window.Controls.Add(box);
+        window.Show(this);
+        Activate();
     }
 
     private void Record(string kind, int value, string? text = null, object? extra = null)
