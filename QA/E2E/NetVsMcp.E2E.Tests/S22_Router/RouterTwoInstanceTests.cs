@@ -93,6 +93,23 @@ public sealed class RouterTwoInstanceTests(RunFixture fixture) : QaSuite(fixture
         }
     });
 
+    /// <summary>The instance that gets the role back keeps it.</summary>
+    /// <remarks>Verified by: The owner of the port in Windows.</remarks>
+    [QaCase("S22-C004", "A second handoff request does not end the next turn as router", Priority.P1, Fixture.Multi)]
+    public Task ASecondHandoffRequestDoesNotEndTheNextTurnAsRouter() => Contract(async test =>
+    {
+        var router = new RouterSteps(test);
+
+        try
+        {
+            await router.KeepTheRoleAfterTwoRequestsToMoveIt();
+        }
+        finally
+        {
+            await router.EndAsync();
+        }
+    });
+
     /// <summary>Every numbered assertion holds and original settings/ownership are restored.</summary>
     /// <remarks>
     /// Verified by: Recorded listener/PID identities, UI screenshots, settings before/after, logs and cleanup receipt.

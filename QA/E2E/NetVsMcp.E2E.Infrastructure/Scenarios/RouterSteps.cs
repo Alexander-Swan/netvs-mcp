@@ -319,6 +319,29 @@ internal sealed class RouterSteps(ContractSteps test)
         test.Check(await RouterProcessAsync() == MainId, "The router still answers on the pipe.");
     }
 
+    // --- S22-C004
+
+    /// <summary>
+    /// Asks the main instance twice to give the role up, then gives it back. The main instance must keep it.
+    /// </summary>
+    public async Task KeepTheRoleAfterTwoRequestsToMoveIt()
+    {
+        await RequireListener(MainId);
+
+        test.Check(
+            await DriveAsync("handoff-twice", $"vs-{SecondId}") is true,
+            "The router accepted both requests to move the role to the second instance.");
+
+        await BecomesRouter(SecondId);
+        await HandOff($"vs-{MainId}");
+
+        var lost = await Wait.UntilAsync(
+            async () => await ListenerAsync(Port) != MainId,
+            TimeSpan.FromSeconds(5));
+
+        test.Check(!lost, "The main instance keeps the role after it got it back.");
+    }
+
     // --- S22-006
 
     /// <summary>

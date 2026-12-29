@@ -20,11 +20,20 @@ if (args.Length > 1)
     {
         "snapshot" => (object)await rpc.GetRouterManagementAsync(ct),
         "handoff" when args.Length == 3 => await rpc.RequestRouterHandoffAsync(args[2], ct),
-        _ => throw new ArgumentException("Expected snapshot or handoff <sessionId>.")
+        "handoff-twice" when args.Length == 3 => await rpc.RequestRouterHandoffAsync(args[2], ct)
+            && await RequestAgain(rpc, args[2], ct),
+        _ => throw new ArgumentException("Expected snapshot, handoff <sessionId> or handoff-twice <sessionId>.")
     });
     Console.WriteLine(JsonSerializer.Serialize(result)); return;
 }
 await new StressRun(options).Run();
+
+// The router ends a quarter of a second after a request, so it still accepts this one.
+static async Task<bool> RequestAgain(IRouterManagementRpc rpc, string session, CancellationToken ct)
+{
+    await Task.Delay(100, ct);
+    return await rpc.RequestRouterHandoffAsync(session, ct);
+}
 
 sealed class Fixture(Process process, string solution, string marker)
 {

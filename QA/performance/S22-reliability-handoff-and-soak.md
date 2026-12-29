@@ -16,6 +16,7 @@ Router handoff/shutdown, concurrency, recovery and long-running growth.
 | [S22-C001](#s22-c001--handoff-while-the-usage-statistics-cannot-be-saved) | Handoff while the usage statistics cannot be saved | P1 | reliability | FX-MULTI |
 | [S22-C002](#s22-c002--registration-goes-on-after-dropped-connections) | Registration goes on after dropped connections | P1 | reliability | FX-MULTI |
 | [S22-C003](#s22-c003--several-instances-can-connect-to-the-router-at-once) | Several instances can connect to the router at once | P1 | reliability | FX-MULTI |
+| [S22-C004](#s22-c004--a-second-handoff-request-does-not-end-the-next-turn-as-router) | A second handoff request does not end the next turn as router | P1 | reliability | FX-MULTI |
 
 ### S22-001 — Sequential and 80 overlapping master transfers
 
@@ -258,3 +259,25 @@ Router handoff/shutdown, concurrency, recovery and long-running growth.
 **Expected result**: More than six pipes are open, so six more instances can connect at once, and the router still answers.
 
 **Independent oracle**: The number of open pipes in Windows.
+
+### S22-C004 — A second handoff request does not end the next turn as router
+
+| Field | Value |
+|---|---|
+| Area | Performance and reliability |
+| Priority | P1 |
+| Type | reliability |
+| Endpoint | /mcp |
+| Fixture | FX-MULTI |
+| Languages / cultures | csharp |
+| Execution | script |
+
+**Procedure**
+
+1. Ask the router twice, 100 ms apart, to move the role to the second instance. Check who listens on the port.
+2. Move the role back to the main instance. Check who listens on the port, and that both instances are registered.
+3. Read the owner of the port for five more seconds.
+
+**Expected result**: The main instance keeps the role after it got it back.
+
+**Independent oracle**: The owner of the port in Windows.

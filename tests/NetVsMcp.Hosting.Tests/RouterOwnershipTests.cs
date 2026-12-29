@@ -344,6 +344,39 @@ public sealed class RouterOwnershipTests
     }
 
     [Fact]
+    public async Task ASecondHandoffRequestDoesNotEndTheNextTurnAsRouter()
+    {
+        var options = CreateOptions();
+        var mutex = "Local\\netvs-test-" + Guid.NewGuid().ToString("N");
+        var starts = 0;
+        BrokerRuntime? current = null;
+        BrokerRuntime CountStarts()
+        {
+            starts++;
+            return current = new BrokerRuntime(options, new SessionRegistry());
+        }
+        using var first = new ExtensionRouterHost(mutex, CountStarts);
+        using var second = new ExtensionRouterHost(mutex, () => new(options, new SessionRegistry()));
+        first.Start();
+        await UntilAsync(() => first.IsRouter);
+        second.Start();
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+
+        // The second request takes effect when the first one has already ended the router.
+        Assert.True(current!.HandoffRequested!(process.Id));
+        await Task.Delay(100);
+        Assert.True(current.HandoffRequested!(process.Id));
+        await UntilAsync(() => second.IsRouter);
+        second.Dispose();
+        await second.Completion;
+        await UntilAsync(() => first.IsRouter);
+        await Task.Delay(500);
+
+        Assert.True(first.IsRouter);
+        Assert.Equal(2, starts);
+    }
+
+    [Fact]
     public async Task InstancesThatWaitForTheNextRouterAllConnectWhenItStarts()
     {
         var options = CreateOptions();

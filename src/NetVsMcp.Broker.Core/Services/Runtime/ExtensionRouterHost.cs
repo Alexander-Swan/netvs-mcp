@@ -9,7 +9,8 @@ public sealed class ExtensionRouterHost : IDisposable
 {
     private readonly ManualResetEvent stop = new(false);
     private readonly AutoResetEvent reconfigure = new(false);
-    private readonly AutoResetEvent handoff = new(false);
+    // One for each turn as router: a request that comes while the turn ends must not end the next one.
+    private volatile AutoResetEvent handoff = new(false);
     private readonly object changeGate = new();
     private BrokerSettings? rollbackSettings;
     private readonly string mutexName;
@@ -91,6 +92,7 @@ public sealed class ExtensionRouterHost : IDisposable
                     continue;
                 }
                 preference.Complete();
+                handoff = new AutoResetEvent(false);
                 BrokerSettings? rollback = null;
                 string? settingsPath = null;
                 while (!stop.WaitOne(0))
@@ -199,6 +201,7 @@ public sealed class ExtensionRouterHost : IDisposable
     private BrokerRuntime CreateAndStart(RouterOwnershipPreference preference)
     {
         var next = createRuntime();
+        var handoffOfThisTurn = handoff;
         next.RestartRequested = previous =>
         {
             lock (changeGate) rollbackSettings ??= previous;
@@ -208,7 +211,7 @@ public sealed class ExtensionRouterHost : IDisposable
         {
             if (stop.WaitOne(0)) return false;
             lock (changeGate) preference.Request(target);
-            SignalAfterReply(handoff);
+            SignalAfterReply(handoffOfThisTurn);
             return true;
         };
         try { next.StartAsync(CancellationToken.None).GetAwaiter().GetResult(); return next; }
