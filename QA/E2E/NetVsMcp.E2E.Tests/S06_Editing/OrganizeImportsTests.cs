@@ -33,11 +33,13 @@ public sealed class OrganizeImportsTests(RunFixture fixture) : QaSuite(fixture)
 
             var reply = await test.Try(new FormatAndOrganize(path, saveAfterCleanup: true));
             var saved = await SharedFile.ReadAllTextAsync(path);
-            var isOrganized = !saved.Contains("System.Threading") && saved.StartsWith("using System;");
+
+            // The project imports System and System.Threading itself, which Visual Studio knows once it is loaded.
+            var isOrganized = saved.StartsWith("using System.Text;") && Regex.Count(saved, "using ") == 1;
 
             test.Check(
-                isOrganized || !reply.Succeeded || !reply.Value.IsTrue("importsOrganized"),
-                $"Round {round}: reported as organized, but the file has the old imports: {reply.Short()}");
+                isOrganized || !reply.Succeeded,
+                $"Round {round}: the call succeeded, but the file starts with {saved[..60]}");
         }
     });
 }

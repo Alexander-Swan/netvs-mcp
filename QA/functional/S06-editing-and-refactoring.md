@@ -625,7 +625,7 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 1. Close the solution, write a file with unsorted and unused imports, and open the solution.
 2. Call `format_and_organize` with saving at once. Repeat 3 times.
 
-**Expected result**: When the reply says that the imports were organized, the saved file has them organized.
+**Expected result**: The call waits for the solution. The saved file keeps only `using System.Text;`, because the project imports the others itself. An error that the solution is still loading is accepted as well.
 
 ### S06-C013 — Edits and previews keep the active document active
 

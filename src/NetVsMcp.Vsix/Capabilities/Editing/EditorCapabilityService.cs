@@ -637,6 +637,13 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
 
         try
         {
+            if (request.OrganizeImports)
+            {
+                // While the projects load, the command is refused for the document, or runs and changes nothing.
+                await Navigation.SolutionLoadWaiter.WaitAsync(package, cancellationToken);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            }
+
             var dte = await GetDteAsync() ?? throw new InvalidOperationException("Visual Studio DTE service is unavailable.");
             var document = OpenTextDocument(dte, request.Path, createIfMissing: false, out _);
             document.Activate();
