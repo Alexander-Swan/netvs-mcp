@@ -91,9 +91,12 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
             while (pending is not null && !cancellationToken.IsCancellationRequested)
             {
                 var connected = true;
+                // After a failed wait, .NET Framework stays registered with the token, and canceling it would then throw
+                // because the pipe is closed. This source ends before the pipe does.
+                using (var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                 try
                 {
-                    await pending.WaitForConnectionAsync(cancellationToken);
+                    await pending.WaitForConnectionAsync(waiting.Token);
                 }
                 catch (IOException)
                 {
