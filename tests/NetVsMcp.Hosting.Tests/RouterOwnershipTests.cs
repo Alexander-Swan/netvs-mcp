@@ -343,6 +343,26 @@ public sealed class RouterOwnershipTests
         Assert.False(previous.IsRouter);
     }
 
+    [Fact]
+    public async Task InstancesThatWaitForTheNextRouterAllConnectWhenItStarts()
+    {
+        var options = CreateOptions();
+        using var stop = new CancellationTokenSource();
+        var pipes = Enumerable.Range(0, 6)
+            .Select(_ => new NamedPipeClientStream(".", options.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous))
+            .ToArray();
+        // With a token that can be canceled, .NET Framework gives up on a pipe that stays busy for 50 ms.
+        var connecting = pipes.Select(pipe => pipe.ConnectAsync(10_000, stop.Token)).ToArray();
+        var runtime = new BrokerRuntime(options, new SessionRegistry());
+        await runtime.StartAsync(default);
+        try { await Task.WhenAll(connecting); }
+        finally
+        {
+            foreach (var pipe in pipes) pipe.Dispose();
+            await runtime.StopAsync();
+        }
+    }
+
     private static BrokerOptions CreateOptions()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

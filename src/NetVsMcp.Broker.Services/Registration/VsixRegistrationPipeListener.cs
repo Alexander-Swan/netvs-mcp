@@ -93,7 +93,9 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
                 await pending.WaitForConnectionAsync(cancellationToken);
                 var pipe = pending;
                 pending = null;
-                TrackClientTask(ServeClientAsync(pipe, cancellationToken));
+                // Serving starts slowly the first time. Instances that wait for the router all connect at once, and
+                // .NET Framework gives up on a pipe that is busy for 50 ms, so the next one opens before that.
+                TrackClientTask(Task.Run(() => ServeClientAsync(pipe, cancellationToken), CancellationToken.None));
                 if (!cancellationToken.IsCancellationRequested) pending = CreatePipe(pipeName);
             }
         }
