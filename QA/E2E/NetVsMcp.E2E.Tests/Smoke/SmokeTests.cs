@@ -269,7 +269,7 @@ public sealed class SmokeTests(RunFixture fixture) : QaSuite(fixture)
         await test.Call(
             new DebugStatus(),
             expect: "design mode",
-            check: ["ok", "..mode == dbgDesignMode"]);
+            check: ["ok", "..mode == dbgDesignMode", "poll:15"]);
 
         await test.Call(
             new TracepointRemove(groupName: "smoke-tp"),

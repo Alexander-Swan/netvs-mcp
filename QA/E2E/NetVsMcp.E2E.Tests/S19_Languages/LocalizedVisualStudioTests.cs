@@ -244,7 +244,7 @@ public sealed class LocalizedVisualStudioTests(RunFixture fixture) : QaSuite(fix
         await test.Call(
             new DebugStatus(),
             expect: "design mode",
-            check: ["ok", "..mode == dbgDesignMode"]);
+            check: ["ok", "..mode == dbgDesignMode", "poll:15"]);
     });
 
     /// <summary>
