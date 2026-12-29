@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <RestoreUseStaticGraphEvaluation>true</RestoreUseStaticGraphEvaluation>
-    <VersionPrefix>2.5.8</VersionPrefix>
+    <VersionPrefix>2.5.9</VersionPrefix>
     <VersionSuffix>dev</VersionSuffix>
   </PropertyGroup>
 </Project>
