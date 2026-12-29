@@ -341,7 +341,9 @@ internal sealed class TracepointLoad(ContractSteps test)
         (row["late"], row["missing"], row["repeated"]) = (late, missing, repeated);
         row["firstLost"] = lost.Take(50);
 
-        if (variant.Name == "DateTimeOffset")
+        var countsEvaluations = variant.Name == "DateTimeOffset";
+
+        if (countsEvaluations)
         {
             var evaluated = batch.Records.OfKind("evaluated")
                 .Select(record => record.GetString("value")!)
@@ -368,7 +370,7 @@ internal sealed class TracepointLoad(ContractSteps test)
             }
         }
 
-        if (MissesTooMany(missing, batch.Visits.Count))
+        if (MissesTooMany(missing, batch.Visits.Count, countsEvaluations))
         {
             _problems.Add($"{name}: {missing} of {batch.Visits.Count} hits are missing, more than Visual Studio "
                 + "alone skips");
@@ -376,9 +378,12 @@ internal sealed class TracepointLoad(ContractSteps test)
     }
 
     /// <summary>
-    /// Visual Studio alone skipped up to 2 hits in a round, so 1% is too strict a limit for a small round.
+    /// Visual Studio alone skips the first hits of some threads, up to 3 in a small round. Where the program counts the
+    /// evaluations, that count shows a lost record, and this limit only finds a point that hardly works. Elsewhere it
+    /// has to be strict.
     /// </summary>
-    internal static bool MissesTooMany(int missing, int visits) => missing > Math.Max(2, visits / 100);
+    internal static bool MissesTooMany(int missing, int visits, bool countsEvaluations) =>
+        missing > (countsEvaluations ? visits / 10 : Math.Max(2, visits / 100));
 
     // --- S14-I02 and S14-I05
 

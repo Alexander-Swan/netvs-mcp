@@ -57,12 +57,16 @@ public sealed class TracepointLoadTests : OfflineRun
     }
 
     [Theory]
-    [InlineData(2, 160, false)]
-    [InlineData(3, 160, true)]
-    [InlineData(100, 10_000, false)]
-    [InlineData(101, 10_000, true)]
-    public void AFewMissingHitsAreVisualStudiosOwn(int missing, int visits, bool tooMany) =>
-        Assert.Equal(tooMany, TracepointLoad.MissesTooMany(missing, visits));
+    [InlineData(2, 160, false, false)]
+    [InlineData(3, 160, false, true)]
+    [InlineData(100, 10_000, false, false)]
+    [InlineData(101, 10_000, false, true)]
+    // The program counted what Visual Studio evaluated.
+    [InlineData(3, 160, true, false)]
+    [InlineData(16, 160, true, false)]
+    [InlineData(17, 160, true, true)]
+    public void AFewMissingHitsAreVisualStudiosOwn(int missing, int visits, bool countsEvaluations, bool tooMany) =>
+        Assert.Equal(tooMany, TracepointLoad.MissesTooMany(missing, visits, countsEvaluations));
 
     [Fact]
     public void ARecordWithAnErrorInPlaceOfItsValuesIsReported()
