@@ -2,7 +2,7 @@
 
 Router handoff/shutdown, concurrency, recovery and long-running growth.
 
-7 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+8 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -13,6 +13,7 @@ Router handoff/shutdown, concurrency, recovery and long-running growth.
 | [S22-006](#s22-006--manual-router-handoff-from-status-menu-and-management-header) | Manual router handoff from status menu and management header | P1 | reliability | FX-MULTI |
 | [S22-007](#s22-007--live-settings-validation-rollback-and-panel-recovery) | Live settings validation, rollback and panel recovery | P1 | reliability | FX-MULTI |
 | [S22-008](#s22-008--isolated-legacy-upgrade-cleanup-preserves-unrelated-configuration) | Isolated legacy upgrade cleanup preserves unrelated configuration | P1 | reliability | FX-MULTI |
+| [S22-C001](#s22-c001--handoff-while-the-usage-statistics-cannot-be-saved) | Handoff while the usage statistics cannot be saved | P1 | reliability | FX-MULTI |
 
 ### S22-001 — Sequential and 80 overlapping master transfers
 
@@ -190,3 +191,25 @@ Router handoff/shutdown, concurrency, recovery and long-running growth.
 **Expected result**: Every numbered assertion holds and original settings/ownership are restored.
 
 **Independent oracle**: Recorded listener/PID identities, UI screenshots, settings before/after, logs and cleanup receipt.
+
+### S22-C001 — Handoff while the usage statistics cannot be saved
+
+| Field | Value |
+|---|---|
+| Area | Performance and reliability |
+| Priority | P1 |
+| Type | reliability |
+| Endpoint | /mcp |
+| Fixture | FX-MULTI |
+| Languages / cultures | csharp |
+| Execution | script |
+
+**Procedure**
+
+1. Block writes to the database of the usage statistics, and make 20 calls that the router cannot save.
+2. Move the router role to the second instance. Check who listens on the port, and that both instances are registered, within 10 seconds.
+3. Allow writes again, and check in the database that the 20 calls are counted.
+
+**Expected result**: The role moves within 10 seconds, and no call is lost from the statistics.
+
+**Independent oracle**: The owner of the port in Windows, and the database read without the product.

@@ -41,6 +41,23 @@ public sealed class RouterTwoInstanceTests(RunFixture fixture) : QaSuite(fixture
         }
     });
 
+    /// <summary>The role moves within ten seconds, and the calls are counted later.</summary>
+    /// <remarks>Verified by: The owner of the port in Windows and the database, read without the product.</remarks>
+    [QaCase("S22-C001", "Handoff while the usage statistics cannot be saved", Priority.P1, Fixture.Multi)]
+    public Task HandoffWhileTheUsageStatisticsCannotBeSaved() => Contract(async test =>
+    {
+        var router = new RouterSteps(test);
+
+        try
+        {
+            await router.HandOffWhileStatisticsCannotBeSaved();
+        }
+        finally
+        {
+            await router.EndAsync();
+        }
+    });
+
     /// <summary>Every numbered assertion holds and original settings/ownership are restored.</summary>
     /// <remarks>
     /// Verified by: Recorded listener/PID identities, UI screenshots, settings before/after, logs and cleanup receipt.

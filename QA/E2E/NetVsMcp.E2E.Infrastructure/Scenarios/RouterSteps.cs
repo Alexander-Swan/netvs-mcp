@@ -227,6 +227,49 @@ internal sealed class RouterSteps(ContractSteps test)
         return found ?? throw new StepFailedException($"Visual Studio {pid} shows no element '{value}'.");
     }
 
+    // --- S22-C001
+
+    /// <summary>
+    /// Moves the role while nobody can write the usage statistics. The previous router still has calls to save then.
+    /// </summary>
+    public async Task HandOffWhileStatisticsCannotBeSaved()
+    {
+        const int Calls = 20;
+        var database = test.Run.Settings.AnalyticsDatabase;
+
+        await RequireListener(MainId);
+        // Also builds the driver, so that its build does not count.
+        test.Check(await RouterProcessAsync() == MainId, "The main instance is the router.");
+        await test.Ok(new VsPing());
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        var before = AnalyticsDatabase.CountCalls(database, "vs_ping");
+
+        using (AnalyticsDatabase.BlockWrites(database))
+        {
+            for (var i = 0; i < Calls; i++)
+            {
+                await test.Ok(new VsPing());
+            }
+
+            var clock = Stopwatch.StartNew();
+            await HandOff($"vs-{SecondId}");
+            var seconds = clock.Elapsed.TotalSeconds;
+
+            test.Check(
+                seconds < 10,
+                $"The role moved and both instances registered in {seconds:0.0} s while the database was blocked.");
+
+            test.Check(
+                AnalyticsDatabase.CountCalls(database, "vs_ping") == before,
+                "The calls could not be saved meanwhile.");
+        }
+
+        await Until(
+            "the previous router saved its calls after all",
+            20,
+            () => Task.FromResult(AnalyticsDatabase.CountCalls(database, "vs_ping") >= before + Calls));
+    }
+
     // --- S22-006
 
     /// <summary>

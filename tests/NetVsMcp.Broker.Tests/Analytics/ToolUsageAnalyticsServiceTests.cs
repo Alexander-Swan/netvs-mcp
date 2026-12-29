@@ -11,6 +11,28 @@ public sealed class ToolUsageAnalyticsServiceTests : IDisposable
     private readonly List<ServiceProvider> providers = new();
     public void Dispose() { foreach (var provider in providers) provider.Dispose(); }
     [Fact]
+    public async Task ANewRouterRecordsCallsWhileItsCleanupWaitsForAnotherWriter()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "NetVsMcp.Broker.Tests", Guid.NewGuid().ToString("N"), "analytics.db");
+        new SqliteToolUsageAnalyticsService(path).Initialize();
+        using var previousRouter = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path}");
+        previousRouter.Open();
+        var transaction = previousRouter.BeginTransaction();
+        var store = new SqliteToolUsageAnalyticsService(path);
+        var cleanup = Task.Run(() => store.PruneOldBuckets(30));
+        await Task.Delay(300);
+        var firstCall = Task.Run(store.Initialize);
+        bool completedWhileCleanupWaited;
+        try
+        {
+            completedWhileCleanupWaited = await Task.WhenAny(firstCall, Task.Delay(TimeSpan.FromSeconds(2))) == firstCall;
+        }
+        finally { transaction.Dispose(); }
+        await Task.WhenAll(cleanup, firstCall);
+        Assert.True(completedWhileCleanupWaited, "The first tool call must not wait until another program has written.");
+    }
+
+    [Fact]
     public async Task Query_DoesNotWaitForAnUncommittedWriterWhenSchemaIsCurrent()
     {
         var service = CreateService();

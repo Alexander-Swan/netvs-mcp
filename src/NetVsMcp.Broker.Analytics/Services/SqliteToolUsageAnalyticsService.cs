@@ -30,9 +30,11 @@ internal sealed class SqliteToolUsageAnalyticsService : IToolUsageBatchStore
 
     }
 
+    // Without the gate: the first tool call of a router waits for this, and a write that holds the gate can itself
+    // wait seconds for another process. Creating the schema is safe when several connections do it at once.
     public void Initialize()
     {
-        lock (_gate) { using var connection = OpenInitializedConnection(); }
+        using var connection = OpenInitializedConnection();
     }
 
     public void Record(ToolUsageRecord record) => RecordBatch(new[] { record });

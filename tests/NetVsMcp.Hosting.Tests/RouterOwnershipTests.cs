@@ -316,6 +316,33 @@ public sealed class RouterOwnershipTests
         finally { blocker.Stop(); host.Dispose(); await host.Completion; }
     }
 
+    [Fact]
+    public async Task AHandoffDoesNotWaitUntilThePreviousRouterHasSavedItsUsage()
+    {
+        var options = CreateOptions();
+        var mutex = "Local\\netvs-test-" + Guid.NewGuid().ToString("N");
+        using var release = new ManualResetEventSlim();
+        BrokerRuntime? current = null;
+        BrokerRuntime CreateWithSlowStorage()
+        {
+            current = new BrokerRuntime(options, new SessionRegistry());
+            current.Stopped += (_, _) => release.Wait();
+            return current;
+        }
+        using var previous = new ExtensionRouterHost(mutex, CreateWithSlowStorage);
+        using var next = new ExtensionRouterHost(mutex, () => new(options, new SessionRegistry()));
+        previous.Start();
+        await UntilAsync(() => previous.IsRouter);
+        next.Start();
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+
+        Assert.True(current!.HandoffRequested!(process.Id));
+
+        try { await UntilAsync(() => next.IsRouter); }
+        finally { release.Set(); }
+        Assert.False(previous.IsRouter);
+    }
+
     private static BrokerOptions CreateOptions()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

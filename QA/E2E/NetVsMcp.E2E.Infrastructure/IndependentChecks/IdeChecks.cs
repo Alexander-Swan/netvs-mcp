@@ -305,6 +305,28 @@ internal static class AnalyticsDatabase
         return (long)command.ExecuteScalar()!;
     }
 
+    /// <summary>Lets other programs read the database, but not write to it, until the result is disposed.</summary>
+    public static IDisposable BlockWrites(string file)
+    {
+        var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={file};Pooling=False");
+
+        try
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "begin immediate";
+            command.ExecuteNonQuery();
+
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+
+            throw;
+        }
+    }
+
     /// <summary>"ok", or what SQLite found wrong with the file.</summary>
     public static string CheckIntegrity(string file)
     {
