@@ -307,16 +307,23 @@ public sealed class TracepointResultsStoreTests
         {
             var store = new TracepointResultsStore();
             for (var i = 0; i < 50_000; i++) store.Capture(A, i.ToString(), 1, 1, 1);
-            using var cancel = new System.Threading.CancellationTokenSource();
-            if (beforeStart) cancel.Cancel();
-            var dump = store.DumpAsync(new[] { A }, path, cancel.Token);
-            if (!beforeStart)
+            Task<TracepointDumpResult> dump;
+            var attempts = 0;
+            do
             {
-                var end = DateTime.UtcNow.AddSeconds(10);
-                while (new System.IO.FileInfo(path).Length == 0 && DateTime.UtcNow < end) await Task.Delay(1);
-                cancel.Cancel();
+                // On a busy computer the whole dump can end before this thread cancels it; then try again.
+                System.IO.File.WriteAllText(path, string.Empty);
+                using var cancel = new System.Threading.CancellationTokenSource();
+                if (beforeStart) cancel.Cancel();
+                dump = store.DumpAsync(new[] { A }, path, cancel.Token);
+                if (!beforeStart)
+                {
+                    System.Threading.SpinWait.SpinUntil(() => new System.IO.FileInfo(path).Length > 0, 10_000);
+                    cancel.Cancel();
+                }
+                await Task.WhenAny(dump);
             }
-            await Task.WhenAny(dump);
+            while (!beforeStart && !dump.IsCanceled && ++attempts < 20);
             Assert.True(dump.IsCanceled);
             var lines = Messages(path);
             Assert.Equal(beforeStart, lines.Length == 0);
