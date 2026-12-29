@@ -120,7 +120,7 @@ internal sealed class CaseCleanup(LiveRun run)
 
         // Closing a solution with unsaved documents would ask about them.
         await DiscardEditsAsync();
-        DeleteCreated();
+        await DeleteCreatedAsync();
         await run.UseSolutionAsync(returnTo ?? run.OpenedSolution);
         await RemovePointsAsync(pointGroup);
 
@@ -351,7 +351,7 @@ internal sealed class CaseCleanup(LiveRun run)
         }
     }
 
-    private void DeleteCreated()
+    private async Task DeleteCreatedAsync()
     {
         foreach (var file in _createdFiles)
         {
@@ -360,11 +360,29 @@ internal sealed class CaseCleanup(LiveRun run)
 
         foreach (var folder in _createdFolders.Where(Directory.Exists))
         {
-            Directory.Delete(folder, recursive: true);
+            await DeleteFolderAsync(folder);
         }
 
         _createdFiles.Clear();
         _createdFolders.Clear();
+    }
+
+    /// <summary>Visual Studio can hold the folder of a project for a moment after the project was removed.</summary>
+    private static async Task DeleteFolderAsync(string folder)
+    {
+        var waited = Stopwatch.StartNew();
+
+        while (Directory.Exists(folder))
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (IOException) when (waited.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                await Task.Delay(250);
+            }
+        }
     }
 
     private async Task<string[]> RestoreFilesAsync()
