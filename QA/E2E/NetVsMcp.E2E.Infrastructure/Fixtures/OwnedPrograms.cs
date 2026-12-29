@@ -78,36 +78,10 @@ internal sealed class OwnedPrograms(FixtureFiles files)
 
         if (name is "QaWinForms" or "QaWpf")
         {
-            await ActivateAsync(program);
+            await NativeWindows.ActivateAsync(program.Id, program.Name);
         }
 
         return _running[^1];
-    }
-
-    /// <summary>
-    /// While someone uses the computer, Windows keeps their window active and in front of a new one. Clicks then miss
-    /// the program, and it never notices that it loses the focus.
-    /// </summary>
-    private static async Task ActivateAsync(OwnedProgram program)
-    {
-        var active = await Wait.UntilAsync(() =>
-        {
-            if (NativeWindows.ForegroundProcess() != program.Id
-                && NativeWindows.Of(program.Id).FirstOrDefault(window => window.Visible) is { } window)
-            {
-                NativeWindows.Activate(window);
-            }
-
-            return NativeWindows.ForegroundProcess() == program.Id;
-        }, TimeSpan.FromSeconds(5));
-
-        if (!active)
-        {
-            var other = NativeWindows.ForegroundProcess();
-
-            throw new BlockedException($"{program.Name} did not become the active window; process {other} has the "
-                + "focus. Leave the computer alone during desktop tests.");
-        }
     }
 
     public OwnedProgram? Find(string name) => _running.LastOrDefault(program => program.Name == name);

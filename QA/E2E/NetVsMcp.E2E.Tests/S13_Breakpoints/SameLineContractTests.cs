@@ -125,6 +125,7 @@ public sealed class SameLineContractTests(RunFixture fixture) : QaSuite(fixture)
         await test.Try(new ToolwindowHide("NetVsMcp"));
         await test.Ok(new BreakpointSet(path, line, hitCount: 2, hitCountType: "equals", groupName: test.Group));
         await test.Ok(new EditorGotoLine(path, line, 13));
+        await test.Run.Main.ActivateAsync();
         await test.Ok(new ExecuteCommand("EditorContextMenus.CodeWindow.Breakpoint.BreakpointConditions"));
         await test.Ok(new UiClick("name=Hit Count", target: studio));
         await test.Ok(new UiSendKeys("^a7{ENTER}", target: studio));

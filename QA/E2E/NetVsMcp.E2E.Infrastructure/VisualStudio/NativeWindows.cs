@@ -95,6 +95,29 @@ internal static partial class NativeWindows
         }
     }
 
+    /// <summary>
+    /// Makes a process the active one. While someone uses the computer, Windows keeps their window active and in front.
+    /// Clicks and keys then miss the process, and it never notices that it loses the focus.
+    /// </summary>
+    public static async Task ActivateAsync(int process, string name)
+    {
+        var active = await Wait.UntilAsync(() =>
+        {
+            if (ForegroundProcess() != process && Of(process).FirstOrDefault(window => window.Visible) is { } window)
+            {
+                Activate(window);
+            }
+
+            return ForegroundProcess() == process;
+        }, TimeSpan.FromSeconds(5));
+
+        if (!active)
+        {
+            throw new BlockedException($"{name} did not become the active window; process {ForegroundProcess()} has "
+                + "the focus. Leave the computer alone during desktop tests.");
+        }
+    }
+
     /// <summary>The process that owns the window a click at this point would reach.</summary>
     public static int ProcessAt(int x, int y)
     {

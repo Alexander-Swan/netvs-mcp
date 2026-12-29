@@ -117,6 +117,13 @@ internal sealed class VisualStudioInstance
         }
     }
 
+    /// <summary>Clicks and keys that go to Visual Studio itself need its window in front of all others.</summary>
+    public async Task ActivateAsync()
+    {
+        await ShowMainWindowAsync();
+        await NativeWindows.ActivateAsync(Identity.Id, "Visual Studio");
+    }
+
     /// <summary>
     /// Asks the process to close and answers its save and stop-debugging prompts meanwhile. Returns whether it ended.
     /// </summary>
