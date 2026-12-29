@@ -2,7 +2,7 @@
 
 Router handoff/shutdown, concurrency, recovery and long-running growth.
 
-8 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+9 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -14,6 +14,7 @@ Router handoff/shutdown, concurrency, recovery and long-running growth.
 | [S22-007](#s22-007--live-settings-validation-rollback-and-panel-recovery) | Live settings validation, rollback and panel recovery | P1 | reliability | FX-MULTI |
 | [S22-008](#s22-008--isolated-legacy-upgrade-cleanup-preserves-unrelated-configuration) | Isolated legacy upgrade cleanup preserves unrelated configuration | P1 | reliability | FX-MULTI |
 | [S22-C001](#s22-c001--handoff-while-the-usage-statistics-cannot-be-saved) | Handoff while the usage statistics cannot be saved | P1 | reliability | FX-MULTI |
+| [S22-C002](#s22-c002--registration-goes-on-after-dropped-connections) | Registration goes on after dropped connections | P1 | reliability | FX-MULTI |
 
 ### S22-001 — Sequential and 80 overlapping master transfers
 
@@ -213,3 +214,25 @@ Router handoff/shutdown, concurrency, recovery and long-running growth.
 **Expected result**: The role moves within 10 seconds, and no call is lost from the statistics.
 
 **Independent oracle**: The owner of the port in Windows, and the database read without the product.
+
+### S22-C002 — Registration goes on after dropped connections
+
+| Field | Value |
+|---|---|
+| Area | Performance and reliability |
+| Priority | P1 |
+| Type | reliability |
+| Endpoint | /mcp |
+| Fixture | FX-MULTI |
+| Languages / cultures | csharp |
+| Execution | script |
+
+**Procedure**
+
+1. Connect to the registration pipe of the router 1000 times from four threads, and leave at once each time.
+2. Ask the router over the same pipe which process it is.
+3. Move the router role to the second instance. Check who listens on the port, and that both instances are registered.
+
+**Expected result**: The router still answers on the pipe, and the role moves.
+
+**Independent oracle**: The registration pipe itself, and the owner of the port in Windows.

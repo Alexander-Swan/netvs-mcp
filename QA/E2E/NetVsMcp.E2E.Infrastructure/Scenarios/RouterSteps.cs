@@ -270,6 +270,33 @@ internal sealed class RouterSteps(ContractSteps test)
             () => Task.FromResult(AnalyticsDatabase.CountCalls(database, "vs_ping") >= before + Calls));
     }
 
+    // --- S22-C002
+
+    /// <summary>
+    /// Connects to the registration pipe and leaves at once, many times. Some connections are gone before the router
+    /// begins to wait on them.
+    /// </summary>
+    public async Task DropConnectionsToTheRegistrationPipe()
+    {
+        const int Threads = 4;
+        const int ConnectionsPerThread = 250;
+
+        await RequireListener(MainId);
+
+        await Task.WhenAll(Enumerable.Range(0, Threads).Select(_ => Task.Run(() =>
+        {
+            for (var i = 0; i < ConnectionsPerThread; i++)
+            {
+                using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", test.Run.Settings.PipeName);
+                pipe.Connect(TimeSpan.FromSeconds(10));
+            }
+        })));
+
+        test.Check(
+            await RouterProcessAsync() == MainId,
+            $"The router still answers on the pipe after {Threads * ConnectionsPerThread} dropped connections.");
+    }
+
     // --- S22-006
 
     /// <summary>

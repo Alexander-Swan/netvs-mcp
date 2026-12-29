@@ -58,6 +58,24 @@ public sealed class RouterTwoInstanceTests(RunFixture fixture) : QaSuite(fixture
         }
     });
 
+    /// <summary>The router still accepts instances, and the role still moves.</summary>
+    /// <remarks>Verified by: The registration pipe and the owner of the port in Windows.</remarks>
+    [QaCase("S22-C002", "Registration goes on after dropped connections", Priority.P1, Fixture.Multi)]
+    public Task RegistrationGoesOnAfterDroppedConnections() => Contract(async test =>
+    {
+        var router = new RouterSteps(test);
+
+        try
+        {
+            await router.DropConnectionsToTheRegistrationPipe();
+            await router.HandOff($"vs-{router.SecondId}");
+        }
+        finally
+        {
+            await router.EndAsync();
+        }
+    });
+
     /// <summary>Every numbered assertion holds and original settings/ownership are restored.</summary>
     /// <remarks>
     /// Verified by: Recorded listener/PID identities, UI screenshots, settings before/after, logs and cleanup receipt.

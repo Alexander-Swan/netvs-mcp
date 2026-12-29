@@ -363,6 +363,34 @@ public sealed class RouterOwnershipTests
         }
     }
 
+    [Fact]
+    public async Task ConnectionsThatAreDroppedAtOnceDoNotEndRegistration()
+    {
+        var options = CreateOptions();
+        var runtime = new BrokerRuntime(options, new SessionRegistry());
+        await runtime.StartAsync(default);
+        try
+        {
+            // Some of them leave before the router begins to wait on the pipe they connected to.
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+            {
+                for (var i = 0; i < 250; i++)
+                {
+                    using var dropped = new NamedPipeClientStream(".", options.PipeName, PipeDirection.InOut);
+                    dropped.Connect(5000);
+                }
+            })));
+
+            using var pipe = new NamedPipeClientStream(".", options.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(5000);
+            using var rpc = new JsonRpc(pipe);
+            var owner = rpc.Attach<IRouterManagementRpc>();
+            rpc.StartListening();
+            Assert.NotNull(await owner.GetRouterManagementAsync(default));
+        }
+        finally { await runtime.StopAsync(); }
+    }
+
     private static BrokerOptions CreateOptions()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
