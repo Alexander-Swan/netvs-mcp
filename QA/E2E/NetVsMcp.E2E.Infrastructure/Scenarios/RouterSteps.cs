@@ -230,7 +230,8 @@ internal sealed class RouterSteps(ContractSteps test)
     // --- S22-C001
 
     /// <summary>
-    /// Moves the role while nobody can write the usage statistics. The previous router still has calls to save then.
+    /// Moves the role while nobody can write the usage statistics. The previous router may lose the calls it has not
+    /// saved, but it must not make the next one wait.
     /// </summary>
     public async Task HandOffWhileStatisticsCannotBeSaved()
     {
@@ -263,11 +264,6 @@ internal sealed class RouterSteps(ContractSteps test)
                 AnalyticsDatabase.CountCalls(database, "vs_ping") == before,
                 "The calls could not be saved meanwhile.");
         }
-
-        await Until(
-            "the previous router saved its calls after all",
-            20,
-            () => Task.FromResult(AnalyticsDatabase.CountCalls(database, "vs_ping") >= before + Calls));
     }
 
     // --- S22-C002

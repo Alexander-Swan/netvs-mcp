@@ -37,9 +37,6 @@ public sealed class ExtensionRouterHost : IDisposable
     /// <summary>How long a start or stop of the router may hold the lease once Visual Studio closes.</summary>
     internal TimeSpan ClosingLimit { get; set; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>How long the next router waits for this one to save its usage statistics, once nothing listens here.</summary>
-    internal TimeSpan SavingLimit { get; set; } = TimeSpan.FromMilliseconds(500);
-
     public bool IsRouter => runtime?.IsHttpEndpointRunning == true;
     public Task Completion => completion.Task;
     public string? LastError { get; private set; }
@@ -167,25 +164,8 @@ public sealed class ExtensionRouterHost : IDisposable
     private void StopRuntime(BrokerRuntime stopping)
     {
         var stopped = Task.Run(stopping.StopAsync);
-        if (!EndsUnlessClosing(Task.WhenAny(stopped, SavingTakesTooLongAsync(stopping))))
-            Trace.TraceWarning("NetVsMcp gave the router up before all of its requests ended, because Visual Studio closes.");
-        else if (stopped.IsCompleted) stopped.GetAwaiter().GetResult();
-        else
-        {
-            Trace.TraceInformation("NetVsMcp gave the router up while its usage statistics are still being saved.");
-            _ = stopped.ContinueWith(late => Trace.TraceWarning("NetVsMcp router shutdown failed: {0}", late.Exception),
-                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-        }
-    }
-
-    /// <summary>
-    /// A slow disk or a locked database can hold the statistics up for seconds. The next router can work meanwhile:
-    /// the database is shared between processes, and nothing else is written after the listeners stopped.
-    /// </summary>
-    private async Task SavingTakesTooLongAsync(BrokerRuntime stopping)
-    {
-        await stopping.ListenersStopped.ConfigureAwait(false);
-        await Task.Delay(SavingLimit).ConfigureAwait(false);
+        if (EndsUnlessClosing(stopped)) stopped.GetAwaiter().GetResult();
+        else Trace.TraceWarning("NetVsMcp gave the router up before all of its requests ended, because Visual Studio closes.");
     }
 
     /// <summary>

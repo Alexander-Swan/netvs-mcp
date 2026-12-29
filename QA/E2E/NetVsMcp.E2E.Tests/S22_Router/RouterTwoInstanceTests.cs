@@ -41,7 +41,7 @@ public sealed class RouterTwoInstanceTests(RunFixture fixture) : QaSuite(fixture
         }
     });
 
-    /// <summary>The role moves within ten seconds, and the calls are counted later.</summary>
+    /// <summary>The role moves within ten seconds. The calls that were not saved may be lost.</summary>
     /// <remarks>Verified by: The owner of the port in Windows and the database, read without the product.</remarks>
     [QaCase("S22-C001", "Handoff while the usage statistics cannot be saved", Priority.P1, Fixture.Multi)]
     public Task HandoffWhileTheUsageStatisticsCannotBeSaved() => Contract(async test =>

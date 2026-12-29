@@ -22,10 +22,10 @@ Router handoff/shutdown, concurrency, recovery and long-running growth.
 
 **Procedure**
 
-1. Run the unit tests for retry without duplicates, the bounded buffer, the drain at shutdown and recording during a commit.
-2. Let `QA/harness/drivers/NetVsMcp.Analytics.Qa` record 15,000 calls from eight threads after a first one, and end.
+1. Run the unit tests for retry without duplicates, the bounded buffer, saving everything before a read, a shutdown that does not wait for the disk, and recording during a commit.
+2. Let `QA/harness/drivers/NetVsMcp.Analytics.Qa` record 15,000 calls from eight threads after a first one, read them, and end.
 3. Count the calls in the database, which must have all 15,001. It is a database of the run's own, never the installed one.
 
-**Expected result**: No accepted call is lost or stored twice.
+**Expected result**: No call is stored twice, and a read counts every call. A router that stops may lose the calls of its last moment.
 
 **Independent oracle**: The number of calls in the database.

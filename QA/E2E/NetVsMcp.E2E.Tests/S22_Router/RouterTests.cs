@@ -18,7 +18,8 @@ public sealed class RouterTests(RunFixture fixture) : QaSuite(fixture)
             "BufferedAnalyticsTests",
             "FailedBatchRemainsAvailableForRetryWithoutDuplication",
             "CapacityIsBoundedAndAcceptedRecordsArePreserved",
-            "ShutdownDrainsAllAcceptedRecords",
+            "ReadingSavesAllAcceptedRecords",
+            "ShutdownDoesNotWaitForTheDisk",
             "RecordingDoesNotWaitForAnInProgressDiskCommit");
 
         // The driver records 15,000 calls from eight threads after a first one, and exits.

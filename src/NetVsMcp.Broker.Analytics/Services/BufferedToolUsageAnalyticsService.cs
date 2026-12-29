@@ -3,7 +3,7 @@ using NetVsMcp.Contracts.Analytics;
 
 namespace NetVsMcp.Broker.Analytics;
 
-/// <summary>Queues aggregate-only telemetry; readers and shutdown drain completed calls.</summary>
+/// <summary>Queues aggregate-only telemetry; readers drain completed calls, shutdown drops the last ones.</summary>
 internal sealed class BufferedToolUsageAnalyticsService : IToolUsageAnalyticsService, IDisposable
 {
     private const int BatchSize = 1000;
@@ -99,6 +99,10 @@ internal sealed class BufferedToolUsageAnalyticsService : IToolUsageAnalyticsSer
         finally { Monitor.Exit(flushGate); }
     }
 
+    /// <summary>
+    /// Does not save the records that are still queued. The statistics need not be exact, and saving them can take
+    /// seconds, for which the next router would have to wait.
+    /// </summary>
     public void Dispose()
     {
         lock (queueGate)
@@ -107,6 +111,5 @@ internal sealed class BufferedToolUsageAnalyticsService : IToolUsageAnalyticsSer
             disposed = true;
         }
         timer.Dispose();
-        lock (flushGate) FlushSnapshot();
     }
 }

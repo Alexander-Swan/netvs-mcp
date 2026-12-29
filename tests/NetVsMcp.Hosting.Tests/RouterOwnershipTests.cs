@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using Microsoft.Extensions.DependencyInjection;
 using NetVsMcp.Broker.Services;
 using NetVsMcp.Contracts.Debugging;
 using NetVsMcp.Contracts.Protocol;
@@ -317,30 +318,53 @@ public sealed class RouterOwnershipTests
     }
 
     [Fact]
-    public async Task AHandoffDoesNotWaitUntilThePreviousRouterHasSavedItsUsage()
+    public async Task AHandoffDoesNotWaitForTheUsageStatistics()
     {
         var options = CreateOptions();
+        new BrokerSettingsStore(options.EffectiveSettingsFilePath).Update(settings =>
+            settings with { UsageAnalyticsEnabled = true, UsageAnalyticsRetentionDays = 30 });
         var mutex = "Local\\netvs-test-" + Guid.NewGuid().ToString("N");
-        using var release = new ManualResetEventSlim();
+        using var statistics = new BlockedStatistics();
         BrokerRuntime? current = null;
-        BrokerRuntime CreateWithSlowStorage()
+        BrokerRuntime CreateWithBlockedStatistics()
         {
-            current = new BrokerRuntime(options, new SessionRegistry());
-            current.Stopped += (_, _) => release.Wait();
-            return current;
+            var services = new ServiceCollection();
+            services.AddNetVsMcpBrokerCore(options);
+            services.AddSingleton<IToolUsageAnalyticsService>(statistics);
+            return current = services.BuildServiceProvider().GetRequiredService<BrokerRuntime>();
         }
-        using var previous = new ExtensionRouterHost(mutex, CreateWithSlowStorage);
+        using var previous = new ExtensionRouterHost(mutex, CreateWithBlockedStatistics);
         using var next = new ExtensionRouterHost(mutex, () => new(options, new SessionRegistry()));
         previous.Start();
-        await UntilAsync(() => previous.IsRouter);
+        await UntilAsync(() => previous.IsRouter && statistics.Entered.IsSet);
         next.Start();
         using var process = System.Diagnostics.Process.GetCurrentProcess();
 
         Assert.True(current!.HandoffRequested!(process.Id));
 
         try { await UntilAsync(() => next.IsRouter); }
-        finally { release.Set(); }
+        finally { statistics.Release.Set(); }
         Assert.False(previous.IsRouter);
+    }
+
+    /// <summary>A database that another program has locked.</summary>
+    private sealed class BlockedStatistics : IToolUsageAnalyticsService, IDisposable
+    {
+        public ManualResetEventSlim Entered { get; } = new();
+        public ManualResetEventSlim Release { get; } = new();
+        public string DatabasePath => "test";
+        public void Record(ToolUsageRecord record) { }
+        public NetVsMcp.Contracts.Analytics.ToolUsageSummaryResult Query(
+            NetVsMcp.Contracts.Analytics.ToolUsageSummaryQuery query, bool analyticsEnabled, int? retentionDays) =>
+            throw new NotSupportedException();
+        public int PruneOldBuckets(int retentionDays, DateTimeOffset? now = null)
+        {
+            Entered.Set();
+            Release.Wait();
+            return 0;
+        }
+        // The waiting cleanup may still use the events.
+        public void Dispose() => Release.Set();
     }
 
     [Fact]

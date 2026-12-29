@@ -31,7 +31,6 @@ public sealed class BrokerRuntime
     private System.Threading.Timer? _auditLogPruneTimer;
     private System.Threading.Timer? _usageAnalyticsPruneTimer;
     private volatile bool _hasSeenVisualStudioSession;
-    private readonly TaskCompletionSource<bool> _listenersStopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal BrokerRuntime(BrokerOptions options, SessionRegistry sessions)
         : this(
@@ -212,9 +211,6 @@ public sealed class BrokerRuntime
     public event EventHandler? PendingSettingsChanged;
     internal event EventHandler? Stopped;
 
-    /// <summary>Ends when <see cref="StopAsync"/> has stopped both listeners and all requests, before <see cref="Stopped"/>.</summary>
-    internal Task ListenersStopped => _listenersStopped.Task;
-
     private void UpdatePendingSetting(Func<BrokerSettings, BrokerSettings> mutate, string description)
     {
         _settingsStore.Update(mutate);
@@ -302,10 +298,12 @@ public sealed class BrokerRuntime
 
     public async Task StopAsync()
     {
-        var timers = new[] { _staleSessionSweepTimer, _vsixIdleShutdownTimer, _auditLogPruneTimer, _usageAnalyticsPruneTimer };
+        var timers = new[] { _staleSessionSweepTimer, _vsixIdleShutdownTimer, _auditLogPruneTimer };
         _staleSessionSweepTimer = null;
         _vsixIdleShutdownTimer = null;
         _auditLogPruneTimer = null;
+        // A cleanup that runs may go on: a locked database must not hold the next router back.
+        _usageAnalyticsPruneTimer?.Dispose();
         _usageAnalyticsPruneTimer = null;
         await Task.WhenAll(timers.Select(DrainTimerAsync));
 
@@ -317,7 +315,6 @@ public sealed class BrokerRuntime
             {
                 Sessions.SessionsChanged -= OnSessionsChanged;
                 Sessions.SessionConnected -= OnSessionConnected;
-                _listenersStopped.TrySetResult(true);
                 Stopped?.Invoke(this, EventArgs.Empty);
             }
         }

@@ -62,19 +62,43 @@ public sealed class BufferedAnalyticsTests
         service.Query(new(), true, null);
         Assert.Equal(2, store.Committed.Count);
         service.Record(Record());
+        service.Query(new(), true, null);
         service.Dispose(); service.Dispose();
         Assert.Equal(3, store.Committed.Count);
         Assert.Throws<ObjectDisposedException>(() => service.Record(Record()));
     }
 
     [Fact]
-    public void ShutdownDrainsAllAcceptedRecords()
+    public void ReadingSavesAllAcceptedRecords()
     {
         var store = new Store();
-        var service = new BufferedToolUsageAnalyticsService(store, flushInterval: Timeout.InfiniteTimeSpan);
+        using var service = new BufferedToolUsageAnalyticsService(store, flushInterval: Timeout.InfiniteTimeSpan);
         for (var i = 0; i < 2500; i++) service.Record(Record());
-        service.Dispose();
+        service.Query(new(), true, null);
         Assert.Equal(2500, store.Committed.Count);
+    }
+
+    [Fact]
+    public async Task ShutdownDoesNotWaitForTheDisk()
+    {
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var store = new Store { BeforeWrite = () => { entered.Set(); release.Wait(); } };
+        var service = new BufferedToolUsageAnalyticsService(store, flushInterval: Timeout.InfiniteTimeSpan);
+        service.Record(Record());
+        static Task Start(Action work) =>
+            Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var saving = Start(() => service.Query(new(), true, null));
+        bool endedWhileSaving;
+        try
+        {
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+            var ending = Start(service.Dispose);
+            endedWhileSaving = await Task.WhenAny(ending, Task.Delay(TimeSpan.FromSeconds(2))) == ending;
+        }
+        finally { release.Set(); }
+        await saving;
+        Assert.True(endedWhileSaving, "A slow disk must not hold up the router that stops.");
     }
 
     [Fact]

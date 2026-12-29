@@ -17,7 +17,7 @@ Debug uses port 5051 and the `netvs-mcp-debug-` pipe prefix; Release uses port 5
 
 ## Ownership and persistence
 
-Only the elected router writes shared settings, analytics, client configuration, and session manifests. Other VS instances use management RPC. Analytics writes retain the existing serialized service behavior; no additional process opens the database for normal product operation. Native SQLite is loaded from the extension directory without changing the VS process's DLL search path.
+Only the elected router writes shared settings, analytics, client configuration, and session manifests. Other VS instances use management RPC. Analytics writes retain the existing serialized service behavior; no additional process opens the database for normal product operation. The statistics are approximate: a router that stops does not save the calls of its last moment, so that the next router never waits for the database. Native SQLite is loaded from the extension directory without changing the VS process's DLL search path.
 
 Settings survive takeover. Live registrations are rebuilt from reconnecting extensions, including their event buffers. The endpoint may briefly disconnect during takeover. Clients should reconnect and reconcile operation state; they must not replay a mutation simply because its response was lost. Router-local caches and operation identifiers can expire on takeover.
 
