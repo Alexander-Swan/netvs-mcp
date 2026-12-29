@@ -76,6 +76,23 @@ public sealed class RouterTwoInstanceTests(RunFixture fixture) : QaSuite(fixture
         }
     });
 
+    /// <summary>Enough pipes are open for all of them, and the router still answers.</summary>
+    /// <remarks>Verified by: The number of open pipes in Windows.</remarks>
+    [QaCase("S22-C003", "Several instances can connect to the router at once", Priority.P1, Fixture.Multi)]
+    public Task SeveralInstancesCanConnectToTheRouterAtOnce() => Contract(async test =>
+    {
+        var router = new RouterSteps(test);
+
+        try
+        {
+            await router.CountTheRegistrationPipes();
+        }
+        finally
+        {
+            await router.EndAsync();
+        }
+    });
+
     /// <summary>Every numbered assertion holds and original settings/ownership are restored.</summary>
     /// <remarks>
     /// Verified by: Recorded listener/PID identities, UI screenshots, settings before/after, logs and cleanup receipt.

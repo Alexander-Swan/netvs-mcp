@@ -391,6 +391,27 @@ public sealed class RouterOwnershipTests
         finally { await runtime.StopAsync(); }
     }
 
+    [Fact]
+    public async Task SeveralRegistrationPipesAreOpenAtOnce()
+    {
+        var options = CreateOptions();
+        var runtime = new BrokerRuntime(options, new SessionRegistry());
+        await runtime.StartAsync(default);
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", options.PipeName, PipeDirection.InOut);
+            pipe.Connect(5000);
+            Assert.True(GetNamedPipeHandleState(pipe.SafePipeHandle, IntPtr.Zero, out var open, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0));
+            // With only one, instances that connect at the same moment find it busy, and .NET Framework gives up after 50 ms.
+            Assert.True(open > 6, $"{open} pipes are open.");
+        }
+        finally { await runtime.StopAsync(); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetNamedPipeHandleState(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, IntPtr state,
+        out uint instances, IntPtr collectionCount, IntPtr collectTimeout, IntPtr userName, uint userNameSize);
+
     private static BrokerOptions CreateOptions()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

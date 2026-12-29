@@ -9,6 +9,12 @@ namespace NetVsMcp.Broker.Services;
 
 internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
 {
+    /// <summary>
+    /// How many pipes wait for a client. All instances that wait for the router connect at once, and .NET Framework
+    /// gives up on a pipe that is busy for 50 ms, which one pipe at a time can exceed on a slow computer.
+    /// </summary>
+    private const int WaitingPipes = 8;
+
     private readonly BrokerOptions _options;
     private readonly SessionRegistry _sessions;
     private readonly IVsSessionConnectionMap _connections;
@@ -43,9 +49,10 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var firstPipe = CreatePipe(ToServerPipeName(_options.PipeName));
+        var pipes = CreatePipes();
         _listenerCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _listenerTask = Task.Run(() => ListenAsync(firstPipe, _listenerCancellation.Token), CancellationToken.None);
+        var token = _listenerCancellation.Token;
+        _listenerTask = Task.WhenAll(pipes.Select(pipe => Task.Run(() => ListenAsync(pipe, token), CancellationToken.None)));
         return Task.CompletedTask;
     }
 
@@ -104,9 +111,7 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
                     connected = false;
                 }
 
-                // The next pipe opens first: serving starts slowly the first time, all instances that wait for the
-                // router connect at once, and .NET Framework gives up on a pipe that is busy for 50 ms. Without
-                // another pipe, the name would also be gone for a moment when this one closes.
+                // The next pipe opens first: serving starts slowly the first time, and the other pipes may be in use.
                 var pipe = pending;
                 pending = cancellationToken.IsCancellationRequested ? null : CreatePipe(pipeName);
                 if (connected)
@@ -121,6 +126,22 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         finally { pending?.Dispose(); }
+    }
+
+    private List<NamedPipeServerStream> CreatePipes()
+    {
+        var pipeName = ToServerPipeName(_options.PipeName);
+        var pipes = new List<NamedPipeServerStream>();
+        try
+        {
+            while (pipes.Count < WaitingPipes) pipes.Add(CreatePipe(pipeName));
+            return pipes;
+        }
+        catch
+        {
+            foreach (var pipe in pipes) pipe.Dispose();
+            throw;
+        }
     }
 
     private static NamedPipeServerStream CreatePipe(string pipeName)

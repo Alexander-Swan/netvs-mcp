@@ -2,7 +2,7 @@
 
 Router handoff/shutdown, concurrency, recovery and long-running growth.
 
-9 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+10 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ Router handoff/shutdown, concurrency, recovery and long-running growth.
 | [S22-008](#s22-008--isolated-legacy-upgrade-cleanup-preserves-unrelated-configuration) | Isolated legacy upgrade cleanup preserves unrelated configuration | P1 | reliability | FX-MULTI |
 | [S22-C001](#s22-c001--handoff-while-the-usage-statistics-cannot-be-saved) | Handoff while the usage statistics cannot be saved | P1 | reliability | FX-MULTI |
 | [S22-C002](#s22-c002--registration-goes-on-after-dropped-connections) | Registration goes on after dropped connections | P1 | reliability | FX-MULTI |
+| [S22-C003](#s22-c003--several-instances-can-connect-to-the-router-at-once) | Several instances can connect to the router at once | P1 | reliability | FX-MULTI |
 
 ### S22-001 — Sequential and 80 overlapping master transfers
 
@@ -236,3 +237,24 @@ Router handoff/shutdown, concurrency, recovery and long-running growth.
 **Expected result**: The router still answers on the pipe, and the role moves.
 
 **Independent oracle**: The registration pipe itself, and the owner of the port in Windows.
+
+### S22-C003 — Several instances can connect to the router at once
+
+| Field | Value |
+|---|---|
+| Area | Performance and reliability |
+| Priority | P1 |
+| Type | reliability |
+| Endpoint | /mcp |
+| Fixture | FX-MULTI |
+| Languages / cultures | csharp |
+| Execution | script |
+
+**Procedure**
+
+1. Connect to the registration pipe of the router. Read from Windows how many pipes of this name are open.
+2. Ask the router over the same pipe which process it is.
+
+**Expected result**: More than six pipes are open, so six more instances can connect at once, and the router still answers.
+
+**Independent oracle**: The number of open pipes in Windows.

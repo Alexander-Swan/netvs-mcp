@@ -297,6 +297,28 @@ internal sealed class RouterSteps(ContractSteps test)
             $"The router still answers on the pipe after {Threads * ConnectionsPerThread} dropped connections.");
     }
 
+    // --- S22-C003
+
+    /// <summary>
+    /// Counts the open registration pipes. With only one, instances that find the router at the same moment get in
+    /// each other's way.
+    /// </summary>
+    public async Task CountTheRegistrationPipes()
+    {
+        const int Instances = 6;
+
+        await RequireListener(MainId);
+
+        using (var pipe = new System.IO.Pipes.NamedPipeClientStream(".", test.Run.Settings.PipeName))
+        {
+            pipe.Connect(TimeSpan.FromSeconds(10));
+            var open = NativePipes.CountInstances(pipe);
+            test.Check(open > Instances, $"{Instances} more instances can connect at once: {open} pipes are open.");
+        }
+
+        test.Check(await RouterProcessAsync() == MainId, "The router still answers on the pipe.");
+    }
+
     // --- S22-006
 
     /// <summary>
