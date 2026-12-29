@@ -4,7 +4,7 @@ namespace NetVsMcp.E2E.Infrastructure.Scenarios;
 
 /// <summary>
 /// The repository's own unit tests and drivers, for cases that need a fault or a size no live call can produce.
-/// The unit tests have to be built in Debug before the run.
+/// The first case that needs the unit tests builds them, so that no older build is tested.
 /// </summary>
 internal static class UnitTests
 {
@@ -13,6 +13,8 @@ internal static class UnitTests
     public const string Vsix = "NetVsMcp.Vsix.Tests";
 
     private const string CultureVariable = "NETVSMCP_TEST_CULTURE";
+
+    private static readonly Lazy<Task> Built = new(BuildUnitTestsAsync);
 
     /// <summary>Runs a test class. Every named test has to have run and passed.</summary>
     public static async Task Passed(ContractSteps test, string project, string testClass, params string[] names)
@@ -93,12 +95,39 @@ internal static class UnitTests
         return Directory.EnumerateDirectories(Path.Combine(output, "bin", name)).Single();
     }
 
+    /// <summary>One project after the other: they share the projects in <c>src</c>.</summary>
+    private static async Task BuildUnitTestsAsync()
+    {
+        foreach (var project in (string[])[Broker, Hosting, Vsix])
+        {
+            var build = await ProcessRunner.RunAsync(
+                "dotnet",
+                [
+                    "build",
+                    Path.Combine(RunSettings.Repository, "tests", project),
+                    "-c",
+                    "Debug",
+                    "-v",
+                    "q",
+                    "-nologo"
+                ],
+                timeout: TimeSpan.FromMinutes(10));
+
+            if (build.ExitCode != 0)
+            {
+                throw new BlockedException($"{project} did not build: {build.Output}");
+            }
+        }
+    }
+
     private static async Task<(string Name, string Outcome)[]> RunAsync(
         ContractSteps test,
         string project,
         string? testClass = null,
         string? culture = null)
     {
+        await Built.Value;
+
         var folder =
             test.Run.Evidence.PathOf($"unit/{test.Id}-{DateTime.UtcNow:HHmmssfff}-{project}-{culture}".TrimEnd('-'));
 
@@ -123,7 +152,7 @@ internal static class UnitTests
 
         if (!File.Exists(file))
         {
-            throw new BlockedException($"{project} has no test result; build it in Debug first. {result.Output}");
+            throw new BlockedException($"{project} has no test result: {result.Output}");
         }
 
         return [.. SharedFile.LoadXml(file).Descendants()
