@@ -5,5 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>QaHelper</AssemblyName>
+    <!-- Visual Studio turns on .NET counters when it attaches. Their thread once crashed the program after a detach. -->
+    <EventSourceSupport>false</EventSourceSupport>
   </PropertyGroup>
 </Project>
