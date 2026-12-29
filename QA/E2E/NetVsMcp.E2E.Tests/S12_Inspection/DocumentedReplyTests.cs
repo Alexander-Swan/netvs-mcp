@@ -3,12 +3,12 @@ using static NetVsMcp.E2E.Infrastructure.Steps.ContractSteps;
 
 namespace NetVsMcp.E2E.Tests.S12_Inspection;
 
-/// <summary>Replies as docs/compact-debugger-output.md describes them. In the contract solution.</summary>
+/// <summary>The form of the debugger replies. In the contract solution.</summary>
 public sealed class DocumentedReplyTests(RunFixture fixture) : InspectionSuite(fixture)
 {
-    [QaCase("S12-C022", "Expansion: members come directly, a part of them with its continuation", Priority.P1,
+    [QaCase("S12-C022", "Expansion: the reply has the tree of members, its next offset and context", Priority.P1,
         Fixture.Contracts, Tools = "debug_expand")]
-    public Task MembersComeDirectly() => Contract(async test =>
+    public Task TheReplyHasTheTreeOfMembers() => Contract(async test =>
     {
         var program = await Pause(test);
 
@@ -23,24 +23,32 @@ public sealed class DocumentedReplyTests(RunFixture fixture) : InspectionSuite(f
                     stackFrame: program.Caller,
                     includeContext: includeContext).Arguments)).Json;
 
+        static object? Root(object? reply) => reply.Get("expansion").Get("root");
+
+        static string Members(object? reply) => string.Join(
+            ", ",
+            Root(reply).Items("children").Select(child => $"{child.GetString("name")}={child.GetString("value")}"));
+
         var all = await Expand(maxChildren: 10);
 
         test.Check(
-            Shows(all.Get("[0]"), "11") && Shows(all.Get("[1]"), "22") && Shows(all.Get("[2]"), "33"),
-            "The members are not the reply itself: " + Json.Write(all));
+            Members(all) == "[0]=11, [1]=22, [2]=33" && Root(all).GetInteger("nextOffset") is null,
+            "The tree does not have exactly the three members: " + Json.Write(all));
 
         var part = await Expand(maxChildren: 1);
 
         test.Check(
-            Shows(part.Get("$value").Get("[0]"), "11")
-                && part.Get("$expansion").Items("continuations").Any(item => item.GetInteger("nextOffset") == 1),
-            "A part of the members has no $value and $expansion: " + Json.Write(part));
+            Members(part) == "[0]=11"
+                && Root(part).GetInteger("nextOffset") == 1
+                && Root(part).GetString("truncationReason") == "childLimit",
+            "A part of the members does not say where it goes on: " + Json.Write(part));
 
         var withContext = await Expand(maxChildren: 10, includeContext: true);
 
         test.Check(
-            Shows(withContext.Get("$value").Get("[0]"), "11") && withContext.Get("$context") is not null,
-            "The requested context does not come as $value and $context: " + Json.Write(withContext));
+            Members(withContext) == "[0]=11, [1]=22, [2]=33"
+                && withContext.Get("context").GetInteger("frameIndex") == program.Caller,
+            "The requested context does not come with the tree: " + Json.Write(withContext));
     });
 
     [QaCase("S12-C023", "Stops: a location has the column of the statement", Priority.P2, Fixture.Contracts,

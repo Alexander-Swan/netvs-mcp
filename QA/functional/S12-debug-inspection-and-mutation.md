@@ -43,7 +43,7 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 | [S12-014](#s12-014--hot-reload-changes-a-method-that-has-run-before) | Hot Reload changes a method that has run before | P1 | positive | FX-CONSOLE |
 | [S12-015](#s12-015--expansion-pages-cut-by-their-time-budget-skip-no-element) | Expansion pages cut by their time budget skip no element | P1 | positive | FX-CONSOLE |
 | [S12-016](#s12-016--hot-reload-reports-a-change-that-visual-studio-rejects) | Hot Reload reports a change that Visual Studio rejects | P1 | negative | FX-CONSOLE |
-| [S12-C022](#s12-c022--expansion-members-come-directly-a-part-of-them-with-its-continuation) | Expansion: members come directly, a part of them with its continuation | P1 | positive | FX-CONTRACTS |
+| [S12-C022](#s12-c022--expansion-the-reply-has-the-tree-of-members-its-next-offset-and-context) | Expansion: the reply has the tree of members, its next offset and context | P1 | positive | FX-CONTRACTS |
 | [S12-C023](#s12-c023--stops-a-location-has-the-column-of-the-statement) | Stops: a location has the column of the statement | P2 | positive | FX-CONTRACTS |
 
 ### S12-001 — Call stack, locals and frame selection
@@ -1108,7 +1108,7 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 
 **Expected result**: The apply fails with `dialog_blocked` and names the dialog that Visual Studio opened; `dialog_list` lists the same dialog.
 
-### S12-C022 — Expansion: members come directly, a part of them with its continuation
+### S12-C022 — Expansion: the reply has the tree of members, its next offset and context
 
 | Field | Value |
 |---|---|
@@ -1125,7 +1125,7 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 
 1. Expand a list of three in a paused program: completely, with `maxChildren: 1` and with its context.
 
-**Expected result**: The complete reply is the members themselves. A part comes as `$value` with a continuation in `$expansion`, and the context as `$context`.
+**Expected result**: The members are in the tree under `expansion.root`. A part has a `nextOffset` and the reason `childLimit`, and the requested context comes as `context`.
 
 ### S12-C023 — Stops: a location has the column of the statement
 

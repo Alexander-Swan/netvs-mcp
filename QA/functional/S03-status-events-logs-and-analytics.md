@@ -10,7 +10,7 @@ Status/snapshot reads, event cursors, logs and usage counters.
 | [S03-004](#s03-004--logs-with-level-filter) | Logs with level filter | P1 | positive | FX-CONSOLE |
 | [S03-005](#s03-005--usage-summary-groupings) | Usage summary groupings | P1 | positive | FX-CONSOLE |
 | [S03-C001](#s03-c001--automation-capability-discovery-and-coherent-snapshot-watermark) | Automation: capability discovery and coherent snapshot watermark | P0 | positive | FX-CONTRACTS |
-| [S03-C002](#s03-c002--replies-no-success-and-value-wrapper-around-a-result) | Replies: no success and value wrapper around a result | P2 | positive | FX-CONTRACTS |
+| [S03-C002](#s03-c002--replies-solution-and-task-tools-name-their-success-and-value) | Replies: solution and task tools name their success and value | P2 | positive | FX-CONTRACTS |
 | [S03-C003](#s03-c003--usage-summary-the-reply-repeats-its-filters) | Usage summary: the reply repeats its filters | P2 | positive | FX-CONSOLE |
 
 ### S03-001 — Status and context snapshot
@@ -108,7 +108,7 @@ Status/snapshot reads, event cursors, logs and usage counters.
 
 **Cleanup**: The suite always removes its owned points/watches/previews, discards its buffers, restores fixture bytes, verifies design mode and restores the original prepared solution. A cleanup failure fails the case.
 
-### S03-C002 — Replies: no success and value wrapper around a result
+### S03-C002 — Replies: solution and task tools name their success and value
 
 | Field | Value |
 |---|---|
@@ -125,7 +125,7 @@ Status/snapshot reads, event cursors, logs and usage counters.
 
 1. Call `startup_project_set`, `task_list_add`, `solution_close` and `solution_open`.
 
-**Expected result**: Each call works, and no reply on `/mcp` has a `success` field around its result.
+**Expected result**: Each call works, and each reply has `success: true` and its result in `value`.
 
 ### S03-C003 — Usage summary: the reply repeats its filters
 

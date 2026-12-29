@@ -25,7 +25,7 @@ Open/read/list, outline, symbols, definitions, references, call hierarchy, searc
 | [S05-C004](#s05-c004--documents-a-limited-search-with-a-line-anchor-reports-the-matches-it-left-out) | Documents: a limited search with a line anchor reports the matches it left out | P1 | positive | FX-CONTRACTS |
 | [S05-C005](#s05-c005--documents-a-limited-search-keeps-its-matches-whatever-the-next-file-holds) | Documents: a limited search keeps its matches whatever the next file holds | P1 | positive | FX-CONTRACTS |
 | [S05-C006](#s05-c006--documents-a-folder-that-cannot-be-read-does-not-end-the-search) | Documents: a folder that cannot be read does not end the search | P1 | positive | FX-CONTRACTS |
-| [S05-C007](#s05-c007--document-symbols-each-has-a-name-and-a-solution-relative-path) | Document symbols: each has a name and a solution-relative path | P2 | positive | FX-CONSOLE |
+| [S05-C007](#s05-c007--document-symbols-each-has-a-name-a-kind-and-a-full-path) | Document symbols: each has a name, a kind and a full path | P2 | positive | FX-CONSOLE |
 
 ### S05-001 — Open, list, activate, read and close a document
 
@@ -451,7 +451,7 @@ Open/read/list, outline, symbols, definitions, references, call hierarchy, searc
 
 **Expected result**: The call works and returns the match it could read.
 
-### S05-C007 — Document symbols: each has a name and a solution-relative path
+### S05-C007 — Document symbols: each has a name, a kind and a full path
 
 | Field | Value |
 |---|---|
@@ -468,4 +468,4 @@ Open/read/list, outline, symbols, definitions, references, call hierarchy, searc
 
 1. List the symbols of a program that has anonymous types.
 
-**Expected result**: Each symbol has a name, a kind and a solution-relative `path:line:column`.
+**Expected result**: Each symbol has a name, a kind and its full `path:line:column`.
