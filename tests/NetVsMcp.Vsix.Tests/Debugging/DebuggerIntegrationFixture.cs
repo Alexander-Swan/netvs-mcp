@@ -25,6 +25,7 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
     private string filter = string.Empty;
     internal readonly Breakpoint2 Target;
     internal int ProcessId = 123;
+    internal string Language = "C#";
     internal int TargetLine = 2;
     internal bool TargetEnabled = true;
     internal string SolutionPath = @"C:\Fixture\Fixture.sln";
@@ -80,11 +81,14 @@ internal sealed class DebuggerIntegrationFixture : IDisposable
             "GetEnumerator" => (mode == dbgDebugMode.dbgDesignMode ? Array.Empty<Process>() : new[] { process }).GetEnumerator(),
             _ => throw new NotSupportedException(call.MethodName)
         });
+        var frame = Proxy<StackFrame>.Create(call =>
+            call.MethodName == "get_Language" ? Language : throw new NotSupportedException(call.MethodName));
         var debugger = Proxy<Debugger>.Create(call => call.MethodName switch
         {
             "get_CurrentMode" => mode,
             "get_CurrentProcess" => process,
             "get_DebuggedProcesses" => processes,
+            "get_CurrentStackFrame" => frame,
             "get_CurrentThread" => throw new COMException("Optional current source is unavailable"),
             "get_Breakpoints" => all,
             "get_AllBreakpointsLastHit" => Collection(new[] { (Breakpoint)Target }),
