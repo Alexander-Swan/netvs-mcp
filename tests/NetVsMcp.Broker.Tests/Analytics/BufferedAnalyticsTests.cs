@@ -17,13 +17,16 @@ public sealed class BufferedAnalyticsTests
         var store = new Store { BeforeWrite = () => { entered.Set(); release.Wait(); } };
         using var service = new BufferedToolUsageAnalyticsService(store, flushInterval: Timeout.InfiniteTimeSpan);
         service.Record(Record());
-        var read = Task.Run(() => service.Query(new(), true, null));
+        // Threads of their own: on a slow computer, other tests can keep those of the pool busy for seconds.
+        static Task Start(Action work) =>
+            Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var read = Start(() => service.Query(new(), true, null));
         Task? recording = null;
         bool acceptedBeforeRelease;
         try
         {
             Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
-            recording = Task.Run(() => service.Record(Record()));
+            recording = Start(() => service.Record(Record()));
             acceptedBeforeRelease = await Task.WhenAny(recording, Task.Delay(1000)) == recording;
         }
         finally { release.Set(); }
