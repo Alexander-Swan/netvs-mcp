@@ -30,7 +30,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "window_activate", Title = "Window Activate", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Activates a Visual Studio window in a routed session.")]
+    [Description("Activates a Visual Studio window in a routed session. Returns its caption, kind and objectKind.")]
     public Task<ToolResponse<WindowActivateResult>> WindowActivate(
         string? caption = null,
         string? objectKind = null,
@@ -60,7 +60,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "toolwindow_show", Title = "Toolwindow Show", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Shows a Visual Studio tool window in a routed session. Pass caption or objectKind; there is no toolWindow argument.")]
+    [Description("Shows a Visual Studio tool window in a routed session and returns its caption, kind and objectKind. Pass caption or objectKind; there is no toolWindow argument.")]
     public Task<ToolResponse<ToolWindowResult>> ToolwindowShow(
         [Description("Visible tool window caption, for example Error List. Required when objectKind is omitted.")]
         string? caption = null,
@@ -86,7 +86,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "toolwindow_hide", Title = "Toolwindow Hide", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Hides a Visual Studio tool window in a routed session. Pass caption or objectKind; there is no toolWindow argument.")]
+    [Description("Hides a Visual Studio tool window in a routed session and returns its caption, kind and objectKind. Pass caption or objectKind; there is no toolWindow argument.")]
     public Task<ToolResponse<ToolWindowResult>> ToolwindowHide(
         [Description("Visible tool window caption, for example Error List. Required when objectKind is omitted.")]
         string? caption = null,

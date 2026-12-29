@@ -105,7 +105,7 @@ Session listing/selection, explicit routes, ambiguity, launch and close of owned
 |---|---|---|---|
 | 1 | `vs_launch_instance` | `{"experimental": true, "timeoutSeconds": 180}` | returns the owned sessionId as a string — capture: ownedLaunchSessionId |
 | 2 | `vs_list_sessions` | — | new session registered; the owned test session is still there |
-| 3 | `vs_close_instance` | `{"sessionId": "${ownedLaunchSessionId}", "timeoutSeconds": 60}` | exitObserved true; only the launched instance exits |
+| 3 | `vs_close_instance` | `{"sessionId": "${ownedLaunchSessionId}", "timeoutSeconds": 60}` | closed; only the launched instance exits |
 | 4 | `vs_list_sessions` | — | the launched session is gone; the owned test session remains |
 
 **Expected result**: Only the launched instance closes; pre-existing sessions stay.

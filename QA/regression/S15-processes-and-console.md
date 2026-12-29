@@ -66,7 +66,7 @@ Local/debugged processes, attach/detach/terminate, console I/O.
 | 1 | `process_list_local` | — | no process named QaHelper: a name lookup can only find the case's own |
 | 2 | fixture action | — | start a fresh QaHelper (QaHelper/bin/Debug/net10.0/QaHelper.exe, working folder QaHelper/) with its own console window: Start-Process without redirection, never from a redirected shell, so stdin stays open and it keeps running. Wait for its `start` record in QaHelper/oracle-helper-<pid>.jsonl; save the pid as ${helperPid} and the process start time as ${helperStart} |
 | 3 | `process_list_local` | — | exactly one process named QaHelper: id ${helperPid} |
-| 4 | `console_send` | `{"text": "reg029\n", "target": "${helperPid}"}` | success; backend=windows-console |
+| 4 | `console_send` | `{"text": "reg029\n", "target": "${helperPid}"}` | true |
 | 5 | fixture action | — | wait (max 5 s) for {"kind":"input","line":"reg029"} in QaHelper/oracle-helper-${helperPid}.jsonl |
 | 6 | `console_send` | `{"text": "exit\n", "target": "${helperPid}"}` | success |
 | 7 | fixture action | — | the helper's `exit` record is written and pid ${helperPid} has ended |

@@ -29,7 +29,7 @@ public sealed class GuideDisclosureTests
     {
         var catalog = new BestPracticeGuideCatalog();
         var surfacer = new BestPracticeGuideSurfacer(catalog);
-        surfacer.AppendGuideIfFirstUse("client-a", "netvs_get_best_practices", Result(catalog.Read("debug-visual-studio", null)));
+        surfacer.AppendGuideIfFirstUse("client-a", "netvs_get_best_practices", Result(catalog.Read("debug-visual-studio", null).Value!));
         var debug = Result(new { success = true });
         surfacer.AppendGuideIfFirstUse("client-a", "debug_status", debug);
         Assert.Single(debug.Content);
@@ -65,7 +65,7 @@ public sealed class GuideDisclosureTests
         var catalog = new BestPracticeGuideCatalog();
         var surfacer = new BestPracticeGuideSurfacer(catalog);
         var response = file is null ? catalog.Read(null, null) : catalog.Read("debug-visual-studio", file);
-        surfacer.AppendGuideIfFirstUse("client", "netvs_get_best_practices", Result(response));
+        surfacer.AppendGuideIfFirstUse("client", "netvs_get_best_practices", Result((object?)response.Value ?? new { error = response.Message }));
         var tool = Result(new { success = true });
         surfacer.AppendGuideIfFirstUse("client", "debug_status", tool);
         Assert.Equal(2, tool.Content.Count);

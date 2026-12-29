@@ -164,7 +164,7 @@ internal sealed class CaseCleanup(LiveRun run)
         if (Client.TaskAdded)
         {
             // Removing one moves those after it, so the last goes first.
-            foreach (var task in (await Client.ReadAsync(new TaskListGet(includeUserTasks: true))).Items("items")
+            foreach (var task in (await Client.ReadAsync(new TaskListGet(includeUserTasks: true))).Items()
                 .Where(item => item.IsTrue("isUserTask"))
                 .OrderByDescending(item => item.GetInteger("index"))
                 .ToArray())

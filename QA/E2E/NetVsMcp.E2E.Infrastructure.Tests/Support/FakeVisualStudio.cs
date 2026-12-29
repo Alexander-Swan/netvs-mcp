@@ -51,7 +51,7 @@ internal sealed class FakeVisualStudio : IAsyncDisposable
         Answer("session_automation_control", """{"paused":false}""");
         Answer("debug_get_mode", "\"dbgDesignMode\"");
         Answer("breakpoint_group_list", "{}");
-        Answer("task_list_get", """{"items":[]}""");
+        Answer("task_list_get", "[]");
         Answer("startup_project_get", "\"QaConsole\"");
         Answer("build_configuration_get", """{"configuration":"Debug"}""");
         Answer("document_read", """{"text":""}""");

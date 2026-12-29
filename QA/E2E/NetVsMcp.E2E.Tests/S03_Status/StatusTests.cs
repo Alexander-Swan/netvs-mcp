@@ -38,7 +38,7 @@ public sealed class StatusTests(RunFixture fixture) : QaSuite(fixture)
                 "ok",
                 "..isRunning == true",
                 "..version exists",
-                "value.sessions.*.session.sessionId == ${run.sessionId}",
+                "sessions.*.session.sessionId == ${run.sessionId}",
                 "..sessions ~ QaFull.slnx"
             ]);
 

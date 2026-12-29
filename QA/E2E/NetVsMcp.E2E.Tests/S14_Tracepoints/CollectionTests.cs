@@ -178,7 +178,7 @@ public sealed class CollectionTests(RunFixture fixture) : QaSuite(fixture)
 
         await test.Call(
             new SolutionClose(),
-            check: ["ok", "..isOpen == false"]);
+            check: ["ok", "$ == closed"]);
 
         await test.Call(
             new SolutionOpen("${fx.solutionPath}"),

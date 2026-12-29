@@ -60,9 +60,9 @@ internal sealed class BestPracticeGuideSurfacer
             {
                 using var document = JsonDocument.Parse(block.Text);
                 var root = document.RootElement;
-                if (!root.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True ||
-                    !root.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.Object ||
-                    !value.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Object ||
+                // The host has already taken the success/value envelope off.
+                if (root.ValueKind != JsonValueKind.Object ||
+                    !root.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Object ||
                     !content.TryGetProperty("guide", out var guide) || guide.ValueKind != JsonValueKind.String ||
                     !content.TryGetProperty("file", out var file) || file.ValueKind != JsonValueKind.String) continue;
                 var name = guide.GetString();

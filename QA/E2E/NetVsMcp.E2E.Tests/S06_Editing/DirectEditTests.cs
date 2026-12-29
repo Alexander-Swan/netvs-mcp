@@ -45,7 +45,7 @@ public sealed class DirectEditTests(RunFixture fixture) : QaSuite(fixture)
         await test.Call(
             new DocumentWrite("${run.root}/Scratch.cs", "class A {}\n", createIfMissing: true),
             expect: "created unsaved",
-            check: ["ok", "..isSaved == false", "..path ~ Scratch.cs"]);
+            check: ["ok", "saved == false", "..path ~ Scratch.cs"]);
 
         await test.Call(
             new EditorInsert("${run.root}/Scratch.cs", line: 1, column: 1, "// head\n"),
@@ -60,7 +60,7 @@ public sealed class DirectEditTests(RunFixture fixture) : QaSuite(fixture)
         await test.Call(
             new DocumentSave("${run.root}/Scratch.cs"),
             expect: "saved",
-            check: ["ok", "..isSaved == true"]);
+            check: ["ok", "saved == true"]);
     });
 
     /// <summary>Selection round-trips.</summary>

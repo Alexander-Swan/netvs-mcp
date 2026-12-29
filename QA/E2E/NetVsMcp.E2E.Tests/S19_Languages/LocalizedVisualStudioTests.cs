@@ -24,12 +24,12 @@ public sealed class LocalizedVisualStudioTests(RunFixture fixture) : QaSuite(fix
         await test.Call(
             new WindowActivate("Solution Explorer"),
             expect: "localized Solution Explorer",
-            check: ["ok", "..window.isActive == true"]);
+            check: ["ok", "caption exists"]);
 
         await test.Call(
             new ToolwindowShow("Error List"),
             expect: "localized Error List",
-            check: ["ok", "..window.isVisible == true"]);
+            check: ["ok", "caption exists"]);
     });
 
     /// <summary>

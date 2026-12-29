@@ -88,8 +88,8 @@ public sealed class RefactoringTests(RunFixture fixture) : QaSuite(fixture)
             check:
             [
                 "ok",
-                "..cleanup.success == true",
-                "..cleanup.supported == true",
+                "cleanup.command == Edit.FormatDocument, Edit.RemoveAndSort",
+                "cleanup.importsOrganized == true",
                 @"$text =~ (?i)Edit\.FormatDocument|command"
             ]);
 
@@ -110,7 +110,7 @@ public sealed class RefactoringTests(RunFixture fixture) : QaSuite(fixture)
         await test.Call(
             new DocumentCleanup("${fx.messyFile}", saveAfterCleanup: false),
             expect: "reports the command actually executed; a second formatting pass is idempotent",
-            check: ["ok", "..supported == true"]);
+            check: ["ok", "command == Edit.FormatDocument"]);
 
         await test.Call(
             new DocumentRead("${fx.messyFile}"),

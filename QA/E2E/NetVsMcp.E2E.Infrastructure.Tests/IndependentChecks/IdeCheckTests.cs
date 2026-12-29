@@ -44,7 +44,7 @@ public sealed class IdeCheckTests : IndependentCheckRun
     [Fact]
     public async Task AWindowChangeShowsInTheWindowList()
     {
-        Studio.Answer("window_activate", """{"window":{"caption":"Output","isActive":true}}""");
+        Studio.Answer("window_activate", """{"caption":"Output","kind":"Tool"}""");
         Studio.Answer("window_list", """[{"caption":"Output","isActive":true}]""");
         await Accepts(test => Ok(test, "window_activate"), typeof(WindowStatesCheck));
         // The compact list leaves out isActive when it is false.
@@ -56,7 +56,7 @@ public sealed class IdeCheckTests : IndependentCheckRun
     public async Task ARemovedTaskIsGone()
     {
         static string Items(params string[] tasks) =>
-            Json.Write(new { items = tasks.Select(description => new { description }) });
+            Json.Write(tasks.Select(description => new { description }));
 
         async Task Steps(TestCase test)
         {

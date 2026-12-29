@@ -464,7 +464,7 @@ internal sealed partial class SessionsToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "execute_command", Title = "Execute Visual Studio Command", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Executes a Visual Studio command in a routed session.")]
+    [Description("Executes a Visual Studio command in a routed session. Returns true.")]
     public Task<ToolResponse<ExecuteCommandResult>> ExecuteCommand(
         string commandName,
         string? arguments = null,

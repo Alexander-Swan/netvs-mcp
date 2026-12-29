@@ -199,8 +199,8 @@ public sealed class FileDrainTests(RunFixture fixture) : QaSuite(fixture)
 
         await test.Call(
             new VsCloseInstance(timeoutSeconds: 10, sessionId: "${ownedSessionId}"),
-            expect: "exited, or closePending while Visual Studio asks whether to stop debugging",
-            check: ["ok", "..outcome =~ ^(exited|closePending)$"]);
+            expect: "closed, or closePending while Visual Studio asks whether to stop debugging",
+            check: ["ok", "$text =~ closed|closePending"]);
 
         await test.Step(
             "answer the owned instance's stop-debugging prompt with its first button (Yes) through dialog_list and "

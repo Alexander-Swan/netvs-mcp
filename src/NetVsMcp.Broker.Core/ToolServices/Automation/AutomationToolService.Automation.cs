@@ -23,7 +23,7 @@ internal sealed partial class AutomationToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "console_send", Title = "Console Send", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Sends input to a live console debuggee with an available VSIX console backend. Each \\n, \\r or \\r\\n in text presses Enter once. Start a console debuggee first, call console_get_info to discover its target, then pass that target here. A desktop GUI debuggee without a console cannot receive console input.")]
+    [Description("Sends input to a live console debuggee with an available VSIX console backend. Each \\n, \\r or \\r\\n in text presses Enter once. Start a console debuggee first, call console_get_info to discover its target, then pass that target here. A desktop GUI debuggee without a console cannot receive console input. Returns true.")]
     public Task<ToolResponse<AutomationResult>> ConsoleSend(string text, string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default) =>
         DispatchAutomation("console_send", target, null, null, text, null, null, null, null, timeoutMilliseconds, sessionId, solutionName, solutionPath, static (connection, request, ct) => connection.ConsoleSendAsync(request, ct), cancellationToken);
 

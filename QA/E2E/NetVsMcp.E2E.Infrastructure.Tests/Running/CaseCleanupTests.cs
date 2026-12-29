@@ -158,7 +158,7 @@ public sealed class CaseCleanupTests : OfflineRun
         Studio.Answer("watch_remove", "true");
         Studio.Answer("build_configuration_set", "true");
         Studio.Answer("build_configuration_get", """{"configuration":"Release"}""");
-        Studio.Answer("task_list_get", """{"items":[{"index":1,"isUserTask":true},{"index":4,"isUserTask":true}]}""");
+        Studio.Answer("task_list_get", """[{"index":1,"isUserTask":true},{"index":4,"isUserTask":true}]""");
 
         Assert.Null(await RunCaseAsync(async test =>
         {

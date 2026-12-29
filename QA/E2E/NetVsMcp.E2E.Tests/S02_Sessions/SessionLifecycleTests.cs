@@ -30,8 +30,8 @@ public sealed class SessionLifecycleTests(RunFixture fixture) : QaSuite(fixture)
 
         await test.Call(
             new VsCloseInstance(timeoutSeconds: 60, sessionId: "${ownedLaunchSessionId}"),
-            expect: "exitObserved true; only the launched instance exits",
-            check: ["ok", "..exitObserved == true", "..outcome == exited"]);
+            expect: "closed; only the launched instance exits",
+            check: ["ok", "$ == closed"]);
 
         await test.Call(
             new VsListSessions(),

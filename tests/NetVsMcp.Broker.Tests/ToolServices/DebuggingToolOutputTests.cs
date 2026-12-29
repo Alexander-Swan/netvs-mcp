@@ -233,6 +233,146 @@ public sealed class DebuggingToolOutputTests
         NetVsMcp.Broker.Core.ToolServices.Projects.ProjectsToolService.IsLikelyTestProject(name, $"C:/repo/Tests/{name}/{name}.csproj"));
 
     [Fact]
+    public void ToolsWithoutAProjectionLoseOnlyTheirWrapper()
+    {
+        var (node, _) = Output("solution_info", new { success = true, supported = true, path = "C:/App/App.slnx", isOpen = false,
+            cleanup = new { success = true } }, "C:/App/App.slnx");
+        Assert.Equal(["supported", "path", "isOpen", "cleanup"], node!.AsObject().Select(member => member.Key));
+        Assert.Equal("C:/App/App.slnx", node["path"]!.GetValue<string>());
+
+        var (failed, result) = Output("nuget_install", new { success = false, message = "Not found." });
+        Assert.True(result.IsError);
+        Assert.Equal("Not found.", failed!["error"]!.GetValue<string>());
+
+        var (web, _) = Output("web_status", new { success = true });
+        Assert.True(web!["value"]!["success"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData("task_list_add", "added")]
+    [InlineData("task_list_remove", "removed")]
+    [InlineData("task_list_set_checked", "updated")]
+    public void AChangedTaskIsOneWord(string tool, string word)
+    {
+        var (node, _) = Output(tool, new TaskListMutationResult(true, "Done."));
+        Assert.Equal(word, node!.GetValue<string>());
+
+        var (failed, result) = Output(tool, new TaskListMutationResult(false, "No editable user task item was found at index 9."));
+        Assert.True(result.IsError);
+        Assert.Equal("No editable user task item was found at index 9.", failed!["error"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void AClosedSolutionIsOneWord()
+    {
+        var (closed, _) = Output("solution_close", new { isOpen = false, projectCount = 0 });
+        Assert.Equal("closed", closed!.GetValue<string>());
+
+        var (open, _) = Output("solution_close", new { isOpen = true, projectCount = 2 });
+        Assert.True(open!["isOpen"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void AnOpenedSolutionDoesNotSayThatItIsOpen()
+    {
+        var solution = new { name = "App", path = "C:/App/App.slnx", isOpen = true, projectCount = 2 };
+
+        foreach (var tool in new[] { "solution_open", "solution_info" })
+        {
+            var (opened, _) = Output(tool, solution);
+            Assert.Equal(["name", "path", "projectCount"], opened!.AsObject().Select(member => member.Key));
+        }
+
+        var (none, _) = Output("solution_info", new { isOpen = false, projectCount = 0 });
+        Assert.Equal("no solution open", none!.GetValue<string>());
+
+        var (unsaved, _) = Output("solution_info", new { isOpen = false, projectCount = 1 });
+        Assert.Equal(1, unsaved!["projectCount"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void TasksAreAPlainArray()
+    {
+        var (tasks, _) = Output("task_list_get", new { items = new[] { new { index = 1, description = "Check" } } });
+        Assert.Equal(1, Assert.Single(tasks!.AsArray())!["index"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void AClosedInstanceIsOneWordAndAPendingCloseKeepsItsReason()
+    {
+        var (closed, _) = Output("vs_close_instance", new VsCloseInstanceResult(7, "exited", true));
+        Assert.Equal("closed", closed!.GetValue<string>());
+
+        var (pending, _) = Output("vs_close_instance", new VsCloseInstanceResult(7, "closePending", false, "Inspect save dialogs."));
+        Assert.Equal("closePending", pending!["outcome"]!.GetValue<string>());
+        Assert.Equal("Inspect save dialogs.", pending["message"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void AnExecutedCommandIsJustTrueAndAFailedOneKeepsItsReason()
+    {
+        var (executed, _) = Output("execute_command", new ExecuteCommandResult(true, "File.SaveAll", null, "Command executed."));
+        Assert.True(executed!.GetValue<bool>());
+
+        var (failed, result) = Output("execute_command", new ExecuteCommandResult(false, "No.Such", null, "Not found."));
+        Assert.True(result.IsError);
+        Assert.Equal("No.Such", failed!["commandName"]!.GetValue<string>());
+        Assert.Equal("Not found.", failed["error"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("document_write")]
+    [InlineData("document_save")]
+    [InlineData("editor_insert")]
+    [InlineData("editor_replace")]
+    public void AnEditNamesItsDocumentAndWhetherItIsSaved(string tool)
+    {
+        var document = new EditorDocumentInfo("A.cs", "C:/App/A.cs", "CSharp", true, false);
+        var (edited, _) = Output(tool, new DocumentMutationResult(true, null, document, false, 4));
+        Assert.True(JsonNode.DeepEquals(edited,
+            JsonNode.Parse("""{"document":{"name":"A.cs","path":"C:/App/A.cs"},"saved":false}""")), edited!.ToJsonString());
+
+        var (failed, _) = Output(tool, new DocumentMutationResult(false, "Unsaved changes.", document, false, 0));
+        Assert.False(failed!["document"]!["isSaved"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void AFormattedDocumentHasOnlyItsNameAndPath()
+    {
+        var cleanup = new DocumentCleanupResult(true, true, null, new("A.cs", "C:/App/A.cs", "CSharp", true, false), false,
+            "Edit.FormatDocument", false, "Not available.");
+        var (cleaned, _) = Output("document_cleanup", cleanup);
+        Assert.Equal(["name", "path"], cleaned!["document"]!.AsObject().Select(member => member.Key));
+        Assert.Null(cleaned["supported"]);
+
+        var (organized, _) = Output("format_and_organize", new FormatAndOrganizeResult(cleanup, "Done."));
+        Assert.Equal(["name", "path"], organized!["cleanup"]!["document"]!.AsObject().Select(member => member.Key));
+        Assert.Equal("Not available.", organized["cleanup"]!["importsMessage"]!.GetValue<string>());
+        Assert.Null(organized["cleanup"]!["supported"]);
+        Assert.Null(organized["cleanup"]!["success"]);
+    }
+
+    [Theory]
+    [InlineData("window_activate")]
+    [InlineData("toolwindow_show")]
+    [InlineData("toolwindow_hide")]
+    public void AWindowIsTheReplyItself(string tool)
+    {
+        var (window, _) = Output(tool, new ToolWindowResult(true, "Done.", new("Error List", "Tool", "{D7}", true, true)));
+        Assert.Equal(["caption", "kind", "objectKind"], window!.AsObject().Select(member => member.Key));
+    }
+
+    [Fact]
+    public void ConsoleInputIsJustTrueUnlessItWasTypedIntoAWindow()
+    {
+        var (written, _) = Output("console_send", new { supported = true, success = true, metadata = new { backend = "windows-console" } });
+        Assert.True(written!.GetValue<bool>());
+
+        var (typed, _) = Output("console_send", new { supported = true, success = true, metadata = new { backend = "sendkeys" } });
+        Assert.Equal("sendkeys", typed!["metadata"]!["backend"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void BreakpointGroupsPreserveTracepointsAndExactIdentifiers()
     {
         var bp = new BreakpointInfo("C:/App/Main.cs, line 10", "C:/App/Main.cs", 10, 1, "Main", "count > 0", true,
@@ -360,7 +500,7 @@ public sealed class DebuggingToolOutputTests
         foreach (var method in BrokerToolService.ToolMethods)
         {
             var tool = method.GetCustomAttribute<McpServerToolAttribute>();
-            if (tool is null || !new CompactMcpResponseFormatter().Handles(tool.Name)) continue;
+            if (tool is null or { Name: "get_help" } || !new CompactMcpResponseFormatter().Handles(tool.Name)) continue;
             var description = method.GetCustomAttribute<DescriptionAttribute>()!.Description;
             Assert.False(string.IsNullOrWhiteSpace(description));
             Assert.DoesNotContain("Compact output", description, StringComparison.OrdinalIgnoreCase);

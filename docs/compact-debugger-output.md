@@ -93,5 +93,15 @@ responses consolidate matching metadata. Coverage uses covered/total counts and 
 Session listings omit duplicate solution names and routine version/capability lists. Health reads
 keep failed/warning checks; logs omit duplicate filename/directory fields.
 
-UI/web automation, general edit transactions, help/guide catalogs and internal RPC are outside
-this public debugging projection. No snapshot caching, delta protocol or execution replay is added.
+General edit, package, solution, console and window tools and the help/guide catalogs only lose the
+`success`/`value` envelope; their fields and full paths stay as they are, except that:
+
+- `execute_command` and `console_send` return `true`, `solution_close` and `vs_close_instance`
+  `"closed"`, and the task list changes `"added"`, `"removed"` or `"updated"`. A close that is still
+  pending, and input that had to be typed into a window, keep their details.
+- `task_list_get` returns the array of tasks, and the window tools return the window
+  itself, without its state.
+- `solution_open` and `solution_info` have no `isOpen`; without a solution, `solution_info` returns
+  `"no solution open"`. An edited, saved or formatted document only has its name and path.
+
+UI/web automation and internal RPC are outside this public projection. No snapshot caching, delta protocol or execution replay is added.

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NetVsMcp.Broker.Core.ToolServices;
+using NetVsMcp.Contracts.Routing;
 
 namespace NetVsMcp.Broker.Services;
 
@@ -16,7 +17,8 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
         .OfType<string>()
         .ToHashSet(StringComparer.Ordinal);
 
-    public bool Handles(string? tool) => tool is not null && CompactTools.Contains(tool);
+    /// <summary>Every tool of the main endpoint. UI and web automation keep their own form.</summary>
+    public bool Handles(string? tool) => tool is not null && !McpEndpointRouting.IsWebAutomationTool(tool);
 
     public void Apply(CallToolResult result, string tool, string? solutionPath,
         IEnumerable<KeyValuePair<string, JsonElement>>? arguments = null)
@@ -50,6 +52,7 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
         out JsonNode? output, out bool error)
     {
         output = null; error = false;
+        if (!CompactTools.Contains(tool)) return Unwrap(node, tool, out output, out error);
         if (node is not JsonObject envelope || envelope["success"] is not JsonValue success || !success.TryGetValue<bool>(out var ok)) return false;
         if (!ok)
         {
@@ -84,6 +87,75 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
             output = output is JsonObject obj && !obj.ContainsKey("metadata") ? With(obj, "metadata", metadata.DeepClone()) :
                 new JsonObject { ["result"] = output, ["metadata"] = metadata.DeepClone() };
         return true;
+    }
+
+    /// <summary>Takes the envelope off the result of a tool that has no projection of its own.</summary>
+    private static bool Unwrap(JsonNode? node, string tool, out JsonNode? output, out bool error)
+    {
+        output = null; error = false;
+        if (node is not JsonObject envelope || envelope["success"] is not JsonValue success || !success.TryGetValue<bool>(out var ok)) return false;
+        if (!ok) { output = Failure(envelope); error = true; return true; }
+        output = envelope["value"]?.DeepClone() ?? JsonValue.Create(true);
+        if (output is JsonObject operation)
+        {
+            error = IsFalse(operation["supported"]) || IsFalse(operation["success"]);
+            if (error) output = Failure(operation);
+            else
+            {
+                operation.Remove("success");
+                output = Reduce(operation, tool);
+            }
+        }
+        if (envelope["metadata"] is { } metadata)
+            output = output is JsonObject obj ? obj.ContainsKey("metadata") ? obj : With(obj, "metadata", metadata.DeepClone()) :
+                new JsonObject { ["result"] = output, ["metadata"] = metadata.DeepClone() };
+        return true;
+    }
+
+    /// <summary>
+    /// A success in as few words as it needs. Anything that is still open, such as a pending close, keeps its details.
+    /// </summary>
+    private static JsonNode? Reduce(JsonObject operation, string tool)
+    {
+        if (operation.Count == 0) return JsonValue.Create(true);
+        if (NeedsObservation(operation)) return operation;
+        switch (tool)
+        {
+            case "task_list_add": return JsonValue.Create("added");
+            case "task_list_remove": return JsonValue.Create("removed");
+            case "task_list_set_checked": return JsonValue.Create("updated");
+            case "task_list_get": return Copy(operation["items"]) ?? operation;
+            case "solution_close" when IsFalse(operation["isOpen"]): return JsonValue.Create("closed");
+            case "vs_close_instance" when IsTrue(operation["exitObserved"]): return JsonValue.Create("closed");
+            case "execute_command": return JsonValue.Create(true);
+            // Keys that were typed into a window may have gone elsewhere.
+            case "console_send" when String(operation["metadata"]?["backend"]) == "windows-console": return JsonValue.Create(true);
+            case "window_activate" or "toolwindow_show" or "toolwindow_hide" when operation["window"] is JsonObject:
+                var window = (JsonObject)Copy(operation["window"])!;
+                Remove(window, "isActive", "isVisible");
+                return window;
+            // Projects can be open without a solution file; then there is more to say.
+            case "solution_info" when IsFalse(operation["isOpen"]) && operation["projectCount"]?.ToJsonString() == "0":
+                return JsonValue.Create("no solution open");
+            case "solution_open" or "solution_info" when IsTrue(operation["isOpen"]):
+                Remove(operation, "isOpen");
+                break;
+            case "document_write" or "document_save" or "editor_insert" or "editor_replace" or "document_cleanup":
+                ReduceDocument(operation);
+                break;
+            case "format_and_organize" when operation["cleanup"] is JsonObject cleanup:
+                ReduceDocument(cleanup);
+                break;
+        }
+        return operation;
+    }
+
+    private static void ReduceDocument(JsonObject edit)
+    {
+        Remove(edit, "charactersChanged");
+        if (IsTrue(edit["supported"])) Remove(edit, "supported");
+        if (IsTrue(edit["success"])) Remove(edit, "success");
+        if (edit["document"] is JsonObject document) Remove(document, "language", "isOpen", "isSaved");
     }
 
     private static JsonObject Failure(JsonObject source)

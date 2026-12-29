@@ -689,7 +689,7 @@ Creation, formatting, side effects and VS hand-off, retention, files, dumps, lif
 | 4 | `debug_start` | — | outcome running — capture: generation |
 | 5 | fixture action | — | wait (max 30 s) for a new `ready` record in ${fx.oracleGlob} (written after the gate's existing lines are counted; never append a command before it); for QaVb the `start` record must say `gated: true`. Save its `pid` as ${processId}; only records of this PID count from here on |
 | 6 | fixture action | — | append the line `run 100` to ${fx.gate}; wait (max 60 s) until ${fx.oracleGlob} has the matching new `batch-end` record; keep this batch's `batch-begin`/`batch-end` counters and its visit tokens |
-| 7 | `vs_close_instance` | `{"sessionId": "${ownedSessionId}", "timeoutSeconds": 10}` | exited, or closePending while Visual Studio asks whether to stop debugging |
+| 7 | `vs_close_instance` | `{"sessionId": "${ownedSessionId}", "timeoutSeconds": 10}` | closed, or closePending while Visual Studio asks whether to stop debugging |
 | 8 | fixture action | — | answer the owned instance's stop-debugging prompt with its first button (Yes) through dialog_list and dialog_respond; devenv exits within 60 s and its debuggee ends |
 | 9 | fixture action | — | compare: after devenv has exited, f11.jsonl has exactly 100 complete lines (no partial last line) holding the oracle's 100 visit tokens in order; the file is unchanged 5 s later |
 

@@ -4,7 +4,7 @@ Read the tool's current description and input schema before calling it. Use the 
 
 ## Read The MCP Result
 
-Check MCP `isError` before treating a response as successful. JSON property names use lower camel case. Most debugger, build, test, navigation and document-reading tools return a scalar, array, or object directly, without `success`/`value` wrappers. For example, `breakpoint_set` returns a name string, and `debug_get_mode` normally returns a mode string. Other tools, such as `vs_get_status`, `editor_replace`, `git_context`, `nuget_list` and all `console_*`, `ui_*` and `web_*` tools, retain a `success`/`value` envelope. Look at the reply rather than applying one response shape to every tool.
+Check MCP `isError` before treating a response as successful. JSON property names use lower camel case. Tools return a scalar, array, or object directly, without `success`/`value` wrappers. For example, `breakpoint_set` returns a name string, `debug_get_mode` normally returns a mode string, `execute_command` returns `true`, and `solution_close` returns `closed`. Only the `ui_*` and `web_*` tools retain a `success`/`value` envelope. Look at the reply rather than applying one response shape to every tool.
 
 Read all relevant content blocks: guide text can accompany the JSON result. Compact scalar/array results may have no `structuredContent`. Optional/default fields can be omitted; absence of a pagination flag is not evidence of a failure. A scalar `false` has tool-specific meaning: successful `edit_approve` returns false when applied without saving.
 

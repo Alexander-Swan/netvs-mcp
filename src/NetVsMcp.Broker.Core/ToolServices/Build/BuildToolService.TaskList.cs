@@ -10,7 +10,7 @@ internal sealed partial class BuildToolService : BrokerToolServiceBase
 {
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "task_list_get", Title = "Get Task List Items", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Lists Task List items (TODO/HACK/UNDONE comment tasks and user tasks) from the routed VS session.")]
+    [Description("Returns an array of Task List items (TODO/HACK/UNDONE comment tasks and user tasks) from the routed VS session.")]
     public Task<ToolResponse<TaskListResult>> TaskListGet(
         bool includeCommentTasks = true,
         bool includeUserTasks = true,
@@ -42,7 +42,7 @@ internal sealed partial class BuildToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.EditDirect, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "task_list_add", Title = "Task List Add", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Adds a user task to the Task List through the routed VS session. Call task_list_get after adding it to obtain its live 1-based index before checking or removing it.")]
+    [Description("Adds a user task to the Task List through the routed VS session. Returns \"added\". Call task_list_get after adding it to obtain its live 1-based index before checking or removing it.")]
     public Task<ToolResponse<TaskListMutationResult>> TaskListAdd(
         [Description("The task description text.")]
         string description,
@@ -74,7 +74,7 @@ internal sealed partial class BuildToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.EditDirect, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "task_list_remove", Title = "Task List Remove", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Removes a user task created with task_list_add. Use its live 1-based task_list_get index; never assume 0. Comment tasks cannot be removed.")]
+    [Description("Removes a user task created with task_list_add. Use its live 1-based task_list_get index; never assume 0. Comment tasks cannot be removed. Returns \"removed\".")]
     public Task<ToolResponse<TaskListMutationResult>> TaskListRemove(
         [Description("The 1-based index of the task item, as returned by task_list_get.")]
         int index,
@@ -95,7 +95,7 @@ internal sealed partial class BuildToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.EditDirect, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "task_list_set_checked", Title = "Task List Set Checked", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Checks/unchecks a user task created with task_list_add. Use its live 1-based task_list_get index; never assume 0. Comment tasks cannot be checked.")]
+    [Description("Checks/unchecks a user task created with task_list_add. Use its live 1-based task_list_get index; never assume 0. Comment tasks cannot be checked. Returns \"updated\".")]
     public Task<ToolResponse<TaskListMutationResult>> TaskListSetChecked(
         [Description("The 1-based index of the task item, as returned by task_list_get.")]
         int index,

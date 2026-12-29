@@ -13,7 +13,7 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
 {
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "solution_info", Title = "Get Solution Info", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Returns solution metadata from the routed VS session.")]
+    [Description("Returns solution metadata from the routed VS session, or \"no solution open\".")]
     public async Task<ToolResponse<SolutionInfoResult>> SolutionInfo(
         string? sessionId = null,
         string? solutionName = null,
@@ -57,7 +57,7 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]
     [McpServerTool(Name = "solution_close", Title = "Solution Close", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Closes the open solution in the routed VS session.")]
+    [Description("Closes the open solution in the routed VS session. Returns \"closed\".")]
     public Task<ToolResponse<SolutionInfoResult>> SolutionClose(
         string? sessionId = null,
         string? solutionName = null,

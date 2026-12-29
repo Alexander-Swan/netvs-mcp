@@ -29,19 +29,18 @@ public sealed class IdeTests(RunFixture fixture) : QaSuite(fixture)
             check:
             [
                 "ok",
-                "..window.caption == ${run.solutionExplorer}",
-                "..window.isActive == true"
+                "caption == ${run.solutionExplorer}"
             ]);
 
         await test.Call(
             new ToolwindowShow("Error List"),
             expect: "shown",
-            check: ["ok", "..window.caption == ${run.errorList}", "..window.isVisible == true"]);
+            check: ["ok", "caption == ${run.errorList}"]);
 
         await test.Call(
             new ToolwindowHide("Error List"),
             expect: "hidden",
-            check: ["ok", "..window.caption == ${run.errorList}", "..window.isVisible == false"]);
+            check: ["ok", "caption == ${run.errorList}"]);
 
         await test.Call(
             new ToolwindowShow(objectKind: "{34E76E81-EE4A-11D0-AE2E-00A0C90FFFC3}"),
@@ -49,8 +48,7 @@ public sealed class IdeTests(RunFixture fixture) : QaSuite(fixture)
             check:
             [
                 "ok",
-                "..window.caption == ${run.outputWindow}",
-                "..window.isVisible == true"
+                "caption == ${run.outputWindow}"
             ]);
     });
 
@@ -61,7 +59,7 @@ public sealed class IdeTests(RunFixture fixture) : QaSuite(fixture)
         await test.Call(
             new ExecuteCommand("View.SolutionExplorer"),
             expect: "executed",
-            check: ["ok", "..commandName == View.SolutionExplorer"]);
+            check: ["ok", "$ == true"]);
 
         await test.Call(
             new ExecuteCommand("No.Such.Command"),
@@ -87,7 +85,7 @@ public sealed class IdeTests(RunFixture fixture) : QaSuite(fixture)
             check:
             [
                 "ok",
-                """..items has {"description":"QA task","priority":"High","isUserTask":true,"checked":false}"""
+                """$ has {"description":"QA task","priority":"High","isUserTask":true,"checked":false}"""
             ],
             capture: ["index"]);
 

@@ -37,9 +37,9 @@ public sealed class ConsoleTests(RunFixture fixture) : QaSuite(fixture)
 
         await test.Call(
             new ConsoleSend("echo qa\n", "${helperPid}"),
-            expect: "success; backend=windows-console; processId=${helperPid}: "
+            expect: "true: "
                 + @"the \n is sent as one Enter key, which submits the line",
-            check: ["ok", "..backend == windows-console", "..processId == ${helperPid}"]);
+            check: ["ok", "$ == true"]);
 
         await test.Step(
             """wait (max 5 s) for {"kind":"input","line":"echo qa"} in QaHelper/oracle-helper-${helperPid}.jsonl""",
@@ -47,8 +47,8 @@ public sealed class ConsoleTests(RunFixture fixture) : QaSuite(fixture)
 
         await test.Call(
             new ConsoleSend("crlf\r\nlone-cr\rtwo\nlines\n", "${helperPid}"),
-            expect: "success; backend=windows-console",
-            check: ["ok", "..backend == windows-console"]);
+            expect: "true",
+            check: ["ok", "$ == true"]);
 
         await test.Step(
             """wait (max 5 s): exactly four new `input` records in QaHelper/oracle-helper-${helperPid}.jsonl, in """
@@ -75,7 +75,7 @@ public sealed class ConsoleTests(RunFixture fixture) : QaSuite(fixture)
 
         await test.Call(
             new ConsoleSend("exit\n", "${helperPid}"),
-            expect: "success; backend=windows-console",
+            expect: "true",
             check: ["ok"]);
 
         await test.Step(
@@ -134,8 +134,8 @@ public sealed class ConsoleTests(RunFixture fixture) : QaSuite(fixture)
 
         await test.Call(
             new ConsoleSend("reg029\n", "${helperPid}"),
-            expect: "success; backend=windows-console",
-            check: ["ok", "..backend == windows-console"]);
+            expect: "true",
+            check: ["ok", "$ == true"]);
 
         await test.Step(
             """wait (max 5 s) for {"kind":"input","line":"reg029"} in QaHelper/oracle-helper-${helperPid}.jsonl""",

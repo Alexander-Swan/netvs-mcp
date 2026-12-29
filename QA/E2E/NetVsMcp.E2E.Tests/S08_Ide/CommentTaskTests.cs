@@ -14,7 +14,7 @@ public sealed class CommentTaskTests(RunFixture fixture) : QaSuite(fixture)
 
         async Task<string?> PriorityOf(string description) =>
             (await test.Ok(new TaskListGet(includeCommentTasks: true, includeUserTasks: true)))
-                .Items("items")
+                .Items()
                 .FirstOrDefault(item => item.GetString("description")?.Contains(description) == true)
                 .GetString("priority");
 

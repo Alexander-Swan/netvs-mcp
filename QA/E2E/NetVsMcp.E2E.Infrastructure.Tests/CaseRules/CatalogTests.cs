@@ -51,6 +51,9 @@ public sealed class CatalogTests
         "S02-006", "S04-008", "S05-005", "S06-002", "S06-007", "S09-001", "S12-003", "S12-006", "S12-DT01",
         "S13-001", "S13-007", "S14-D05", "S14-G04", "S15-005",
         "SMK-008",
+        // The replies became shorter on 2026-12-29.
+        "REG-029", "S02-004", "S04-002", "S06-001", "S06-008", "S08-001", "S08-002", "S08-003",
+        "S14-F11", "S14-H05", "S15-003", "S16-003", "S19-001", "S04-001",
     ];
 
     /// <summary>Cases the catalog never had: functional checks of its performance cases, later behavior.</summary>

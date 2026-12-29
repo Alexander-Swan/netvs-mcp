@@ -20,8 +20,7 @@ public sealed class SolutionTests(RunFixture fixture) : QaSuite(fixture)
                 "ok",
                 "..name == QaFull",
                 "..path ~ QaFull.slnx",
-                "..projectCount == ${fx.projectCount}",
-                "..isOpen == true"
+                "..projectCount == ${fx.projectCount}"
             ]);
 
         await test.Call(
@@ -71,17 +70,17 @@ public sealed class SolutionTests(RunFixture fixture) : QaSuite(fixture)
         await test.Call(
             new SolutionClose(),
             expect: "closed",
-            check: ["ok", "..isOpen == false", "..projectCount == 0"]);
+            check: ["ok", "$ == closed"]);
 
         await test.Call(
             new SolutionOpen("${fx.solutionPath}"),
             expect: "reopened",
-            check: ["ok", "..isOpen == true", "..path == ${fx.solutionPath}"]);
+            check: ["ok", "..path == ${fx.solutionPath}"]);
 
         await test.Call(
             new SolutionInfo(),
             expect: "same solution",
-            check: ["ok", "..path == ${fx.solutionPath}", "..isOpen == true"]);
+            check: ["ok", "..path == ${fx.solutionPath}"]);
     });
 
     /// <summary>Solution file returns byte-identical to its baseline.</summary>

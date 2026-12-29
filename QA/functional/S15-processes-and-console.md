@@ -105,12 +105,12 @@ Local/debugged processes, attach/detach/terminate, console I/O.
 | 2 | fixture action | — | start a fresh QaHelper (QaHelper/bin/Debug/net10.0/QaHelper.exe, working folder QaHelper/) with its own console window: Start-Process without redirection, never from a redirected shell, so stdin stays open and it keeps running. Wait for its `start` record in QaHelper/oracle-helper-<pid>.jsonl; save the pid as ${helperPid} and the process start time as ${helperStart} |
 | 3 | `process_list_local` | — | exactly one process named QaHelper: id ${helperPid} |
 | 4 | `console_get_info` | `{"target": "${helperPid}"}` | backend=process-window-enumeration; a line with pid=${helperPid} (its console window). This only lists windows; it does not prove a console attachment |
-| 5 | `console_send` | `{"text": "echo qa\n", "target": "${helperPid}"}` | success; backend=windows-console; processId=${helperPid}: the \n is sent as one Enter key, which submits the line |
+| 5 | `console_send` | `{"text": "echo qa\n", "target": "${helperPid}"}` | true: the \n is sent as one Enter key, which submits the line |
 | 6 | fixture action | — | wait (max 5 s) for {"kind":"input","line":"echo qa"} in QaHelper/oracle-helper-${helperPid}.jsonl |
-| 7 | `console_send` | `{"text": "crlf\r\nlone-cr\rtwo\nlines\n", "target": "${helperPid}"}` | success; backend=windows-console |
+| 7 | `console_send` | `{"text": "crlf\r\nlone-cr\rtwo\nlines\n", "target": "${helperPid}"}` | true |
 | 8 | fixture action | — | wait (max 5 s): exactly four new `input` records in QaHelper/oracle-helper-${helperPid}.jsonl, in order: "crlf", "lone-cr", "two", "lines" (\r\n is one Enter, not two; no empty line between them) |
 | 9 | `console_read` | `{"target": "${helperPid}", "timeoutMilliseconds": 3000}` | success; backend=windows-console; source=debuggee-console; processId=${helperPid}; the text has `QaHelper ready pid=${helperPid}` and then `echo: echo qa` |
-| 10 | `console_send` | `{"text": "exit\n", "target": "${helperPid}"}` | success; backend=windows-console |
+| 10 | `console_send` | `{"text": "exit\n", "target": "${helperPid}"}` | true |
 | 11 | fixture action | — | the `exit` record is in QaHelper/oracle-helper-${helperPid}.jsonl and the process has ended |
 
 **Expected result**: The program receives the input and its reply is read back from its own console.

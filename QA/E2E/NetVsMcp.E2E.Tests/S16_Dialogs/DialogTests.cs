@@ -171,7 +171,7 @@ public sealed class DialogTests(RunFixture fixture) : QaSuite(fixture)
         await test.Call(
             new SolutionInfo(),
             expect: "works: the open solution answers with no dialog_blocked error",
-            check: ["ok", "..isOpen == true", "$text !~ dialog_blocked"]);
+            check: ["ok", "..path exists", "$text !~ dialog_blocked"]);
 
         await test.Call(
             new DialogList(),

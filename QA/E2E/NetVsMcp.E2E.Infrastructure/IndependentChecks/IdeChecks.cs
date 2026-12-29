@@ -2,7 +2,7 @@ using NetVsMcp.E2E.Infrastructure.Tools;
 
 namespace NetVsMcp.E2E.Infrastructure.IndependentChecks;
 
-/// <summary>A separate window list shows the state each window change reported.</summary>
+/// <summary>A separate window list shows the state each window change was to bring about.</summary>
 internal sealed class WindowStatesCheck(TestCase test) : ReadBackCheck(test)
 {
     public override async Task AfterStep(int number, StepSpec step, ToolReply? reply)
@@ -12,7 +12,7 @@ internal sealed class WindowStatesCheck(TestCase test) : ReadBackCheck(test)
             return;
         }
 
-        var expected = Result.Get("window");
+        var expected = Result;
 
         var listed = Require(
             (await Read(new WindowList(includeObjectKind: true))).Items().FirstOrDefault(window =>
@@ -23,7 +23,7 @@ internal sealed class WindowStatesCheck(TestCase test) : ReadBackCheck(test)
         var (key, otherwise) = step.Tool == "window_activate" ? ("isActive", false) : ("isVisible", true);
 
         Require(
-            Same(listed.Get(key) ?? otherwise, expected.Get(key)),
+            Same(listed.Get(key) ?? otherwise, step.Tool != "toolwindow_hide"),
             $"{key} is {JsonValue.Text(listed.Get(key))} in the window list after {step.Tool}");
 
         Proven(new { step.Tool, listed });
@@ -60,7 +60,7 @@ internal sealed class TaskListCheck(TestCase test) : ReadBackCheck(test)
     }
 
     private async Task<List<object?>> ItemsAsync() =>
-        (await Read(new TaskListGet(includeUserTasks: true))).Items("items");
+        (await Read(new TaskListGet(includeUserTasks: true))).Items();
 }
 
 /// <summary>Branch and changed files are what git reports.</summary>
