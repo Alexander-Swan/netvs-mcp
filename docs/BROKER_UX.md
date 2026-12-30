@@ -1,6 +1,6 @@
 # Visual Studio management UI
 
-The management UI lives in Visual Studio. The separate broker window and Windows tray icon are no longer part of normal operation. This filename is retained for existing links.
+The management UI lives in Visual Studio. The separate broker window and Windows tray icon were removed. This filename is retained for existing links.
 
 ## Status-bar menu
 

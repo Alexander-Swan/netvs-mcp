@@ -11,7 +11,7 @@ internal static class BrokerPipeName
         var userKey = identity.User?.Value ?? Environment.UserName;
 
         // Debug builds use a different pipe name than Release builds so a developer can run a
-        // locally-built Debug broker side by side with a Release broker installed via the MSI.
+        // locally-built Debug extension side by side with an installed Release extension.
 #if DEBUG
         return "netvs-mcp-debug-" + Sanitize(userKey);
 #else

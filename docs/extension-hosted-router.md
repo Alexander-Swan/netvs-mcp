@@ -45,7 +45,7 @@ Before starting router election, the extension removes the legacy broker's per-u
 
 The status-bar shortcut opens a themed menu with direct Settings navigation and Make this instance master. The latter is disabled while disconnected or when this instance already owns the router.
 
-Historical source remains outside the current build and deployment path, but the standalone application entry point exits without starting a listener or tray icon. Standalone publishing and MSI builds are explicitly rejected. Neither project is a direct solution build target; the VSIX has no broker publish or payload targets and no process launcher or installation infobar. Shared libraries keep their existing names and continue to supply the extension-hosted runtime.
+The standalone application and its installer were removed. The VSIX has no broker payload, process launcher or installation infobar. Shared libraries keep their `NetVsMcp.Broker.*` names and supply the extension-hosted runtime.
 
 CI, release, and Marketplace workflows validate the extension-hosted runtime assets and reject retired standalone broker payloads. Release publishing uploads the VSIX and its SHA-256 checksum only; the shipped extension DLL and packaged manifest are checked against the intended version. Router-hosting regression tests run alongside the existing runtime and VSIX suites.
 

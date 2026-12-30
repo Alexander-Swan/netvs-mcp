@@ -86,7 +86,7 @@ public sealed record VsSessionStatus(
     /// <summary>Time since the session's last heartbeat, used to derive <see cref="Health"/>.</summary>
     TimeSpan Age);
 
-/// <summary>Top-level status payload shown in the broker's tray/status UI and returned by <c>get_status</c>.</summary>
+/// <summary>Top-level status payload shown in the extension's management window and returned by <c>vs_get_status</c>.</summary>
 public sealed record BrokerStatus(
     bool IsRunning,
     string McpEndpoint,
