@@ -2,7 +2,7 @@
 
 Health, doctor, help profiles and the best-practices corpus.
 
-6 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+7 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -12,6 +12,7 @@ Health, doctor, help profiles and the best-practices corpus.
 | [S01-004](#s01-004--malformed-guide-and-path-traversal) | Malformed guide and path traversal | P1 | negative | FX-NONE |
 | [S01-005](#s01-005--session-tools-with-no-matching-session) | Session tools with no matching session | P1 | negative | FX-NONE |
 | [S01-C001](#s01-c001--tool-list-tools-that-change-state-are-not-marked-as-read-only) | Tool list: tools that change state are not marked as read-only | P1 | negative | FX-NONE |
+| [S01-C002](#s01-c002--tool-list-descriptions-name-the-fields-of-the-reply) | Tool list: descriptions name the fields of the reply | P2 | negative | FX-NONE |
 
 ### S01-001 — Health and identity
 
@@ -146,3 +147,23 @@ Health, doctor, help profiles and the best-practices corpus.
 1. Read the `readOnlyHint` of the tools that both endpoints list.
 
 **Expected result**: `build_cancel`, `code_go_to_definition`, `debug_eval_many`, `debug_evaluate`, `debug_hot_reload_apply`, `debug_wait_for_break`, `document_close`, `open_relevant_files`, `symbol_context` and `test_discover` are not marked as read-only. `document_read` still is.
+
+### S01-C002 — Tool list: descriptions name the fields of the reply
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P2 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-NONE |
+| Tools | `netvs_doctor` |
+| Execution | auto |
+| C# test | [S01_Discovery/DescriptionTests.cs](../E2E/NetVsMcp.E2E.Tests/S01_Discovery/DescriptionTests.cs) |
+
+**Procedure**
+
+1. Call `netvs_doctor` and compare the reply with its description.
+2. Read the descriptions of `diagnostics_binding_errors` and `test_debug`.
+
+**Expected result**: The doctor returns successful checks, and its description does not say that they are left out. The binding errors are described as text with `metadata.matches`. The description of `test_debug` names `outcome`, `processId` and `metadata.nextActions`.

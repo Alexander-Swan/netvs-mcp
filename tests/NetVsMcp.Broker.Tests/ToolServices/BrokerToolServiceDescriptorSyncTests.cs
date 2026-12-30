@@ -135,6 +135,19 @@ public sealed class BrokerToolServiceDescriptorSyncTests
         Assert.False(BrokerToolService.DiscoveryDescriptors.Single(tool => tool.Name == name).ReadOnly);
     }
 
+    [Theory]
+    [InlineData("netvs_doctor", "successful ones included", "omitted")]
+    [InlineData("diagnostics_binding_errors", "metadata.matches", "grouped")]
+    [InlineData("test_debug", "processId", "runId/outcome/backend")]
+    [InlineData("test_debug", "metadata.nextActions", "testHost/testRunner")]
+    public void Description_NamesTheFieldsOfTheReply(string name, string present, string absent)
+    {
+        var description = BrokerToolService.DiscoveryDescriptors.Single(tool => tool.Name == name).Description;
+
+        Assert.Contains(present, description);
+        Assert.DoesNotContain(absent, description);
+    }
+
     [Fact]
     public void DocumentClose_IsDestructive()
     {

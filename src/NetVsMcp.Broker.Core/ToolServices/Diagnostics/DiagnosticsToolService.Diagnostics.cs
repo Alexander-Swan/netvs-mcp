@@ -124,7 +124,7 @@ internal sealed partial class DiagnosticsToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "diagnostics_binding_errors", Title = "Diagnostics Binding Errors", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Returns binding diagnostics when a VSIX diagnostics backend is available. Diagnostics are grouped as errors/warnings/messages, each with position=file:line:column and description. Empty groups are omitted; version/range/pagination evidence remains. Build composites also return buildId/outcome.")]
+    [Description("Returns the XAML binding errors of a running debuggee: the lines of the Visual Studio output that mention binding as text, and their number as metadata.matches. target names another output pane to read instead of Debug.")]
     public Task<ToolResponse<AutomationResult>> DiagnosticsBindingErrors(string? target = null, int timeoutMilliseconds = 5000, string? sessionId = null, string? solutionName = null, string? solutionPath = null, CancellationToken cancellationToken = default)
     {
         if (timeoutMilliseconds <= 0)

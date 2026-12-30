@@ -51,7 +51,7 @@ internal sealed partial class SessionsToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Broker, requiresVisualStudioSession: false, CompactOutput = true)]
     [McpServerTool(Name = "netvs_doctor", Title = "Run NetVsMcp Doctor", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Diagnoses extension-hosted router endpoint, registration pipe, registered sessions, and tool endpoint health. Returns healthy and failed/warning checks; successful checks and repeated router status are omitted.")]
+    [Description("Diagnoses extension-hosted router endpoint, registration pipe, registered sessions, and tool endpoint health. Returns healthy and the error and warning checks, successful ones included: passed is the result of a check, severity says how serious its failure is.")]
     public ToolResponse<BrokerDoctorResult> NetVsDoctor(string? sessionId = null)
     {
         try

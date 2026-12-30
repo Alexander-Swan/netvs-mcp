@@ -6,7 +6,7 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 
 | Suite | Feature | Cases | P0 | Document |
 |---|---|---:|---:|---|
-| S01 | Discovery, help and guides | 6 | 1 | [S01-discovery-help-and-guides.md](S01-discovery-help-and-guides.md) |
+| S01 | Discovery, help and guides | 7 | 1 | [S01-discovery-help-and-guides.md](S01-discovery-help-and-guides.md) |
 | S02 | Sessions and routing | 9 | 6 | [S02-sessions-and-routing.md](S02-sessions-and-routing.md) |
 | S03 | Status, events, logs and analytics | 6 | 2 | [S03-status-events-logs-and-analytics.md](S03-status-events-logs-and-analytics.md) |
 | S04 | Solution and projects | 22 | 2 | [S04-solution-and-projects.md](S04-solution-and-projects.md) |
@@ -29,4 +29,4 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 | S21 | Performance | 2 | 0 | [S21-payloads-and-startup.md](S21-payloads-and-startup.md) |
 | S90 | Schema negatives (generated) | 170 | 0 | [S90-schema-negatives-generated.md](S90-schema-negatives-generated.md) |
 
-Total: 494 cases.
+Total: 495 cases.

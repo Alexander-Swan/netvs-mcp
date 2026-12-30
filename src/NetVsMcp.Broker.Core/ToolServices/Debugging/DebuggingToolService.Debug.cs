@@ -1251,7 +1251,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "test_debug", Title = "Test Debug", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Debugs selected tests with an idle debugger. Attaches only to a verified owned runner testhost; failed setup cleans owned processes. VSTest may pause in DebuggerBreakpoint.WaitForDebugger/Break: confirm that stack before continuing once to the intended test breakpoint. Test Explorer returns an accepted runId. Check debugger state to confirm attachment. No implicit fallback or replay after timeout. Returns runId/outcome/backend and processes grouped as testHost/testRunner. Attachment failures retain launch diagnostics.")]
+    [Description("Debugs selected tests with an idle debugger. Attaches only to a verified owned runner testhost; failed setup cleans owned processes. VSTest may pause in DebuggerBreakpoint.WaitForDebugger/Break: confirm that stack before continuing once to the intended test breakpoint. No implicit fallback or replay after timeout. The CLI backend returns outcome=attached, the processId of the test host and the next step in metadata.nextActions; a failed attachment returns its launch diagnostics. Test Explorer returns an accepted runId: check debugger state to confirm attachment.")]
     public Task<ToolResponse<TestDebugResult>> TestDebug(
         [Description(TestProjectDescription)]
         string? projectName = null,
