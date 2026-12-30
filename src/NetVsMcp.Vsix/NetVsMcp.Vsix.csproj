@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Shared wire DTOs/enums with the broker. NetVsMcp.Contracts multi-targets
+    <!-- Shared wire DTOs/enums with the broker. NetVsMcp.Contracts targets
          netstandard2.0 specifically so this net472 project can consume it directly. -->
     <ProjectReference Include="..\NetVsMcp.Contracts\NetVsMcp.Contracts.csproj" />
     <ProjectReference Include="..\NetVsMcp.Broker.Core\NetVsMcp.Broker.Core.csproj" />

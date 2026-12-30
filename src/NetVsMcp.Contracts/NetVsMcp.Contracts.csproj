@@ -2,12 +2,10 @@
 
   <PropertyGroup>
     <!--
-      Multi-targeted so NetVsMcp.Vsix (net472) can reference this assembly directly instead of
-      hand-maintaining a parallel "Wire" DTO hierarchy.
-      net472 can consume a netstandard2.0 binary, so that TFM is the shared surface; net10.0 stays
-      the primary target for the broker (net10.0) and everything else that only needs the modern TFM.
+      netstandard2.0 so that NetVsMcp.Vsix (net472) and the QA drivers (.NET 10) can both reference this
+      assembly instead of hand-maintaining a parallel "Wire" DTO hierarchy.
     -->
-    <TargetFrameworks>net10.0;netstandard2.0</TargetFrameworks>
+    <TargetFramework>netstandard2.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>

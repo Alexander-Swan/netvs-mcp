@@ -236,7 +236,7 @@ public sealed class VsSessionDispatcherTests
 
         // The caller's own cancellation must still surface as a real OperationCanceledException
         // (not get reinterpreted as an internal timeout, and not get swallowed into a Failed
-        // result) - callers/ASP.NET rely on this to distinguish "client went away" from "the
+        // result) - callers rely on this to distinguish "client went away" from "the
         // operation failed".
         await Assert.ThrowsAsync<OperationCanceledException>(() => dispatcher.DispatchAsync(
             new RoutingTarget(SessionId: "vs-1"),

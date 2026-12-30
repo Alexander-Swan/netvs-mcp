@@ -6,7 +6,6 @@ internal static class PortablePath
 {
     public static string GetRelativePath(string root, string path)
     {
-#if NET472
         var directory = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var target = Path.GetFullPath(path);
         if (!string.Equals(Path.GetPathRoot(directory), Path.GetPathRoot(target), StringComparison.OrdinalIgnoreCase)) return target;
@@ -20,8 +19,5 @@ internal static class PortablePath
         if (relative.Length == 0) return ".";
         return target.EndsWith(Path.DirectorySeparatorChar) || target.EndsWith(Path.AltDirectorySeparatorChar)
             ? relative + Path.DirectorySeparatorChar : relative;
-#else
-        return Path.GetRelativePath(root, path);
-#endif
     }
 }

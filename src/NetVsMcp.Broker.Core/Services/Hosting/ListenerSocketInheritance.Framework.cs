@@ -1,4 +1,3 @@
-#if NET472
 using System.Collections;
 using System.ComponentModel;
 using System.Net;
@@ -31,4 +30,3 @@ internal static class ListenerSocketInheritance
         if (!SetHandleInformation(socket.Handle, HandleFlagInherit, 0)) throw new Win32Exception(Marshal.GetLastWin32Error());
     }
 }
-#endif

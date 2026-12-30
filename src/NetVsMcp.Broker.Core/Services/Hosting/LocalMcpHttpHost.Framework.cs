@@ -1,4 +1,3 @@
-#if NET472
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -295,4 +294,3 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
         await response.OutputStream.WriteAsync(bytes, 0, bytes.Length, token).ConfigureAwait(false);
     }
 }
-#endif

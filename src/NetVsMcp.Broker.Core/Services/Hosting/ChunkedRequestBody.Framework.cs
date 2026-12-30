@@ -1,4 +1,3 @@
-#if NET472
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -126,4 +125,3 @@ internal sealed class ChunkedRequestBody
         throw new InvalidDataException("The connection ended inside a chunk header.");
     }
 }
-#endif

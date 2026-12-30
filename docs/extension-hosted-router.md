@@ -7,8 +7,8 @@ Debug uses port 5051 and the `netvs-mcp-debug-` pipe prefix; Release uses port 5
 ## Implementation order
 
 1. Verify the pinned MCP SDK on .NET Framework 4.7.2. The protocol and Streamable HTTP transport support .NET Standard 2.0; the ASP.NET Core adapter requires modern .NET.
-2. Multi-target the runtime, services, and analytics libraries. Retain the modern target for the existing regression suite and standalone-host compatibility during migration.
-3. Add a managed loopback HTTP adapter for the framework target, using the SDK's protocol transport. Run the existing HTTP regression cases against both adapters.
+2. Build the runtime, services, and analytics libraries for .NET Framework 4.7.2.
+3. Add a managed loopback HTTP adapter that uses the SDK's protocol transport. Run the HTTP regression cases against it.
 4. Start router election from the VS package. One dedicated thread acquires and holds the named mutex, starts the listeners, and releases ownership after shutdown. Followers wait for ownership while independently reconnecting and registering over the pipe.
 5. Retain mutation ownership and automation pause state in each target extension. Router loss does not replay commands or release a target's active mutation guard.
 6. Route settings, client registration, and statistics through the owner. Use atomic settings replacement and generation/revision checks to reject stale UI updates after takeover.
@@ -31,9 +31,9 @@ When the router exits, a waiting extension acquires the abandoned/released mutex
 
 The status-bar shortcut shows a NetVsMcp icon and the connected session count, without parentheses: `R5` on the router (master) and `5` on other instances when five sessions are connected. The window header can make its own VS instance the master. An explicit handoff records a short-lived preference for that registered process before the current owner drains and releases its mutex. Other contenders defer to the preferred process; a missing process or an expired preference allows normal election again. With no explicit preference, mutex acquisition decides the next owner; there is no fixed ordering among waiting instances.
 
-Extension settings apply without restarting Visual Studio. Analytics and other runtime preferences update immediately. Changing the HTTP port, log directory, or session directory recreates the router runtime while retaining its ownership mutex; participating extensions reconnect automatically. A changed port requires updating the agent's endpoint URL. Port and directory checks reject invalid changes before saving. If runtime startup fails after saving, the previous port and directories are restored and the panel reports the failure. The standalone compatibility host retains its existing configuration lifecycle.
+Extension settings apply without restarting Visual Studio. Analytics and other runtime preferences update immediately. Changing the HTTP port, log directory, or session directory recreates the router runtime while retaining its ownership mutex; participating extensions reconnect automatically. A changed port requires updating the agent's endpoint URL. Port and directory checks reject invalid changes before saving. If runtime startup fails after saving, the previous port and directories are restored and the panel reports the failure.
 
-An extension-hosted router negotiates the retained-state callback before accepting a session. Older extensions without this callback must be updated rather than routed with weaker failover guarantees. The standalone compatibility host retains its existing registration behavior.
+An extension-hosted router negotiates the retained-state callback before accepting a session. Older extensions without this callback must be updated rather than routed with weaker failover guarantees.
 
 When the final VS instance closes, the endpoint goes away. Launch-instance tools and other tool removals are deferred; this migration preserves the exposed tool catalog.
 

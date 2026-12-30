@@ -29,7 +29,7 @@ The current wire contracts and methods are defined in:
 - [Shared request and result types](../src/NetVsMcp.Contracts)
 - [Extension RPC target](../src/NetVsMcp.Vsix/Capabilities/VisualStudioCapabilityRpcTarget.cs)
 
-Contracts target both `net10.0` and `netstandard2.0`. The extension also uses local capability models where needed. Refer to these definitions for exact method signatures and additive result fields, and use `get_help` for the public MCP tool surface.
+Contracts target `netstandard2.0`. The extension also uses local capability models where needed. Refer to these definitions for exact method signatures and additive result fields, and use `get_help` for the public MCP tool surface.
 
 ## Capability behavior
 
