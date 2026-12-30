@@ -59,7 +59,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
-    [McpServerTool(Name = "debug_hot_reload_apply", Title = "Debug Hot Reload Apply", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "debug_hot_reload_apply", Title = "Debug Hot Reload Apply", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Requests pending code changes via Hot Reload (Debug.ApplyCodeChanges) in the routed VS session. Requires an active debug session. Success means the command returned without throwing, no compile errors were reported and no dialog (such as a Hot Reload rejection) opened in that VS shortly after; it does not verify runtime behavior. A dialog that opens fails with dialog_blocked and its IDs. When VS dialogs cannot be listed, the result is true with metadata.rejectionCheck=unavailable: check dialog_list. If paused, step or continue to a fresh stop before checking updated values. Failures are MCP errors retaining compilation/initialization evidence.")]
     public async Task<ToolResponse<HotReloadApplyResult>> DebugHotReloadApply(
         string? sessionId = null,
@@ -348,7 +348,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
-    [McpServerTool(Name = "debug_evaluate", Title = "Debug Evaluate", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "debug_evaluate", Title = "Debug Evaluate", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Evaluates an expression while preserving thread/frame selection. Omit threadId/stackFrame for the selected frame; stackFrame is 1-based within the target thread, and threadId alone selects frame 1. Explicit thread targeting requires break mode. Returns expression-keyed debugger strings, $preview objects and $error failures; duplicate/unnamed expressions retain arrays. Distinct state/context observations remain explicit.")]
     public Task<ToolResponse<EvaluateExpressionResult>> DebugEvaluate(
         string expression,
@@ -602,7 +602,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
-    [McpServerTool(Name = "debug_wait_for_break", Title = "Debug Wait For Break", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "debug_wait_for_break", Title = "Debug Wait For Break", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Waits through session events for a debugger stop and requested frame readiness; never starts, resumes, steps, or cancels execution. Start/continue first unless paused. Omit include for callStack (maxFrames defaults to 2; hasMore marks omitted frames); [] returns state only. Sections: callStack, locals, watch, breakpoints, threads, parallelStacks, parallelWatch, modules. Locals are opt-in; use watchExpressions with watch for targeted values. Frame indexes are 1-based; threadId alone selects its frame 1. Inspection preserves selection. Readiness timeout preserves paused state, unavailable sections and inspectionStatus/inspectionMessage. Caller pause guards never refresh. dbgModalBlock returns dialogs without inspection: use dialog_respond, then debug_status. Modules report symbols once paused at process/session scope. Returns state and requested sections, expression-keyed values, process-grouped modules, inherited identical child states, solution-relative frame paths and explicit indexes. includeContext adds identity; no compact argument.")]
     public Task<ToolResponse<DebugSnapshotResult>> DebugWaitForBreak(
         [Description("Maximum time in seconds to wait for a stop and requested frame readiness. A timeout preserves current debugger state and reports unavailable inspection explicitly.")]
@@ -835,7 +835,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Debug, requiresVisualStudioSession: true, CompactOutput = true)]
-    [McpServerTool(Name = "debug_eval_many", Title = "Debug Eval Many", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "debug_eval_many", Title = "Debug Eval Many", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Evaluates targeted expressions in one pinned pause/frame instead of fetching all locals. Requires break mode. Omit threadId/stackFrame for the selected frame; stackFrame is 1-based, and threadId alone selects its frame 1. Preserves selection; explicit selectors/guards never fall back to unguarded inspection. Returns expression-keyed debugger strings, $preview objects and $error failures; duplicate/unnamed expressions retain arrays. Successful results omit debugger state.")]
     public Task<ToolResponse<DebugEvalManyResult>> DebugEvalMany(
         [Description("Required non-empty array of debugger expressions, evaluated in one pause and frame.")]

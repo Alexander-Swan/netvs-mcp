@@ -380,8 +380,10 @@ internal sealed class VisualStudioClient(
             ?? value.Get("state").Get("operation").GetString("operationId")
             ?? first.Json.Get("metadata").GetString("operationId");
 
+        // Reading the state of the debugger can be repeated, although these tools can also do more.
         var readOnly =
-            inventory.IsReadOnly(tool) || (tool == "debug_snapshot" && arguments.GetValueOrDefault("action") is null);
+            inventory.IsReadOnly(tool) || tool == "debug_wait_for_break"
+                || (tool == "debug_snapshot" && arguments.GetValueOrDefault("action") is null);
 
         var route = arguments
             .Where(argument => argument.Key is "sessionId" or "solutionName" or "solutionPath")

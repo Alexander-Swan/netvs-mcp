@@ -2,7 +2,7 @@
 
 Health, doctor, help profiles and the best-practices corpus.
 
-5 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+6 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -11,6 +11,7 @@ Health, doctor, help profiles and the best-practices corpus.
 | [S01-003](#s01-003--best-practices-corpus-entrypoints-and-references) | Best-practices corpus entrypoints and references | P1 | positive | FX-NONE |
 | [S01-004](#s01-004--malformed-guide-and-path-traversal) | Malformed guide and path traversal | P1 | negative | FX-NONE |
 | [S01-005](#s01-005--session-tools-with-no-matching-session) | Session tools with no matching session | P1 | negative | FX-NONE |
+| [S01-C001](#s01-c001--tool-list-tools-that-change-state-are-not-marked-as-read-only) | Tool list: tools that change state are not marked as read-only | P1 | negative | FX-NONE |
 
 ### S01-001 — Health and identity
 
@@ -127,3 +128,21 @@ Health, doctor, help profiles and the best-practices corpus.
 | 3 | `solution_info` | `{"solutionPath": "${run.root}/fixtures/NoSuchSolution.slnx"}` | no-session error for an unknown path |
 
 **Expected result**: Session tools fail with actionable guidance when no registered session matches the route; they never fall back to another session. (The broker is hosted by Visual Studio, so 'no VS at all' is not a reachable state.)
+
+### S01-C001 — Tool list: tools that change state are not marked as read-only
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-NONE |
+| Execution | auto |
+| C# test | [S01_Discovery/AnnotationTests.cs](../E2E/NetVsMcp.E2E.Tests/S01_Discovery/AnnotationTests.cs) |
+
+**Procedure**
+
+1. Read the `readOnlyHint` of the tools that both endpoints list.
+
+**Expected result**: `build_cancel`, `code_go_to_definition`, `debug_eval_many`, `debug_evaluate`, `debug_hot_reload_apply`, `debug_wait_for_break`, `document_close`, `open_relevant_files`, `symbol_context` and `test_discover` are not marked as read-only. `document_read` still is.

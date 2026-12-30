@@ -15,7 +15,7 @@ internal sealed partial class TestingToolService : BrokerToolServiceBase
     internal TestingToolService(BrokerToolService tools, BrokerRuntime runtime, IInspectionResponseFormatter formatter, DialogAutomationCoordinator dialogs)
         : base(runtime, formatter, dialogs) => _tools = tools;
     [BrokerToolMetadata(BrokerToolCategory.Test, requiresVisualStudioSession: true, CompactOutput = true)]
-    [McpServerTool(Name = "test_discover", Title = "Discover Tests", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "test_discover", Title = "Discover Tests", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Discovers tests using CLI by default. backend=test-explorer requires projectName and a built test project, queries native IDE cases, and returns testId/fullyQualifiedName for selecting a case with test_run or test_debug. Discovery has no filter argument. No implicit CLI fallback. Returns discovered entries directly with IDs and fully qualified names used by filters.")]
     public Task<ToolResponse<TestOperationResult>> TestDiscover(
         [Description(TestProjectDescription)]

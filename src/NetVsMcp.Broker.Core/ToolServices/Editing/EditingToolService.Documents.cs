@@ -155,7 +155,7 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
-    [McpServerTool(Name = "open_relevant_files", Title = "Open Relevant Files", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "open_relevant_files", Title = "Open Relevant Files", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Opens a set of relevant files in the routed VS session. Returns document entries directly, retaining active-document information when supplied.")]
     public Task<ToolResponse<OpenRelevantFilesResult>> OpenRelevantFiles(
         [Description(DocumentPathsParameterDescription)]
@@ -211,7 +211,7 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
             cancellationToken);
 
     [BrokerToolMetadata(BrokerToolCategory.EditDirect, requiresVisualStudioSession: true, CompactOutput = true)]
-    [McpServerTool(Name = "document_close", Title = "Document Close", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "document_close", Title = "Document Close", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Closes an open document with save, discard, or no-save policy. Returns true on success; failures set MCP isError with a message.")]
     public Task<ToolResponse<DocumentCloseResult>> DocumentClose(
         [Description(DocumentPathParameterDescription)]

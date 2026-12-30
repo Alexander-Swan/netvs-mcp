@@ -114,4 +114,37 @@ public sealed class BrokerToolServiceDescriptorSyncTests
             missing.Length == 0,
             $"[McpServerTool] method(s) with no matching [BrokerToolMetadata]: {string.Join(", ", missing)}.");
     }
+
+    /// <summary>
+    /// Clients run read-only tools in parallel and without asking. These open, close or navigate documents, evaluate
+    /// expressions that can assign or call methods, build, or stop a build.
+    /// </summary>
+    [Theory]
+    [InlineData("build_cancel")]
+    [InlineData("code_go_to_definition")]
+    [InlineData("debug_eval_many")]
+    [InlineData("debug_evaluate")]
+    [InlineData("debug_hot_reload_apply")]
+    [InlineData("debug_wait_for_break")]
+    [InlineData("document_close")]
+    [InlineData("open_relevant_files")]
+    [InlineData("symbol_context")]
+    [InlineData("test_discover")]
+    public void ToolsThatChangeState_AreNotReadOnly(string name)
+    {
+        Assert.False(BrokerToolService.DiscoveryDescriptors.Single(tool => tool.Name == name).ReadOnly);
+    }
+
+    [Fact]
+    public void DocumentClose_IsDestructive()
+    {
+        // With policy=discard it drops unsaved edits.
+        Assert.True(BrokerToolService.DiscoveryDescriptors.Single(tool => tool.Name == "document_close").Destructive);
+    }
+
+    [Fact]
+    public void ReadOnlyTools_AreNotDestructive()
+    {
+        Assert.DoesNotContain(BrokerToolService.DiscoveryDescriptors, tool => tool.ReadOnly && tool.Destructive);
+    }
 }

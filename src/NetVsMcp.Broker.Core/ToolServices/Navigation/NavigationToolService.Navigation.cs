@@ -46,7 +46,7 @@ internal sealed partial class NavigationToolService : BrokerToolServiceBase
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
-    [McpServerTool(Name = "code_go_to_definition", Title = "Code Go To Definition", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "code_go_to_definition", Title = "Code Go To Definition", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Finds source definitions and navigates to a single destination when available. Returns an array of locations; entries with distinct related symbols retain their names.")]
     public Task<ToolResponse<GoToDefinitionResult>> CodeGoToDefinition(
         [Description(DocumentPathParameterDescription)]
@@ -118,7 +118,7 @@ internal sealed partial class NavigationToolService : BrokerToolServiceBase
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
-    [McpServerTool(Name = "symbol_context", Title = "Symbol Context", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "symbol_context", Title = "Symbol Context", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Returns a nearby snippet, definitions, and up to 50 references for the symbol at a code position. Plain reference entries are location strings. Use code_find_references when referencesTruncated is true.")]
     public Task<ToolResponse<SymbolContextResult>> SymbolContext(
         [Description(DocumentPathParameterDescription)]
