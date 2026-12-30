@@ -99,6 +99,35 @@ public sealed class ElementTests(RunFixture fixture) : QaSuite(fixture)
             check: ["err", "$text ~ Timed out waiting for UI element."]);
     });
 
+    /// <summary>A wait that begins while the program is starting ends with the element, never with an error.</summary>
+    [QaCase("S17-C002", "Waiting for an element from the start of the program", Priority.P1, Fixture.Wpf,
+        Tools = "debug_start debug_stop startup_project_set ui_wait_for_element")]
+    public Task WaitingFromTheStartOfTheProgram() => Run(async test =>
+    {
+        await test.Call(
+            new StartupProjectSet("QaWpf"),
+            expect: "startup project set",
+            check: ["ok"]);
+
+        for (var start = 0; start < 5; start++)
+        {
+            await test.Call(
+                new DebugStart(),
+                expect: "running: QaWpf has not shown its window yet",
+                check: ["ok"]);
+
+            await test.Call(
+                new UiWaitForElement("id=CountButton", "QaWpf", timeoutMilliseconds: 30000),
+                expect: "the button, as soon as the window shows it",
+                check: ["ok", "value.success == true", "..text ~ automationId=\"CountButton\""]);
+
+            await test.Call(
+                new DebugStop(),
+                expect: "design mode; QaWpf ends",
+                check: ["ok"]);
+        }
+    });
+
     /// <summary>Images have the requested size and show the target.</summary>
     [QaCase("S17-006", "Capture window and region", Priority.P1, Fixture.Wpf,
         Tools = "ui_capture_region ui_capture_window")]

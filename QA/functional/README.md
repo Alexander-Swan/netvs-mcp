@@ -22,11 +22,11 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 | S14 | Tracepoints | 51 | 22 | [S14-tracepoints.md](S14-tracepoints.md) |
 | S15 | Processes and console | 9 | 3 | [S15-processes-and-console.md](S15-processes-and-console.md) |
 | S16 | Modal dialogs | 6 | 2 | [S16-modal-dialogs.md](S16-modal-dialogs.md) |
-| S17 | Desktop UI automation (/mcp-wu) | 9 | 4 | [S17-desktop-ui-automation-mcp-wu.md](S17-desktop-ui-automation-mcp-wu.md) |
+| S17 | Desktop UI automation (/mcp-wu) | 10 | 4 | [S17-desktop-ui-automation-mcp-wu.md](S17-desktop-ui-automation-mcp-wu.md) |
 | S18 | Web and Blazor (/mcp-wu) | 7 | 3 | [S18-web-and-blazor-mcp-wu.md](S18-web-and-blazor-mcp-wu.md) |
 | S19 | Localization and regional behavior | 7 | 4 | [S19-localization-and-regional-behavior.md](S19-localization-and-regional-behavior.md) |
 | S20 | Usage-style workflows | 7 | 0 | [S20-usage-style-workflows.md](S20-usage-style-workflows.md) |
 | S21 | Performance | 2 | 0 | [S21-payloads-and-startup.md](S21-payloads-and-startup.md) |
 | S90 | Schema negatives (generated) | 170 | 0 | [S90-schema-negatives-generated.md](S90-schema-negatives-generated.md) |
 
-Total: 492 cases.
+Total: 493 cases.

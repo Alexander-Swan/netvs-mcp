@@ -234,11 +234,12 @@ internal sealed class UiAutomationCapabilityService
         if (outcome.Value is { } found)
             return AutomationSupport.Success(request, SerializeElement(found), ("backend", "uia"), ("elementId", ElementId(found)));
 
+        var lastFailure = outcome.Failure is { } failure ? $" The last search failed: {failure.Message}" : string.Empty;
         return outcome.Kind == WaitSearchOutcomeKind.Starved
             ? AutomationSupport.Failure(request,
                 "Timed out waiting for UI element: earlier UI Automation searches are still blocked in the target's provider.",
                 ("backend", "uia"))
-            : AutomationSupport.Failure(request, "Timed out waiting for UI element.", ("backend", "uia"));
+            : AutomationSupport.Failure(request, "Timed out waiting for UI element." + lastFailure, ("backend", "uia"));
     }
 
     private async Task<IReadOnlyCollection<ElementMatch>> WaitSearchAsync(AutomationRequest request, CancellationToken cancellationToken)

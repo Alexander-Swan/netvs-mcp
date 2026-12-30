@@ -93,14 +93,52 @@ public sealed class WaitSearchSchedulerTests
     }
 
     [Fact]
-    public async Task RunAsync_RethrowsASearchFailure()
+    public async Task RunAsync_KeepsSearchingAfterAFailure()
+    {
+        var calls = 0;
+        var slots = new WaitSearchSlots();
+
+        // As when a program starts: UI Automation fails with "Unrecognized error" until its window is ready.
+        var outcome = await WaitSearchScheduler.RunAsync<int>(
+            _ => Interlocked.Increment(ref calls) < 3
+                ? throw new System.Runtime.InteropServices.COMException("Unrecognized error")
+                : Task.FromResult<int?>(42),
+            TimeSpan.FromSeconds(5), slots, 4, Fast, CancellationToken.None);
+
+        Assert.Equal(WaitSearchOutcomeKind.Found, outcome.Kind);
+        Assert.Equal(42, outcome.Value);
+        Assert.Null(outcome.Failure);
+        await WaitUntilAsync(() => slots.Live == 0);
+    }
+
+    [Fact]
+    public async Task RunAsync_ReportsTheFailureOfTheLastSearchWhenItTimesOut()
     {
         var slots = new WaitSearchSlots();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => WaitSearchScheduler.RunAsync<int>(
+        var outcome = await WaitSearchScheduler.RunAsync<int>(
             _ => throw new InvalidOperationException("provider failed"),
-            TimeSpan.FromSeconds(5), slots, 4, Fast, CancellationToken.None));
+            TimeSpan.FromMilliseconds(200), slots, 4, Fast, CancellationToken.None);
+
+        Assert.Equal(WaitSearchOutcomeKind.TimedOut, outcome.Kind);
+        Assert.Equal("provider failed", outcome.Failure?.Message);
         await WaitUntilAsync(() => slots.Live == 0);
+    }
+
+    [Fact]
+    public async Task RunAsync_ForgetsAFailureOnceASearchWorks()
+    {
+        var calls = 0;
+
+        var outcome = await WaitSearchScheduler.RunAsync<int>(
+            _ => Interlocked.Increment(ref calls) == 1
+                ? throw new InvalidOperationException("provider failed")
+                : Task.FromResult<int?>(null),
+            TimeSpan.FromMilliseconds(300), new WaitSearchSlots(), 4, Fast, CancellationToken.None);
+
+        Assert.Equal(WaitSearchOutcomeKind.TimedOut, outcome.Kind);
+        Assert.True(calls > 1);
+        Assert.Null(outcome.Failure);
     }
 
     [Fact]

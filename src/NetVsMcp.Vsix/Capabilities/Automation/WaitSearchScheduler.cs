@@ -41,20 +41,25 @@ internal enum WaitSearchOutcomeKind
 internal readonly struct WaitSearchOutcome<T>
     where T : struct
 {
-    public WaitSearchOutcome(WaitSearchOutcomeKind kind, T? value = null)
+    public WaitSearchOutcome(WaitSearchOutcomeKind kind, T? value = null, Exception? failure = null)
     {
         Kind = kind;
         Value = value;
+        Failure = failure;
     }
 
     public WaitSearchOutcomeKind Kind { get; }
     public T? Value { get; }
+
+    /// <summary>Why the last search failed, or null when it ran to its end and found nothing.</summary>
+    public Exception? Failure { get; }
 }
 
 /// <summary>Runs repeated searches until one finds a value or the timeout passes. Searches start at intervals that
 /// grow by <paramref name="nextInterval"/>; at most <c>maxLive</c> workers run at once across all waits sharing
 /// <see cref="WaitSearchSlots"/>. When the slots are full, the oldest search of this wait is canceled and the next one
-/// starts only once a worker has actually returned.</summary>
+/// starts only once a worker has actually returned. A search that fails does not end the wait: UI Automation fails now
+/// and then while the target creates its window.</summary>
 internal static class WaitSearchScheduler
 {
     private static readonly TimeSpan SlotRetry = TimeSpan.FromMilliseconds(50);
@@ -69,6 +74,7 @@ internal static class WaitSearchScheduler
         var interval = TimeSpan.Zero;
         var nextStart = TimeSpan.Zero;
         var started = false;
+        Exception? failure = null;
         try
         {
             while (clock.Elapsed < timeout)
@@ -99,10 +105,11 @@ internal static class WaitSearchScheduler
                 {
                     searches.Remove(done);
                     done.Stop.Dispose();
-                    if (done.Task.IsFaulted && done.Task.Exception?.InnerException is { } failure)
-                        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+                    if (done.Task.IsFaulted)
+                        failure = done.Task.Exception?.InnerException;
                     if (done.Task.Status != TaskStatus.RanToCompletion)
                         continue;
+                    failure = null;
 #pragma warning disable VSTHRD103 // The search has completed: reading its result does not block.
                     if (done.Task.Result is { } value)
                         return new WaitSearchOutcome<T>(WaitSearchOutcomeKind.Found, value);
@@ -121,7 +128,8 @@ internal static class WaitSearchScheduler
             }
         }
 
-        return new WaitSearchOutcome<T>(started ? WaitSearchOutcomeKind.TimedOut : WaitSearchOutcomeKind.Starved);
+        return new WaitSearchOutcome<T>(started ? WaitSearchOutcomeKind.TimedOut : WaitSearchOutcomeKind.Starved,
+            failure: failure);
     }
 
     private static Search<T> Start<T>(Func<CancellationToken, Task<T?>> search, WaitSearchSlots slots, CancellationToken abandon)

@@ -2,7 +2,7 @@
 
 UIA tree/find/get/wait/invoke/value/keys/mouse/capture on owned WinForms/WPF apps.
 
-9 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+10 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ UIA tree/find/get/wait/invoke/value/keys/mouse/capture on owned WinForms/WPF app
 | [S17-007](#s17-007--disabled-and-removed-elements) | Disabled and removed elements | P1 | negative | FX-WPF |
 | [S17-008](#s17-008--more-than-4096-registered-elements) | More than 4096 registered elements | P1 | state | FX-WPF |
 | [S17-C001](#s17-c001--keys-go-to-the-active-window-not-to-a-tool-window-above-it) | Keys go to the active window, not to a tool window above it | P1 | state | FX-WINFORMS |
+| [S17-C002](#s17-c002--waiting-for-an-element-from-the-start-of-the-program) | Waiting for an element from the start of the program | P1 | negative | FX-WPF |
 
 ### S17-001 — Tree, snapshot, find and get
 
@@ -277,3 +278,23 @@ UIA tree/find/get/wait/invoke/value/keys/mouse/capture on owned WinForms/WPF app
 4. Read both boxes.
 
 **Expected result**: `NameBox` has the text `main` and `ToolBox` has the text `tool`.
+
+### S17-C002 — Waiting for an element from the start of the program
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | negative |
+| Endpoint | /mcp-wu |
+| Fixture | FX-WPF |
+| Tools | `debug_start`, `debug_stop`, `startup_project_set`, `ui_wait_for_element` |
+| Execution | auto |
+| C# test | [S17_DesktopUi/ElementTests.cs](../E2E/NetVsMcp.E2E.Tests/S17_DesktopUi/ElementTests.cs) |
+
+**Procedure**
+
+1. `startup_project_set` QaWpf.
+2. `debug_start`, then at once `ui_wait_for_element` `id=CountButton` in QaWpf with a timeout of 30 seconds, then `debug_stop`. Do this five times.
+
+**Expected result**: Every wait returns the button. None fails with an error, although the window does not exist yet when the wait begins.
