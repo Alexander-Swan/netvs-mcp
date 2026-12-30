@@ -1,3 +1,5 @@
+using NetVsMcp.Contracts.Protocol;
+
 namespace NetVsMcp.Broker.Tests.ToolServices.Editing;
 
 public sealed class EditorToolServiceTests : BrokerToolServiceTestBase
@@ -27,6 +29,21 @@ public sealed class EditorToolServiceTests : BrokerToolServiceTestBase
 
         Assert.True(response.Success);
         Assert.Equal("selected", response.Value!.Text);
+    }
+
+
+    [Fact]
+    public async Task SelectionGet_WithoutAnActiveDocument_SaysSo()
+    {
+        var runtime = CreateRuntime();
+        runtime.Sessions.Register(CreateRegistration("vs-1", "NetVsMcp"));
+        runtime.Connections.AddOrUpdate("vs-1", new FakeVisualStudioSessionRpc("Editor.cs") { NoActiveDocument = true });
+
+        var response = await runtime.Tools.SelectionGet(sessionId: "vs-1");
+
+        Assert.False(response.Success);
+        Assert.StartsWith("No text document is active in Visual Studio.", response.Message);
+        Assert.Equal(ToolErrorCodes.FeatureUnavailable, response.Metadata!["error_code"]);
     }
 
 

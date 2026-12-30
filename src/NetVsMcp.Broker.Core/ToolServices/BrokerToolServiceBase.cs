@@ -323,7 +323,8 @@ internal abstract class BrokerToolServiceBase
         object? requestPayload = null,
         [CallerMemberName] string toolName = "",
         string? unsupportedByVsixMessage = null,
-        bool includeContext = false)
+        bool includeContext = false,
+        string? noValueMessage = null)
     {
         var stopwatch = Stopwatch.StartNew();
         var target = CreateTarget(
@@ -337,7 +338,9 @@ internal abstract class BrokerToolServiceBase
             operation,
             cancellationToken);
 
-        var response = ToValueToolResponse(dispatch);
+        var response = noValueMessage is not null && dispatch.Success && dispatch.Value is null
+            ? FailWithCode<T>(noValueMessage, ToolErrorCodes.FeatureUnavailable)
+            : ToValueToolResponse(dispatch);
         response = _inspectionResponseFormatter.Format(response, includeContext, dispatch.Session?.SolutionPath);
         if (unsupportedByVsixMessage is not null && dispatch.FailureReason == VsSessionDispatchFailureReason.UnsupportedByVsix)
         {

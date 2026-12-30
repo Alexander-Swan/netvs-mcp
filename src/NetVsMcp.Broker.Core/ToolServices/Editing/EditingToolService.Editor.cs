@@ -22,7 +22,8 @@ internal sealed partial class EditingToolService : BrokerToolServiceBase
             solutionName,
             solutionPath,
             static (connection, ct) => connection.SelectionGetAsync(ct),
-            cancellationToken);
+            cancellationToken,
+            noValueMessage: "No text document is active in Visual Studio. Open one with document_open, or select text with selection_set.");
     }
 
     [BrokerToolMetadata(BrokerToolCategory.EditDirect, requiresVisualStudioSession: true)]

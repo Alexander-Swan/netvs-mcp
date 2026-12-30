@@ -2,7 +2,7 @@
 
 Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 
-25 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+26 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -31,6 +31,7 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 | [S06-011](#s06-011--imports-organized-right-after-a-solution-opened-are-saved-as-reported) | Imports organized right after a solution opened are saved as reported | P1 | positive | FX-CONSOLE |
 | [S06-C013](#s06-c013--edits-and-previews-keep-the-active-document-active) | Edits and previews keep the active document active | P1 | state | FX-CONTRACTS |
 | [S06-C014](#s06-c014--code-actions-a-change-to-a-closed-file-can-be-reverted) | Code actions: a change to a closed file can be reverted | P0 | positive | FX-CONTRACTS |
+| [S06-C015](#s06-c015--selection-without-an-open-document-the-error-says-so) | Selection: without an open document the error says so | P2 | negative | FX-CONTRACTS |
 
 ### S06-001 — Direct write, insert, replace, save
 
@@ -670,3 +671,23 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 4. Revert the action with its `recoveryId`.
 
 **Expected result**: The action changes the file on disk without opening it. The revert reports `reverted`, and the file holds its original text.
+
+### S06-C015 — Selection: without an open document the error says so
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P2 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `document_open`, `execute_command`, `selection_get` |
+| Execution | auto |
+| C# test | [S06_Editing/SelectionTests.cs](../E2E/NetVsMcp.E2E.Tests/S06_Editing/SelectionTests.cs) |
+
+**Procedure**
+
+1. `document_open` `Scratch.cs`, then `selection_get`.
+2. `execute_command` `Window.CloseAllDocuments`, then `selection_get`.
+
+**Expected result**: The first `selection_get` returns the caret. The second fails with "No text document is active in Visual Studio" and says how to open one.

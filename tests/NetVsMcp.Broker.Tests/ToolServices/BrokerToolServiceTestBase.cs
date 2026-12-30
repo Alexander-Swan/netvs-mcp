@@ -659,9 +659,11 @@ public abstract class BrokerToolServiceTestBase
             return Task.FromResult(CreateDocument(request.Path));
         }
 
+        public bool NoActiveDocument { get; init; }
+
         public Task<SelectionInfo?> SelectionGetAsync(CancellationToken cancellationToken)
         {
-            return Task.FromResult<SelectionInfo?>(CreateSelection());
+            return Task.FromResult(NoActiveDocument ? null : CreateSelection());
         }
 
         public Task<DocumentMutationResult> DocumentWriteAsync(
