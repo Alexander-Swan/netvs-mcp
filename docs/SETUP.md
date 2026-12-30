@@ -10,7 +10,7 @@ NetVsMcp runs inside the Visual Studio extension. One VS instance hosts the loop
 4. Register a detected client or copy manual configuration, then restart or reload your MCP client.
 5. Open solutions and route requests by session ID or full solution path when several instances are available.
 
-The extension targets amd64 Visual Studio 2022 and 2026 and runs on .NET Framework 4.7.2. Normal extension use does not require the standalone broker's .NET 10 Desktop Runtime. Optional Test Explorer integration requires supported VS 18 APIs; CLI tests remain the default backend.
+The extension targets amd64 Visual Studio 2022 and 2026 and runs on .NET Framework 4.7.2. Optional Test Explorer integration requires supported VS 18 APIs; CLI tests remain the default backend.
 
 On upgrade from the old architecture, the extension removes the legacy broker's per-user Windows startup entry and stops verified same-user broker processes from the matching build channel before starting router election. Debug and Release remain isolated. Persisted settings and client endpoint URLs are retained. Do not install or launch the legacy broker MSI as a fallback for this version.
 
@@ -36,11 +36,11 @@ dotnet restore .\NetVsMcp.slnx
 .\scripts\build.ps1 -Configuration Debug
 ```
 
-Install the resulting VSIX into an experimental VS profile or launch the VSIX project under the debugger. Open that VS instance to start the endpoint; running the legacy broker project is unnecessary.
+Install the resulting VSIX into an experimental VS profile or launch the VSIX project under the debugger. Open that VS instance to start the endpoint.
 
 Debug uses port **5051**, the `netvs-mcp-debug-*` pipe, and MCP client names `netvs-debug` / `netvs-debug-web-automation`. Release uses port **5050**, the `netvs-mcp-*` pipe, and `netvs` / `netvs-web-automation`. Persisted port overrides take precedence. Debug analytics live under `%LOCALAPPDATA%\NetVsMcp\Debug\Analytics`.
 
-Historical broker and installer source is retained outside the current build and deployment path. The old application entry point exits without hosting, and standalone publish/MSI targets reject builds. Use the VSIX for deployment; its shared runtime libraries still retain their existing `NetVsMcp.Broker.*` names.
+The runtime libraries inside the VSIX keep their `NetVsMcp.Broker.*` names from the time of the standalone broker.
 
 ## Endpoints and MCP client configuration
 
