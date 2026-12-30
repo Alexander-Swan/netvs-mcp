@@ -107,7 +107,7 @@ public sealed class DialogAutomationServiceTests
     public async Task ModalDialog_ListsTextAndButtons_KeepsIdsAcrossListings_InvokesButtonOnce()
     {
         var ready = new TaskCompletionSource<Window>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
             try
@@ -140,7 +140,7 @@ public sealed class DialogAutomationServiceTests
                 new FloatingWindow { Title = "Floating window test", Width = 200, Height = 100, ShowInTaskbar = false, Owner = owner }.Show();
                 try { dialog.ShowDialog(); }
                 finally { owner.Close(); }
-                closed.TrySetResult();
+                closed.TrySetResult(true);
             }
             catch (Exception ex) { ready.TrySetException(ex); closed.TrySetException(ex); }
         }) { IsBackground = true };

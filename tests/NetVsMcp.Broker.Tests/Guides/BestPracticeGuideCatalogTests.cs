@@ -87,7 +87,7 @@ public sealed class BestPracticeGuideCatalogTests
             var order = Regex.Match(text, @"## Tool Order\r?\n(.*?)\r?\n## ", RegexOptions.Singleline).Groups[1].Value;
             Assert.Contains("need", order);
 
-            var named = Regex.Matches(order, "`([a-z]+(?:_[a-z]+)+)`").Select(match => match.Groups[1].Value).ToArray();
+            var named = Regex.Matches(order, "`([a-z]+(?:_[a-z]+)+)`").Cast<Match>().Select(match => match.Groups[1].Value).ToArray();
             Assert.NotEmpty(named);
             Assert.All(named, name => Assert.Contains(name, toolNames));
         }

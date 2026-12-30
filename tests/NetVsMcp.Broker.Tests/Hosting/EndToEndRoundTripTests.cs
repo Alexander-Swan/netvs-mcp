@@ -36,7 +36,7 @@ public sealed class EndToEndRoundTripTests
         try
         {
             // Connect a fake VSIX instance over the real named pipe, exactly as a real VS process would.
-            await using var clientPipe = new NamedPipeClientStream(
+            using var clientPipe = new NamedPipeClientStream(
                 ".",
                 pipeName,
                 PipeDirection.InOut,
@@ -178,8 +178,10 @@ public sealed class EndToEndRoundTripTests
 
     private static int GetAvailablePort()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
     }
 }

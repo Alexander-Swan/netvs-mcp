@@ -278,11 +278,11 @@ public sealed class SessionToolServiceTests : BrokerToolServiceTestBase
             using var git = Process.Start(new ProcessStartInfo
             {
                 FileName = "git",
-                ArgumentList = { "-C", root.FullName, "init", "--quiet" },
+                Arguments = $"-C \"{root.FullName}\" init --quiet",
                 UseShellExecute = false,
                 CreateNoWindow = true
             })!;
-            await git.WaitForExitAsync();
+            await git.WaitForExitAsync(CancellationToken.None);
             Assert.Equal(0, git.ExitCode);
 
             var suffix = new string('x', 120) + ".txt";
