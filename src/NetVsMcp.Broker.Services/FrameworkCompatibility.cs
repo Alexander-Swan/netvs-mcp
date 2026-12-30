@@ -1,4 +1,3 @@
-#if NET472
 using System.Diagnostics;
 
 namespace System;
@@ -56,4 +55,3 @@ internal static class FrameworkCompatibility
 
     public static Threading.Tasks.Task<string> ReadToEndAsync(this IO.StreamReader reader, Threading.CancellationToken token) => reader.ReadToEndAsync().WaitAsync(token);
 }
-#endif

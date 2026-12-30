@@ -2,7 +2,7 @@ using System.IO.Pipes;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using NetVsMcp.Broker.Services;
+using NetVsMcp.Contracts.Sessions;
 using StreamJsonRpc;
 
 sealed record QaOptions
@@ -57,6 +57,15 @@ sealed record QaOptions
 }
 
 sealed record QaMeasurement(string Phase, string Session, string Route, string Tool, double Milliseconds, bool Success);
+
+// The part of the router's management interface that the driver uses. The router library is .NET Framework only.
+public interface IRouterManagementRpc
+{
+    Task<bool> RequestRouterHandoffAsync(string sessionId, CancellationToken cancellationToken);
+    Task<RouterManagementSnapshot> GetRouterManagementAsync(CancellationToken cancellationToken);
+}
+
+public sealed record RouterManagementSnapshot(string Generation, BrokerStatus Status, int RouterProcessId);
 
 static class QaManagement
 {

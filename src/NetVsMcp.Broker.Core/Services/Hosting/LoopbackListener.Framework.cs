@@ -1,4 +1,3 @@
-#if NET472
 using System.Net;
 
 namespace NetVsMcp.Broker.Services;
@@ -40,4 +39,3 @@ internal static class LoopbackListener
         lock (Gate) ((IDisposable)listener).Dispose();
     }
 }
-#endif

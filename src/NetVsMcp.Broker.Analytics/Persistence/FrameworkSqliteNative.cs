@@ -1,4 +1,3 @@
-#if NET472
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -32,4 +31,3 @@ internal static class FrameworkSqliteNative
     [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadLibraryEx(string path, IntPtr file, uint flags);
 }
-#endif

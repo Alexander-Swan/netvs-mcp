@@ -135,11 +135,7 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
         {
             try
             {
-#if NET472
                 process.Kill();
-#else
-                process.Kill(entireProcessTree: true);
-#endif
             }
             catch (InvalidOperationException)
             {

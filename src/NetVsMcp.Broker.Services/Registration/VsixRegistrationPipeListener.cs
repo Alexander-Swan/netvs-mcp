@@ -146,7 +146,6 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
 
     private static NamedPipeServerStream CreatePipe(string pipeName)
     {
-#if NET472
         using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
         var security = new PipeSecurity();
         security.SetAccessRuleProtection(true, false);
@@ -155,14 +154,6 @@ internal sealed class VsixRegistrationPipeListener : IAsyncDisposable
             PipeAccessRights.FullControl, System.Security.AccessControl.AccessControlType.Deny));
         return new NamedPipeServerStream(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
-#else
-        return new NamedPipeServerStream(
-                pipeName,
-                PipeDirection.InOut,
-                NamedPipeServerStream.MaxAllowedServerInstances,
-                PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-#endif
     }
 
     private async Task ServeClientAsync(Stream pipe, CancellationToken cancellationToken)

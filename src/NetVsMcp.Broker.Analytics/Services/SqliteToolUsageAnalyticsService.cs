@@ -155,9 +155,7 @@ internal sealed class SqliteToolUsageAnalyticsService : IToolUsageBatchStore
 
     private SqliteConnection OpenInitializedConnection()
     {
-#if NET472
         FrameworkSqliteNative.EnsureLoaded();
-#endif
         var directory = Path.GetDirectoryName(DatabasePath);
         if (!AnalyticsStringGuard.IsNullOrEmpty(directory))
         {

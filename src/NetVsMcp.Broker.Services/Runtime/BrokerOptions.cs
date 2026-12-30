@@ -118,16 +118,11 @@ public sealed record BrokerOptions(
     public string EffectiveSettingsFilePath =>
         StringGuard.IsNullOrWhiteSpace(SettingsFilePath) ? DefaultSettingsFilePath : SettingsFilePath;
 
-#if DEBUG && NET472
+#if DEBUG
     public static string DefaultAnalyticsDatabasePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "NetVsMcp",
         "Debug",
-        "Analytics",
-        "analytics.db");
-#elif DEBUG
-    public static string DefaultAnalyticsDatabasePath => Path.Combine(
-        AppContext.BaseDirectory,
         "Analytics",
         "analytics.db");
 #else

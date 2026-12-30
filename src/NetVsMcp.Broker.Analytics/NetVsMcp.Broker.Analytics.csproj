@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net10.0-windows;net472</TargetFrameworks>
+    <TargetFramework>net472</TargetFramework>
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -20,7 +20,7 @@
     <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
-    <PackageReference Include="SQLite" Version="3.53.4" ExcludeAssets="build;buildTransitive" PrivateAssets="build;buildTransitive" Condition="'$(TargetFramework)' == 'net472'" />
+    <PackageReference Include="SQLite" Version="3.53.4" ExcludeAssets="build;buildTransitive" PrivateAssets="build;buildTransitive" />
   </ItemGroup>
 
 </Project>
