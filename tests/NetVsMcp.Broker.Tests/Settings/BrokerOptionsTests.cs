@@ -70,7 +70,9 @@ public sealed class BrokerOptionsTests
     {
 #if DEBUG
         Assert.Equal(
-            Path.Combine(AppContext.BaseDirectory, "Analytics", "analytics.db"),
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "NetVsMcp", "Debug", "Analytics", "analytics.db"),
             BrokerOptions.DefaultAnalyticsDatabasePath);
 #else
         Assert.EndsWith(Path.Combine("Analytics", "analytics.db"), BrokerOptions.DefaultAnalyticsDatabasePath);

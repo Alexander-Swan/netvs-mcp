@@ -23,7 +23,7 @@ public sealed class VsixRegistrationPipeListenerTests
 
         await listener.StartAsync(CancellationToken.None);
 
-        await using var clientPipe = new NamedPipeClientStream(
+        using var clientPipe = new NamedPipeClientStream(
             ".",
             pipeName,
             PipeDirection.InOut,
@@ -77,7 +77,7 @@ public sealed class VsixRegistrationPipeListenerTests
 
         await listener.StartAsync(CancellationToken.None);
 
-        await using var clientPipe = new NamedPipeClientStream(
+        using var clientPipe = new NamedPipeClientStream(
             ".",
             pipeName,
             PipeDirection.InOut,
