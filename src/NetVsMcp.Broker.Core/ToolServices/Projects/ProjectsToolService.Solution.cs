@@ -171,9 +171,12 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
             solutionPath,
             (connection, ct) => connection.ProjectInfoAsync(request, ct),
             cancellationToken,
-            noValueMessage: $"Project '{request.ProjectName}' was not found in the solution. Call project_list for its projects.",
+            noValueMessage: UnknownProjectMessage(request.ProjectName),
             noValueErrorCode: ToolErrorCodes.InvalidRequest);
     }
+
+    private static string UnknownProjectMessage(string projectName) =>
+        $"Project '{projectName}' was not found in the solution. Call project_list for its projects.";
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "project_add_file", Title = "Project Add File", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
@@ -268,14 +271,19 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
         }
 
         var request = new ProjectInfoRequest { ProjectName = projectName.Trim() };
-        return DispatchValueAsync(
+        return DispatchValueAsync<ProjectDependenciesResult>(
             sessionId,
             solutionName,
             solutionPath,
             async (connection, ct) =>
             {
                 var project = await connection.ProjectInfoAsync(request, ct);
-                var projectPath = project?.FullName;
+                if (project is null)
+                {
+                    return null!; // Reported with noValueMessage.
+                }
+
+                var projectPath = project.FullName;
                 if (StringGuard.IsNullOrWhiteSpace(projectPath) || !File.Exists(projectPath))
                 {
                     throw new FileNotFoundException("The project file is unavailable.");
@@ -288,7 +296,9 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
                     dependencies.ProjectReferences,
                     dependencies.PackageReferences);
             },
-            cancellationToken);
+            cancellationToken,
+            noValueMessage: UnknownProjectMessage(request.ProjectName),
+            noValueErrorCode: ToolErrorCodes.InvalidRequest);
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true)]

@@ -8,8 +8,8 @@ public sealed class UnknownProjectContractTests(RunFixture fixture) : QaSuite(fi
     private const string Unknown = "NoSuchProject";
 
     [QaCase("S04-C010", "Projects: an unknown project is the caller's mistake", Priority.P1, Fixture.Contracts,
-        Tools = "build_project project_add_file project_add_reference project_info project_remove_file "
-            + "project_remove_reference solution_remove_project startup_project_set")]
+        Tools = "build_project project_add_file project_add_reference project_dependencies project_info "
+            + "project_remove_file project_remove_reference solution_remove_project startup_project_set")]
     public Task AnUnknownProjectIsTheCallersMistake() => Contract(async test =>
     {
         var file = test.PathOf("Program.cs");
@@ -19,6 +19,7 @@ public sealed class UnknownProjectContractTests(RunFixture fixture) : QaSuite(fi
             new BuildProject(Unknown),
             new ProjectAddFile(Unknown, file),
             new ProjectAddReference(Unknown, "System.Xml", "assembly"),
+            new ProjectDependencies(Unknown),
             new ProjectInfo(Unknown),
             new ProjectRemoveFile(Unknown, file),
             new ProjectRemoveReference(Unknown, "System.Xml", "assembly"),

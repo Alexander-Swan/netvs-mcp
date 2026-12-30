@@ -448,7 +448,7 @@ Open/close, overview, project files, references, startup project, configuration.
 | Type | negative |
 | Endpoint | /mcp |
 | Fixture | FX-CONTRACTS |
-| Tools | `build_project`, `project_add_file`, `project_add_reference`, `project_info`, `project_remove_file`, `project_remove_reference`, `solution_remove_project`, `startup_project_set` |
+| Tools | `build_project`, `project_add_file`, `project_add_reference`, `project_dependencies`, `project_info`, `project_remove_file`, `project_remove_reference`, `solution_remove_project`, `startup_project_set` |
 | Execution | auto |
 | C# test | [S04_Projects/UnknownProjectContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S04_Projects/UnknownProjectContractTests.cs) |
 
