@@ -2,7 +2,7 @@
 
 Dialog listing and response, blocked operation recovery.
 
-5 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+6 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -11,6 +11,7 @@ Dialog listing and response, blocked operation recovery.
 | [S16-003](#s16-003--blocked-operation-recovers-after-the-dialog) | Blocked operation recovers after the dialog | P1 | state | FX-CONSOLE |
 | [S16-C001](#s16-c001--modalrecovery-cancel-file-open-and-inspect-the-original-operation) | ModalRecovery: cancel File Open and inspect the original operation | P0 | positive | FX-CONTRACTS |
 | [S16-C002](#s16-c002--dialogs-a-floating-tool-window-is-not-listed-as-one) | Dialogs: a floating tool window is not listed as one | P1 | positive | FX-CONTRACTS |
+| [S16-C003](#s16-c003--dialogs-the-message-holds-no-list-contents-and-is-limited) | Dialogs: the message holds no list contents and is limited | P1 | positive | FX-CONTRACTS |
 
 ### S16-001 — List and respond to a VS dialog
 
@@ -140,3 +141,24 @@ Dialog listing and response, blocked operation recovery.
 2. List the dialogs.
 
 **Expected result**: Only Open File is listed.
+
+### S16-C003 — Dialogs: the message holds no list contents and is limited
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `debug_status`, `dialog_list`, `dialog_respond`, `execute_command` |
+| Execution | auto |
+| C# test | [S16_Dialogs/DialogMessageTests.cs](../E2E/NetVsMcp.E2E.Tests/S16_Dialogs/DialogMessageTests.cs) |
+
+**Procedure**
+
+1. Execute `Debug.AttachtoProcess` and wait 3 seconds, so that its list of processes is filled.
+2. Read the dialog from the error of the command, with `dialog_list` and with `debug_status`.
+3. Cancel the dialog.
+
+**Expected result**: The message holds the texts of the dialog and at most 2000 characters. None of the three replies names a process of the list. The Cancel button is found.

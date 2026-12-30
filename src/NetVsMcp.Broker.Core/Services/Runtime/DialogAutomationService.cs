@@ -14,6 +14,15 @@ internal interface IDialogAutomationService
 // Runs in the broker, never on the VS UI thread or through the VSIX RPC queue.
 internal sealed class DialogAutomationService : IDialogAutomationService
 {
+    internal const int MaxMessageLength = 2000;
+
+    // Rows can hold private data, such as the command lines in Attach to Process, and there can be thousands.
+    private static readonly HashSet<int> ListTypes = new[]
+    {
+        ControlType.List, ControlType.ListItem, ControlType.DataGrid, ControlType.DataItem, ControlType.Table,
+        ControlType.Tree, ControlType.TreeItem
+    }.Select(type => type.Id).ToHashSet();
+
     private sealed record Button(AutomationElement Element, int[] RuntimeId);
     private sealed record Dialog(int ProcessId, long ProcessStarted, nint Handle, int[] RuntimeId,
         Dictionary<string, Button> Buttons);
@@ -58,6 +67,7 @@ internal sealed class DialogAutomationService : IDialogAutomationService
                     cancellationToken.ThrowIfCancellationRequested();
                     var element = queue.Dequeue();
                     var current = element.Current;
+                    if (ListTypes.Contains(current.ControlType.Id)) continue;
                     if (current.ControlType == ControlType.Text && !string.IsNullOrWhiteSpace(current.Name))
                         texts.Add(current.Name);
                     if (current.ControlType == ControlType.Button)
@@ -76,7 +86,8 @@ internal sealed class DialogAutomationService : IDialogAutomationService
                 }
                 var dialogId = (previous is null ? null : IdOf(previous)) ?? Guid.NewGuid().ToString("N");
                 found.Add(dialogId, new Dialog(processId, started, handle, rootRuntimeId, buttonRefs));
-                result.Add(new DialogInfo(dialogId, root.Current.Name, string.Join(Environment.NewLine, texts.Distinct()), buttons, queue.Count > 0));
+                var message = LimitMessage(string.Join(Environment.NewLine, texts.Distinct()), out var cut);
+                result.Add(new DialogInfo(dialogId, root.Current.Name, message, buttons, queue.Count > 0 || cut));
             }
             catch (ElementNotAvailableException) { /* The dialog closed during discovery. */ }
         }
@@ -90,6 +101,15 @@ internal sealed class DialogAutomationService : IDialogAutomationService
             foreach (var pair in found) dialogs.Add(pair.Key, pair.Value);
         }
         return result;
+    }
+
+    internal static string LimitMessage(string message, out bool truncated)
+    {
+        truncated = message.Length > MaxMessageLength;
+        if (!truncated) return message;
+        var length = MaxMessageLength - 1;
+        if (char.IsHighSurrogate(message[length - 1])) length--;
+        return message.Substring(0, length) + "…";
     }
 
     // A dialog already answered through Respond is gone from the registry and gets a fresh ID.

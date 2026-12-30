@@ -76,6 +76,33 @@ public sealed class DialogAutomationServiceTests
         return panel;
     }
 
+    [Theory]
+    [InlineData("Save changes?", "Save changes?", false)]
+    [InlineData("", "", false)]
+    public void Message_KeepsShortTexts(string text, string expected, bool cut)
+    {
+        Assert.Equal(expected, DialogAutomationService.LimitMessage(text, out var truncated));
+        Assert.Equal(cut, truncated);
+    }
+
+    [Fact]
+    public void Message_IsCutAtItsLimit()
+    {
+        var limit = DialogAutomationService.MaxMessageLength;
+
+        Assert.Equal(limit, DialogAutomationService.LimitMessage(new string('a', limit), out var truncated).Length);
+        Assert.False(truncated);
+
+        var cut = DialogAutomationService.LimitMessage(new string('a', limit + 1), out truncated);
+        Assert.Equal(limit, cut.Length);
+        Assert.EndsWith("…", cut);
+        Assert.True(truncated);
+
+        // A character of two code units is not split.
+        cut = DialogAutomationService.LimitMessage(new string('a', limit - 2) + "😀😀", out _);
+        Assert.False(char.IsHighSurrogate(cut[^2]));
+    }
+
     [Fact]
     public async Task ModalDialog_ListsTextAndButtons_KeepsIdsAcrossListings_InvokesButtonOnce()
     {
@@ -86,9 +113,21 @@ public sealed class DialogAutomationServiceTests
             try
             {
                 var owner = new Window { Title = "Dialog test owner", Width = 240, Height = 120, ShowInTaskbar = false };
-                var dialog = new Window { Title = "Modal dialog test", Width = 240, Height = 140, ShowInTaskbar = false };
+                var dialog = new Window { Title = "Modal dialog test", Width = 240, Height = 400, ShowInTaskbar = false };
                 var panel = new StackPanel();
                 panel.Children.Add(new TextBlock { Text = "Save test changes?" });
+                // More rows than the search visits: the buttons behind the list have to be found all the same.
+                var rows = new ListView { Height = 60, View = new GridView { Columns = { new GridViewColumn { Header = "Process" } } } };
+                var plain = new ListBox { Height = 60 };
+                var tree = new TreeView { Height = 60 };
+                VirtualizingPanel.SetIsVirtualizing(rows, false);
+                foreach (var row in Enumerable.Range(0, 600))
+                    rows.Items.Add($"secret.exe --row {row}");
+                plain.Items.Add("secret.exe --list");
+                tree.Items.Add(new TreeViewItem { Header = "secret.exe --tree" });
+                panel.Children.Add(rows);
+                panel.Children.Add(plain);
+                panel.Children.Add(tree);
                 var button = new Button { Content = "Cancel" };
                 button.Click += (_, _) => dialog.Close();
                 panel.Children.Add(button);
@@ -119,6 +158,7 @@ public sealed class DialogAutomationServiceTests
                 Assert.DoesNotContain(listed, d => d.Title == "Floating window test");
                 var first = Assert.Single(listed, d => d.Title == "Modal dialog test");
                 Assert.Contains("Save test changes?", first.Message);
+                Assert.DoesNotContain("secret.exe", first.Message);
                 Assert.False(first.Truncated);
                 Assert.False(Assert.Single(first.Buttons, b => b.Name == "Unavailable").IsEnabled);
                 var firstButton = Assert.Single(first.Buttons, b => b.Name == "Cancel");
