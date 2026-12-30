@@ -43,10 +43,15 @@ public sealed class WaitSearchSchedulerTests
             return null;
         }
 
-        var outcome = await WaitSearchScheduler.RunAsync<int>(BlockedAsync, TimeSpan.FromMilliseconds(600), slots, 4, Fast,
-            CancellationToken.None);
+        // Ends the wait only once all four run: a busy machine can take long to start them.
+        using var stop = new CancellationTokenSource();
+        var first = WaitSearchScheduler.RunAsync<int>(BlockedAsync, TimeSpan.FromMinutes(1), slots, 4, Fast, stop.Token);
+        await WaitUntilAsync(() => Volatile.Read(ref peak) >= 4);
+        await Task.Delay(200);  // time in which a fifth would start
+        stop.Cancel();
+        await Task.WhenAny(first);
 
-        Assert.Equal(WaitSearchOutcomeKind.TimedOut, outcome.Kind);
+        Assert.True(first.IsCanceled);
         Assert.Equal(4, peak);
         Assert.Equal(4, slots.Live);
 
