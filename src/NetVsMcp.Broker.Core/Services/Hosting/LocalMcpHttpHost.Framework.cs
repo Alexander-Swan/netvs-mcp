@@ -56,7 +56,6 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
         CreateOptions(webAutomation: false, profile: null);
         CreateOptions(webAutomation: true, profile: null);
         token.ThrowIfCancellationRequested();
-        var next = new EmbedIO.Net.HttpListener();
         var port = endpoint.Port;
         if (port == 0)
         {
@@ -65,13 +64,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             port = ((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
         }
-        next.AddPrefix($"http://127.0.0.1:{port}/");
-        try { next.Start(); }
-        catch (Exception ex) when (HttpPortConflictException.IsAddressInUse(ex))
-        { next.Dispose(); throw new HttpPortConflictException(port, ex); }
-        catch { next.Dispose(); throw; }
-        try { ListenerSocketInheritance.Disable(IPAddress.Loopback, port); }
-        catch { next.Dispose(); throw; }
+        var next = LoopbackListener.Start(port);
         listener = next;
         stopping = new CancellationTokenSource();
         accepting = AcceptAsync(next, stopping.Token);
@@ -82,13 +75,13 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
     {
         if (listener is null) return;
         stopping!.Cancel();
-        listener.Stop();
+        LoopbackListener.Stop(listener);
         try { if (accepting is not null) await accepting.ConfigureAwait(false); }
         catch (OperationCanceledException) { }
         Task[] pending;
         lock (gate) pending = requests.ToArray();
         await Task.WhenAll(pending).ConfigureAwait(false);
-        listener.Dispose();
+        LoopbackListener.Dispose(listener);
         listener = null;
         stopping.Dispose();
         stopping = null;
