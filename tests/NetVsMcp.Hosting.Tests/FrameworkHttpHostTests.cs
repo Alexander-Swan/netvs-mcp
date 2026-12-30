@@ -36,6 +36,10 @@ public sealed class FrameworkHttpHostTests
             var web = await PostAsync(http, "/mcp-wu", "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}");
             Assert.Contains("web_screenshot", web);
             Assert.DoesNotContain("debug_status", web);
+            Assert.DoesNotContain("\"default\":null", tools);
+            Assert.DoesNotContain("\"default\":null", web);
+            var nullArgument = await PostAsync(http, "/mcp", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"get_help\",\"arguments\":{\"query\":null,\"compact\":true}}}");
+            Assert.DoesNotContain("\"isError\":true", nullArgument);
             var profile = await PostAsync(http, "/mcp?profile=debug", "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/list\"}");
             Assert.Contains("debug_status", profile);
             Assert.DoesNotContain("document_write", profile);

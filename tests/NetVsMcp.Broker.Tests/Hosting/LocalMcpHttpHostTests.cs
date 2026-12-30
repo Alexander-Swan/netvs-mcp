@@ -210,6 +210,12 @@ public sealed class LocalMcpHttpHostTests
                 .Where(tool => tool.McpEndpointPath == McpEndpointRouting.DefaultEndpointPath).Select(tool => tool.Name).OrderBy(value => value),
                 catalogTools.Keys.OrderBy(value => value));
             Assert.All(catalogTools.Values, tool => Assert.False(StringGuard.IsNullOrWhiteSpace(tool.GetProperty("description").GetString())));
+            Assert.DoesNotContain("\"default\":null", body);
+            var readProperties = catalogTools["document_read"].GetProperty("inputSchema").GetProperty("properties");
+            Assert.Equal("string", readProperties.GetProperty("sessionId").GetProperty("type").GetString());
+            using var nullArgument = await PostMcpAsync(http, new { jsonrpc = "2.0", id = 20, method = "tools/call",
+                @params = new { name = "get_help", arguments = new { query = (string?)null, compact = true } } });
+            Assert.DoesNotContain("\"isError\":true", await nullArgument.Content.ReadAsStringAsync());
             foreach (var name in new[] { "debug_snapshot", "debug_wait_for_break" })
             {
                 var properties = catalogTools[name].GetProperty("inputSchema").GetProperty("properties");
@@ -398,7 +404,7 @@ public sealed class LocalMcpHttpHostTests
                 .GetProperty("properties")
                 .GetProperty("selector");
 
-            Assert.Equal("string", selector.GetProperty("type").EnumerateArray().First().GetString());
+            Assert.Equal("string", selector.GetProperty("type").GetString());
 
             var description = selector.GetProperty("description").GetString();
             Assert.Contains("selector string", description);

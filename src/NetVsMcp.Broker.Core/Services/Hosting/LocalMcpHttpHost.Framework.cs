@@ -263,6 +263,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
                 (!webAutomation && descriptors.TryGetValue(name, out var descriptor) && !ToolDiscoveryProfile.Includes(profile, descriptor))) continue;
             selected.Add(tool);
         }
+        ToolSchemaCompactor.Apply(selected);
         var resources = new McpServerResourceCollection();
         var target = new BestPracticeGuideResources(guides);
         foreach (var method in typeof(BestPracticeGuideResources).GetMethods())

@@ -92,6 +92,7 @@ internal sealed class LocalMcpHttpHost : IAsyncDisposable
             });
 
         var app = builder.Build();
+        ToolSchemaCompactor.Apply(app.Services.GetServices<McpServerTool>());
         MapRoutes(app);
 
         try { await app.StartAsync(cancellationToken); }

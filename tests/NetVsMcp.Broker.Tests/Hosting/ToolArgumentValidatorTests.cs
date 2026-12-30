@@ -11,10 +11,11 @@ public class ToolArgumentValidatorTests
           "properties": {
             "expectedStopId": { "type": "string" },
             "expectedGeneration": { "type": "integer" },
-            "memberPath": { "type": ["array", "null"], "items": { "type": "integer" } },
+            "memberPath": { "type": "array", "items": { "type": "integer" } },
             "includeContext": { "type": "boolean" },
             "ratio": { "type": "number" },
-            "sessionId": { "type": ["string", "null"] }
+            "sessionId": { "type": "string" },
+            "maxItems": { "type": "integer", "default": 100 }
           },
           "required": ["expectedStopId", "expectedGeneration"]
         }
@@ -44,6 +45,24 @@ public class ToolArgumentValidatorTests
     {
         Assert.Equal("Mandatory parameter 'expectedGeneration' was not provided by the agent.",
             ToolArgumentValidator.Validate(Schema, Args("""{"expectedStopId":"a","expectedGeneration":null}""")));
+    }
+
+    [Theory]
+    [InlineData("memberPath")]
+    [InlineData("sessionId")]
+    public void NullOptionalParameter_PassesAsIfLeftOut(string parameter)
+    {
+        var arguments = Args("""{"expectedStopId":"a","expectedGeneration":1}""");
+        arguments[parameter] = JsonSerializer.SerializeToElement<string?>(null);
+
+        Assert.Null(ToolArgumentValidator.Validate(Schema, arguments));
+    }
+
+    [Fact]
+    public void NullForAParameterWithAnotherDefault_IsRejected()
+    {
+        Assert.Equal("Parameter `maxItems` must be integer, not null.",
+            ToolArgumentValidator.Validate(Schema, Args("""{"expectedStopId":"a","expectedGeneration":1,"maxItems":null}""")));
     }
 
     [Fact]

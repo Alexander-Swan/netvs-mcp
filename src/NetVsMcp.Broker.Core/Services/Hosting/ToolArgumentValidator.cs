@@ -56,6 +56,8 @@ internal static class ToolArgumentValidator
         foreach (var argument in arguments)
         {
             if (!properties.TryGetProperty(argument.Key, out var property)) continue;
+            // Required nulls were refused above, so a parameter without a default is optional and defaults to null.
+            if (argument.Value.ValueKind == JsonValueKind.Null && !property.TryGetProperty("default", out _)) continue;
             var problem = Mismatch(property, argument.Value);
             if (problem is not null) return $"Parameter `{argument.Key}` {problem}";
         }
