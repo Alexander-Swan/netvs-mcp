@@ -11,7 +11,7 @@ test_results_page({ "runId": "<from test_run_and_get_results>", "offset": 0, "ma
 test_run_and_get_results({ "projectName": "App.Tests", "filter": null, "sessionId": "..." })
 ```
 
-`projectName` is optional on CLI discover/run; omit it to target the solution. Test Explorer requires it. `test_run_and_get_results` returns a batch summary and a small failure sample. The CLI backend reads saved files only: save edits first.
+`projectName` is optional on CLI discover/run; omit it to target the solution. Test Explorer requires it. `test_run` returns the single test's `name`, `outcome` and `duration`, with `message` and `stackTrace` on failure, and no `runId`. `test_run_and_get_results` returns a `runId`, a batch summary and a small failure sample. The CLI backend reads saved files only: save edits first.
 
 Use `test_debug` only for a specific test or subset. `filter` is required so the whole suite is not launched under the debugger by accident. After attach succeeds, use normal debug tools. When finished, detach from the returned test host process if it should continue.
 

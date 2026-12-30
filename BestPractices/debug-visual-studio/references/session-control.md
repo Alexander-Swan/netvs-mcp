@@ -16,6 +16,8 @@ debug_stop({ "sessionId": "..." })
 
 `debug_start` builds the startup projects first. If the build fails, it starts nothing and returns `build_failed` with the compiler `errors`: fix them and call it again. If the build is canceled, it returns `build_canceled` instead. No separate build is needed before it. `debug_restart` does the same after it has stopped the session. `debug_start_without_debugging` does not: a failed build there opens a Visual Studio dialog.
 
+`debug_start` can already return `stopped` with a `stopId` when a breakpoint is hit at once; read `location` with `debug_status` or a snapshot. `debug_start_without_debugging` returns the process ID, or `launched: true` with `processIdUnavailable: true` when Visual Studio does not reveal it.
+
 `debug_continue` waits for the next stop or the end of the program, up to `timeoutSeconds` (default 30, at most 240). Read `outcome`:
 
 - `stopped`: `location` (`file:line:column`), `function` and `breakReason` describe the new pause, `stopId` and `generation` identify it. `debug_step` returns the same.

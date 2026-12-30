@@ -4,10 +4,10 @@ Read this entrypoint, then relevant references. User/project instructions take p
 
 ## First Rules
 
-- Document/editor tools use `path`, not `documentPath`.
+- Document/editor tools use `path`, not `documentPath`; only `document_outline` uses `documentPath`.
 - Paths may be absolute or relative to the routed solution file's directory; use forward slashes.
 - Line and column values are 1-based.
-- Safe edits hold a reviewable diff until approval; direct editor tools apply at once and leave the buffer unsaved unless asked to save.
+- Safe edits wait for approval without touching the document; direct editor tools apply at once and leave the buffer unsaved unless asked to save.
 
 ## Tool Order
 

@@ -11,9 +11,11 @@ exception_settings_get({ "exceptionName": "InvalidOperationException", "sessionI
 exception_settings_set({ "exceptionName": "System.InvalidOperationException", "breakOnThrown": true, "sessionId": "..." })
 ```
 
-Some debug engines do not expose thread freeze/thaw or stack frames through EnvDTE. Report `supported: false` and use available state.
+Some debug engines do not expose thread freeze/thaw or stack frames through EnvDTE. The call then fails with the reason; report it and use available state.
 
-`exception_settings_get` returns settings keyed by exception name. A name that exists in several groups is keyed `<groupName>/<name>` instead; pass only `<name>` as `exceptionName`.
+`parallel_watch` evaluates the saved watches in the selected frame of the current thread, not on every thread. For another thread, call `watch_list` with `threadId`.
+
+`exception_settings_get` returns settings keyed by exception name. A name that exists in several groups is keyed `<groupName>/<name>` instead; pass only `<name>` as `exceptionName`. It returns every exception whose name contains that text, so pass the full type name to narrow the result.
 
 When setting an exception that is not found and `breakOnThrown` is true, the VSIX attempts to create it under Common Language Runtime Exceptions.
 

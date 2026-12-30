@@ -17,6 +17,7 @@ Inspection preserves selection/instruction position. Invalid/unavailable targets
 
 ```json
 debug_get_locals({ "threadId": 42, "stackFrame": 2, "sessionId": "..." })
+debug_evaluate({ "expression": "order.Total", "stackFrame": 2, "sessionId": "..." })
 debug_eval_many({ "expressions": ["order.Total", "customer.Id"], "stackFrame": 2, "sessionId": "..." })
 ```
 

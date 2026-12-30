@@ -16,4 +16,6 @@ Explicit routing precedence: `sessionId`, `solutionPath`, then `solutionName`. O
 
 `get_help` lists tool metadata, including `McpEndpointPath`. Most tools are served from `/mcp`; `ui_*` and `web_*` tools are served only from `/mcp-wu`.
 
-Use `netvs_doctor` for setup or routing problems. Use `vs_get_logs({ "maxFiles": 5, "maxCharsPerFile": 20000 })` only when troubleshooting needs broker-side evidence.
+Use `netvs_doctor` for setup or routing problems. `get_status` reports the routed Visual Studio's own state; `vs_get_status` reports the router and its sessions. `vs_get_usage_summary` reports locally stored call counts, durations and estimated tokens, grouped by `groupBy` and limited by date, tool or version; it needs no session.
+
+Use `vs_get_logs({ "maxFiles": 5, "maxCharsPerFile": 20000 })` only when troubleshooting needs broker-side evidence.

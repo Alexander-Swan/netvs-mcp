@@ -6,6 +6,7 @@ Read this entrypoint, then relevant references. User/project instructions take p
 
 - Start with `vs_list_sessions` when routing is uncertain.
 - `solutionPath`/`solutionName` follow the solution across restarts; `sessionId` identifies one running Visual Studio instance.
+- Send one call at a time to a session: overlapping calls, even reads, are rejected with `mutation_conflict`.
 - Repeat the chosen explicit routing field on later routed calls; NetVsMcp does not persist a global selection.
 - If the solution is not open in any session, infer it and start Visual Studio yourself, for example from your shell; see `references/launching.md`. `vs_launch_instance` and `vs_close_instance` are obsolete: avoid them.
 - `vs_context_snapshot`, `solution_overview`, and `test_run_and_get_results` each return several related reads in one call.
@@ -18,7 +19,7 @@ Only calls that need an earlier call or state are listed; other calls have no re
 - Closing a Visual Studio that is debugging opens a prompt; `debug_stop` first avoids it.
 - `dialog_respond` needs current IDs from `dialog_list` or the blocked response. Then `debug_status` with the original `operationId` gives that command's result.
 - `vs_events` needs a cursor taken before the action you want to observe, for example from `debug_snapshot`.
-- `test_results_page` needs a `runId` from a test run.
+- `test_results_page` needs a `runId` from `test_run_and_get_results`, `test_coverage_run`, or a Test Explorer `test_debug`; `test_run` returns none.
 - Test Explorer `test_discover` needs a built project; running by `id:<testId>` needs an ID from it.
 - `test_coverage_results` needs the `runId` from `test_coverage_run`; `test_coverage_file` also needs a path from those results.
 
@@ -40,4 +41,4 @@ Read references with `netvs_get_best_practices(guide, file)`; use this guide unl
 
 ## Covered Tools
 
-`vs_*`, `session_automation_control`, `netvs_doctor`, `get_help`, `execute_command`, `window_*`, `toolwindow_*`, `solution_*`, `project_*`, `startup_project_*`, `test_*`, `task_list_*`, `git_context`, and `vs_context_snapshot`.
+`vs_*`, `get_status`, `session_automation_control`, `dialog_*`, `netvs_doctor`, `netvs_get_best_practices`, `get_help`, `execute_command`, `window_*`, `toolwindow_*`, `solution_*`, `project_*`, `startup_project_*`, `test_*`, `task_list_*`, `git_context`, and `vs_context_snapshot`.

@@ -11,7 +11,11 @@ project_list({ "sessionId": "..." })
 project_info({ "projectName": "App.Core", "sessionId": "..." })
 startup_project_get({ "sessionId": "..." })
 startup_project_set({ "projectName": "App.Web", "sessionId": "..." })
+solution_add_project({ "projectPath": "D:\\Work\\App\\App.Core\\App.Core.csproj", "sessionId": "..." })
+solution_remove_project({ "projectName": "App.Core", "sessionId": "..." })
 ```
+
+`solution_info` returns `no solution open` when nothing is loaded. `solution_add_project` needs an existing project file. `solution_remove_project` keeps the project's files on disk. Both return the project's information.
 
 Use the Solution Explorer display name; if ambiguous, use `project_list`'s unique name.
 

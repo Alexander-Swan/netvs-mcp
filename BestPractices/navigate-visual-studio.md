@@ -5,7 +5,7 @@ Read this entrypoint, then relevant references. User/project instructions take p
 ## First Rules
 
 - Pass an explicit route when multiple VS windows may match.
-- Navigation, `diagnostics_*`, and breakpoint tools use `documentPath`; document/editor tools, including `document_diagnostics`, use `path`.
+- Navigation, `diagnostics_*`, and breakpoint tools and `document_outline` use `documentPath`; other document/editor tools, including `document_diagnostics`, use `path`.
 - `line` and `column` are 1-based.
 - `find_in_files` covers the loaded solution and unsaved editor text; filesystem search sees saved files only.
 

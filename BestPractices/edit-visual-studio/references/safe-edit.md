@@ -1,6 +1,6 @@
 ﻿# Safe-Edit Preview Workflow
 
-Safe edit computes a pending diff without touching the document until approval.
+Safe edit keeps a pending edit without touching the document until approval.
 
 ```json
 edit_preview({ "operation": "replace", "path": "Project/File.cs", "text": "new code", "startLine": 10, "startColumn": 1, "endLine": 12, "endColumn": 1, "sessionId": "..." })
@@ -11,6 +11,6 @@ edit_reject({ "editId": "...", "sessionId": "..." })
 
 `operation` is `write`, `insert`, or `replace`. Read the live buffer with `document_read` when needed. Approve the intended batch of edits before calling `build_and_get_errors` separately.
 
-Read the returned identifier before the follow-up call: `edit_preview` returns it as `editId`. Preserve the same explicit route for the preview and decision calls. Approval returns true when saved and false when applied without saving. Rejection returns true.
+`edit_preview` returns `editId`, `path` and the range, and `edit_list_pending` adds the operation; neither returns a diff. To review the change, read that range with `document_read` and compare it with the text you sent. Preserve the same explicit route for the preview and decision calls. Approval returns true when saved and false when applied without saving. Rejection returns true.
 
-Approval checks the whole captured document text and whether the file exists, using the current live buffer when open. If either changed, it applies nothing and retains the preview; reject that stale edit and create a fresh preview. Applying one overlapping edit can invalidate another queued preview. A transient read/apply failure can also leave a preview pending: inspect the error, pending list and actual buffer before retrying. A lost response does not justify reapplying an edit. Successful approval consumes its ID; previews live only in the current VS process. Reject only the investigation's unused previews when finished.
+Approval checks the whole captured document text and whether the file exists, using the current live buffer when open. If either changed, it fails, applies nothing and retains the preview; reject that stale edit and create a fresh preview. Applying one overlapping edit can invalidate another queued preview. A transient read/apply failure can also leave a preview pending: inspect the error, pending list and actual buffer before retrying. A lost response does not justify reapplying an edit. Successful approval consumes its ID; previews live only in the current VS process. Reject only the investigation's unused previews when finished.

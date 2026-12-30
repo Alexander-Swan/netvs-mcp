@@ -8,7 +8,7 @@ document_outline({ "documentPath": "Project/File.cs", "sessionId": "..." })
 code_workspace_symbols({ "query": "BrokerToolService", "maxResults": 100, "sessionId": "..." })
 ```
 
-`code_document_symbols` and `document_outline` call the same underlying symbol listing; choose the response shape that is easier to consume.
+`code_document_symbols` and `document_outline` return the same array of labels, such as `App.Order (NamedType) D:\App\Order.cs:3:1`; call one of them. The paths are absolute.
 
 `code_workspace_symbols` requires a non-empty `query`; `truncated: true` means more matches existed than `maxResults`. Untruncated compact results can be arrays; truncated results retain an object with `symbols` and truncation evidence.
 

@@ -1,6 +1,6 @@
 # Documents And Paths
 
-Document/editor tools use `path`, not `documentPath`. Paths may be absolute or relative to the routed solution file's directory. Use forward slashes.
+Document/editor tools use `path`, not `documentPath`; the exception is `document_outline`, which uses `documentPath`. Paths may be absolute or relative to the routed solution file's directory. Use forward slashes.
 
 ```json
 document_active({ "sessionId": "..." })
@@ -20,4 +20,4 @@ The result reports `startLine`, returned `lineCount`, `totalLines`, and `truncat
 
 Preserves line endings. Empty documents have one line; trailing newlines start empty final lines. Starting beyond EOF returns empty text and `lineCount: 0`.
 
-`document_close.policy` is `NoSave`, `Save`, or `Discard`; dirty discard requires `allowDirtyDiscard: true`.
+`document_close.policy` is `NoSave` (default), `Save`, or `Discard`. `NoSave` closes only a saved document and fails when it has unsaved changes; discarding those requires `Discard` with `allowDirtyDiscard: true`.
