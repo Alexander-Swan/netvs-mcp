@@ -882,6 +882,21 @@ public sealed class SessionToolServiceTests : BrokerToolServiceTestBase
 
 
     [Fact]
+    public async Task ProjectInfo_OfAnUnknownProject_NamesIt()
+    {
+        var runtime = CreateRuntime();
+        runtime.Sessions.Register(CreateRegistration("vs-1", "NetVsMcp"));
+        runtime.Connections.AddOrUpdate("vs-1", new FakeVisualStudioSessionRpc("Editor.cs") { NoSuchProject = true });
+
+        var response = await runtime.Tools.ProjectInfo("NoSuchProject", sessionId: "vs-1");
+
+        Assert.False(response.Success);
+        Assert.StartsWith("Project 'NoSuchProject' was not found", response.Message);
+        Assert.Equal("invalid_request", response.Metadata!["error_code"]);
+    }
+
+
+    [Fact]
     public async Task ProjectAddFile_RoutesToConnectedSession()
     {
         var runtime = CreateRuntime();

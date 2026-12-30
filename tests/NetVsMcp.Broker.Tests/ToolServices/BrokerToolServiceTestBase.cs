@@ -828,12 +828,14 @@ public abstract class BrokerToolServiceTestBase
             return Task.FromResult(CreateProject(request.ProjectName));
         }
 
+        public bool NoSuchProject { get; init; }
+
         public Task<ProjectInfo?> ProjectInfoAsync(
             ProjectInfoRequest request,
             CancellationToken cancellationToken)
         {
             LastProjectInfoRequest = request;
-            return Task.FromResult<ProjectInfo?>(CreateProject(request.ProjectName));
+            return Task.FromResult(NoSuchProject ? null : CreateProject(request.ProjectName));
         }
 
         public Task<ProjectInfo> ProjectAddFileAsync(

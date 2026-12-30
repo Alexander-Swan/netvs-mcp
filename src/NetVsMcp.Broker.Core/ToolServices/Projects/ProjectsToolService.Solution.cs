@@ -170,7 +170,9 @@ internal sealed partial class ProjectsToolService : BrokerToolServiceBase
             solutionName,
             solutionPath,
             (connection, ct) => connection.ProjectInfoAsync(request, ct),
-            cancellationToken);
+            cancellationToken,
+            noValueMessage: $"Project '{request.ProjectName}' was not found in the solution. Call project_list for its projects.",
+            noValueErrorCode: ToolErrorCodes.InvalidRequest);
     }
 
     [BrokerToolMetadata(BrokerToolCategory.Admin, requiresVisualStudioSession: true, CompactOutput = true)]
