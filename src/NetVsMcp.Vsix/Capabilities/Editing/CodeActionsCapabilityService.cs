@@ -37,9 +37,10 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
         public CodeAction Action { get; } = action;
         public string Title { get; } = title;
         public Microsoft.CodeAnalysis.Solution? Prepared { get; set; }
+        public SourceTextChange? Change { get; set; }
     }
     private readonly SnapshotActionStore<Selection> selections = new();
-    private readonly SnapshotActionStore<Microsoft.CodeAnalysis.Solution> recoveries = new(capacity: 32, retention: TimeSpan.FromMinutes(15));
+    private readonly SnapshotActionStore<SourceTextChange> recoveries = new(capacity: 32, retention: TimeSpan.FromMinutes(15));
 
     public CodeActionsCapabilityService(AsyncPackage package)
     {
@@ -116,9 +117,12 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
                     return new(false, "This action requires custom operations; guarded application supports one workspace change only.", null, Array.Empty<RenameSymbolChangeInfo>());
                 if (!SourceOnlyChangePolicy.Accepts(oldSnapshot, textOperation.ChangedSolution))
                     return new(false, "Guarded previews currently support edits to existing source documents only; structural changes require a different workflow.", null, Array.Empty<RenameSymbolChangeInfo>());
+                var change = await SourceTextChange.CreateAsync(textOperation.ChangedSolution,
+                    textOperation.ChangedSolution.GetChanges(oldSnapshot).GetProjectChanges().SelectMany(p => p.GetChangedDocuments()), cancellationToken);
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
                 // If two previews raced, retain the first prepared transformation for both callers.
-                selection.Prepared ??= textOperation.ChangedSolution;
+                if (selection.Prepared is null)
+                    (selection.Prepared, selection.Change) = (textOperation.ChangedSolution, change);
             }
             var guardedChanges = await CreateChangesAsync(oldSnapshot, selection.Prepared, cancellationToken);
             if (selection.Prepared.GetChanges(oldSnapshot).GetProjectChanges().Sum(p => p.GetChangedDocuments().Count()) > 50 ||
@@ -138,11 +142,14 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
             cancellationToken.ThrowIfCancellationRequested();
             bool accepted;
             string? applicationFailure = null;
-            try { accepted = workspaceForAction.TryApplyChanges(selection.Prepared); }
+            // The texts are the ones the action was prepared for, but the workspace may have a newer version of them.
+            var before = workspaceForAction.CurrentSolution;
+            var expected = selection.Change!.ApplyTo(before);
+            try { accepted = workspaceForAction.TryApplyChanges(expected); }
             catch (Exception ex) { accepted = false; applicationFailure = ex.Message; }
             // Capture immediately, before any async work can observe later developer edits.
             var observed = workspaceForAction.CurrentSolution;
-            return await VerifyApplicationAsync(oldSnapshot, selection.Prepared, observed, selection.Title, accepted, applicationFailure);
+            return await VerifyApplicationAsync(before, expected, observed, selection.Title, accepted, applicationFailure);
         }
 
         // Recompute rather than cache CodeAction objects across calls - the workspace
@@ -185,7 +192,8 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
         if (plan.UndoSolution is { } undo)
         {
             var key = await WorkspaceActionSnapshot.CaptureAsync(observed, CancellationToken.None);
-            recoveryId = recoveries.Add(key, "code-action-recovery", undo);
+            recoveryId = recoveries.Add(key, "code-action-recovery",
+                await SourceTextChange.CreateAsync(undo, plan.OwnedDocuments, CancellationToken.None));
         }
         var success = accepted && plan.MatchesPreview;
         var outcome = success ? "applied" : plan.Ambiguous ? "unknown" : plan.HasObservedChanges ? "failedWithChanges" : "notApplied";
@@ -204,14 +212,15 @@ internal sealed class CodeActionsCapabilityService : ICodeActionsCapabilityServi
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         var workspace = await GetVisualStudioWorkspaceAsync(cancellationToken)
             ?? throw new InvalidOperationException("Visual Studio workspace is unavailable.");
-        var before = workspace.CurrentSolution;
-        var key = await WorkspaceActionSnapshot.CaptureAsync(before, cancellationToken);
-        Microsoft.CodeAnalysis.Solution recovery;
-        try { recovery = recoveries.Take(request.RecoveryId, key, "code-action-recovery"); }
+        var key = await WorkspaceActionSnapshot.CaptureAsync(workspace.CurrentSolution, cancellationToken);
+        SourceTextChange change;
+        try { change = recoveries.Take(request.RecoveryId, key, "code-action-recovery"); }
         catch (StaleActionException)
         { throw new StaleActionException("Recovery receipt is expired, already used, or conflicts with current workspace versions. Inspect current buffers; no recovery was applied."); }
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-        if (!key.MatchesCurrent(workspace.CurrentSolution)) throw new StaleActionException("Workspace changed while preparing recovery. Inspect current buffers; no recovery was applied.");
+        var before = workspace.CurrentSolution;
+        if (!key.MatchesCurrent(before)) throw new StaleActionException("Workspace changed while preparing recovery. Inspect current buffers; no recovery was applied.");
+        var recovery = change.ApplyTo(before);
         cancellationToken.ThrowIfCancellationRequested();
         bool accepted;
         string? failure = null;

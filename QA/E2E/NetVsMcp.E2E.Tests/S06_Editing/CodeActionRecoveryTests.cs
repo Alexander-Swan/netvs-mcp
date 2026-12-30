@@ -162,6 +162,46 @@ public sealed class CodeActionRecoveryTests(RunFixture fixture) : QaSuite(fixtur
         await test.SaveAndClose(path, Text);
     });
 
+    [QaCase("S06-C014", "Code actions: a change to a closed file can be reverted", Priority.P0, Fixture.Contracts,
+        Tools = "code_actions_apply code_actions_list code_actions_revert document_list")]
+    public Task AChangeToAClosedFileCanBeReverted() => Contract(async test =>
+    {
+        RequireEnglish(test);
+        const string Text = "class ClosedAction { void M() { int value = 123; System.GC.KeepAlive(value); } }\r\n";
+        var path = test.PathOf("ClosedAction.cs");
+        await File.WriteAllTextAsync(path, Text);
+        var place = new Place(path, Text.IndexOf("123") + 1);
+
+        var action = await test.WaitFor(
+            "numeric code action in the closed file",
+            async () =>
+                Actions(await test.Ok(place.List())).FirstOrDefault(candidate =>
+                    candidate.GetString("title") == "Convert number > Convert to hex"));
+
+        var applied = await test.Ok(place.Apply(action.RequiredText("actionId")));
+        test.Check(applied.GetString("outcome") == "applied", "The action was not applied to the closed file.");
+
+        test.Check(
+            Regex.IsMatch(await SharedFile.ReadAllTextAsync(path), "0[xX]7[bB]"),
+            "The action did not change the closed file on disk.");
+
+        test.Check(
+            !JsonValue.Text(await test.Ok(new DocumentList())).Contains("ClosedAction.cs"),
+            "The file is open, so the case would not test a closed one.");
+
+        // Visual Studio notices the changed file and reads it again, as it does before a user's next call.
+        await Task.Delay(TimeSpan.FromSeconds(4));
+        var reverted = await test.Try(new CodeActionsRevert(applied.RequiredText("recoveryId")));
+
+        test.Check(
+            reverted.Succeeded && reverted.Value.GetString("outcome") == "reverted",
+            $"The change to the closed file was not reverted: {reverted.Short()}");
+
+        test.Check(
+            await SharedFile.ReadAllTextAsync(path) == Text,
+            "The closed file does not hold its original text after the revert.");
+    });
+
     private static List<object?> Actions(object? listed) =>
         listed is List<object?> rows ? rows : listed.Items("actions");
 

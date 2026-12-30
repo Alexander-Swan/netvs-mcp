@@ -2,7 +2,7 @@
 
 Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 
-24 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
+25 cases. The C# tests in `QA/E2E/NetVsMcp.E2E.Tests` carry them out.
 
 | ID | Title | Priority | Type | Fixture |
 |---|---|---|---|---|
@@ -30,6 +30,7 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 | [S06-C012](#s06-c012--safeedits-transient-read-failure-retains-an-approval-for-retry) | SafeEdits: transient read failure retains an approval for retry | P0 | positive | FX-CONTRACTS |
 | [S06-011](#s06-011--imports-organized-right-after-a-solution-opened-are-saved-as-reported) | Imports organized right after a solution opened are saved as reported | P1 | positive | FX-CONSOLE |
 | [S06-C013](#s06-c013--edits-and-previews-keep-the-active-document-active) | Edits and previews keep the active document active | P1 | state | FX-CONTRACTS |
+| [S06-C014](#s06-c014--code-actions-a-change-to-a-closed-file-can-be-reverted) | Code actions: a change to a closed file can be reverted | P0 | positive | FX-CONTRACTS |
 
 ### S06-001 — Direct write, insert, replace, save
 
@@ -647,3 +648,25 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 3. Insert text into another file that is not open, and into the first one again.
 
 **Expected result**: The scratch file stays the active document after every step.
+
+### S06-C014 — Code actions: a change to a closed file can be reverted
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P0 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `code_actions_apply`, `code_actions_list`, `code_actions_revert`, `document_list` |
+| Execution | auto |
+| C# test | [S06_Editing/CodeActionRecoveryTests.cs](../E2E/NetVsMcp.E2E.Tests/S06_Editing/CodeActionRecoveryTests.cs) |
+
+**Procedure**
+
+1. Write a new source file to the project folder and do not open it.
+2. Apply "Convert to hex" to its number. Read the file on disk.
+3. Wait 4 seconds, so that Visual Studio has read the changed file again.
+4. Revert the action with its `recoveryId`.
+
+**Expected result**: The action changes the file on disk without opening it. The revert reports `reverted`, and the file holds its original text.
