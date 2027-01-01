@@ -114,6 +114,60 @@ public sealed class BuildScopeContractTests(RunFixture fixture) : QaSuite(fixtur
             $"A build canceled during its restore is reported as {Json.Write(ended)}");
     });
 
+    [QaCase("S07-C013", "Build: every framework of a project is built, and an error in one is reported",
+        Priority.P1, Fixture.Contracts,
+        Tools = "build_and_get_errors build_project project_info solution_open")]
+    public Task EveryFrameworkOfAProjectIsBuilt() => Contract(async test =>
+    {
+        const string Project = """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup><TargetFrameworks>net10.0;net472</TargetFrameworks></PropertyGroup>
+            </Project>
+            """;
+
+        const string Source = """
+            public static class Target
+            {
+            #if NETFRAMEWORK
+                public static int Value => BROKEN;
+            #endif
+            }
+            """;
+
+        const string Solution = """<Solution><Project Path="Targets/Targets.csproj" /></Solution>""";
+        var folder = await OpenAsync(test, "Targets", Project, Solution);
+        var source = Path.Combine(folder, "Target.cs");
+        await File.WriteAllTextAsync(source, Source);
+
+        var info = Json.Write(await test.Ok(new ProjectInfo("Targets")));
+
+        test.Check(
+            info.Contains("net10.0") && info.Contains("net472"),
+            $"Not both frameworks of the project are named: {info}");
+
+        var failed = await test.Ok(new BuildAndGetErrors());
+
+        test.Check(
+            failed.Get("build").GetInteger("lastBuildInfo") == 1
+                && Json.Write(failed).Contains("CS0103")
+                && Json.Write(failed).Contains("Target.cs:4:"),
+            $"The error in the code for .NET Framework is not reported: {Json.Write(failed)}");
+
+        await test.Write(source, Source.Replace("BROKEN", "4"), save: true);
+        var build = await test.Ok(new BuildProject("Targets", waitForBuildToFinish: true));
+
+        test.Check(
+            build.GetString("outcome") == "completed" && build.GetInteger("lastBuildInfo") == 0,
+            $"The corrected project does not build: {Json.Write(build)}");
+
+        foreach (var framework in new[] { "net10.0", "net472" })
+        {
+            test.Check(
+                File.Exists(Path.Combine(folder, "bin", "Debug", framework, "Targets.dll")),
+                $"The build made no library for {framework}.");
+        }
+    });
+
     private static async Task<string> OpenAsync(ContractSteps test, string name, string project, string solution)
     {
         // Cleanup removes files the fixture does not have, and returns to the usual solution.

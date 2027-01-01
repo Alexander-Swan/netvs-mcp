@@ -27,6 +27,7 @@ Builds, cancel/status, error list, document diagnostics, output panes.
 | [S07-C010](#s07-c010--start-a-canceled-build-is-not-reported-as-a-failed-one) | Start: a canceled build is not reported as a failed one | P1 | positive | FX-CONTRACTS |
 | [S07-C011](#s07-c011--build-a-project-is-built-for-the-active-platform) | Build: a project is built for the active platform | P1 | positive | FX-CONTRACTS |
 | [S07-C012](#s07-c012--build-a-slow-restore-is-part-of-the-build-not-its-end) | Build: a slow restore is part of the build, not its end | P1 | positive | FX-CONTRACTS |
+| [S07-C013](#s07-c013--build-every-framework-of-a-project-is-built-and-an-error-in-one-is-reported) | Build: every framework of a project is built, and an error in one is reported | P1 | positive | FX-CONTRACTS |
 
 ### S07-001 — Waited solution build returns its own summary
 
@@ -520,3 +521,24 @@ Builds, cancel/status, error list, document diagnostics, output panes.
 2. Start a build during the restore, watch it for 8 seconds, then cancel it.
 
 **Expected result**: The build stays `accepted` or `running` under its own ID while the restore runs, and ends as `canceled`.
+
+### S07-C013 — Build: every framework of a project is built, and an error in one is reported
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `build_and_get_errors`, `build_project`, `project_info`, `solution_open` |
+| Execution | auto |
+| C# test | [S07_Builds/BuildScopeContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S07_Builds/BuildScopeContractTests.cs) |
+
+**Procedure**
+
+1. Open a solution whose project targets `net10.0` and `net472`, with an error in code that only .NET Framework compiles.
+2. Read the project, and build it with `build_and_get_errors`.
+3. Correct the error and build the project.
+
+**Expected result**: The project names both frameworks. The build fails with the error and its line. The second build succeeds and makes a library for each framework.

@@ -12,7 +12,7 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 | S04 | Solution and projects | 22 | 2 | [S04-solution-and-projects.md](S04-solution-and-projects.md) |
 | S05 | Documents and navigation | 22 | 8 | [S05-documents-and-navigation.md](S05-documents-and-navigation.md) |
 | S06 | Editing and refactoring | 27 | 20 | [S06-editing-and-refactoring.md](S06-editing-and-refactoring.md) |
-| S07 | Build, diagnostics and output | 21 | 9 | [S07-build-diagnostics-and-output.md](S07-build-diagnostics-and-output.md) |
+| S07 | Build, diagnostics and output | 22 | 9 | [S07-build-diagnostics-and-output.md](S07-build-diagnostics-and-output.md) |
 | S08 | IDE windows, commands and tasks | 7 | 0 | [S08-ide-windows-commands-and-tasks.md](S08-ide-windows-commands-and-tasks.md) |
 | S09 | Packages and references | 7 | 2 | [S09-packages-and-references.md](S09-packages-and-references.md) |
 | S10 | Tests and coverage | 14 | 8 | [S10-tests-and-coverage.md](S10-tests-and-coverage.md) |
@@ -29,4 +29,4 @@ These documents define the cases. The C# tests in [QA/E2E/NetVsMcp.E2E.Tests](..
 | S21 | Performance | 2 | 0 | [S21-payloads-and-startup.md](S21-payloads-and-startup.md) |
 | S90 | Schema negatives (generated) | 170 | 0 | [S90-schema-negatives-generated.md](S90-schema-negatives-generated.md) |
 
-Total: 505 cases.
+Total: 506 cases.

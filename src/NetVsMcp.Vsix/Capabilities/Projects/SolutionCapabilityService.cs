@@ -1174,7 +1174,8 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             !string.IsNullOrWhiteSpace(fullName),
             NonEmpty(TryGetProperty(project, "Language")) ?? LanguageFromProjectFile(fullName),
             TryGetProperty(project, "OutputFileName"),
-            ReadBuildProperty(project, "TargetFramework") ?? ReadBuildProperty(project, "TargetFrameworks")
+            // A multi-targeted project has both: TargetFramework is then only the one Visual Studio evaluates it for.
+            ReadBuildProperty(project, "TargetFrameworks") ?? ReadBuildProperty(project, "TargetFramework")
                 ?? NonEmpty(TryGetProperty(project, "TargetFrameworkMoniker")),
             ReadBuildProperty(project, "OutputType") ?? OutputTypeName(TryGetProperty(project, "OutputType")));
     }
