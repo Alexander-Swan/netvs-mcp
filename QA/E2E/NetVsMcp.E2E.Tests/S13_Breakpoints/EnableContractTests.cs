@@ -62,6 +62,47 @@ public sealed class EnableContractTests(RunFixture fixture) : QaSuite(fixture)
         ];
     });
 
+    [QaCase("S13-C014", "Breakpoints: disabling a group can let the program go on", Priority.P1, Fixture.Contracts,
+        Tools = "breakpoint_group_enable breakpoint_list breakpoint_set debug_start debug_status "
+            + "debug_wait_for_break")]
+    public Task DisablingAGroupCanLetTheProgramGoOn() => Contract(async test =>
+    {
+        var path = await PrepareAsync(test);
+        await test.Ok(new BreakpointSet(path, LineOf(Source, "// END"), groupName: test.Group + "-end"));
+        await test.Ok(new DebugStart());
+        var first = await test.WaitForBreak();
+
+        var disabled = await test.Ok(
+            new BreakpointGroupEnable(
+                test.Group,
+                enabled: false,
+                continueExecution: true,
+                settleTimeoutMilliseconds: 10_000));
+
+        test.Check(
+            disabled.GetInteger("matched") == 2 && disabled.GetInteger("updated") == 2,
+            $"Not both points of the group were disabled: {Json.Write(disabled)}");
+
+        var pause = await test.Ok(new DebugWaitForBreak(timeoutSeconds: 10));
+        var location = pause.Get("callStack").Items("frames")[0].GetString("location");
+
+        test.Check(
+            pause.Get("state").GetString("stopId") != first.RequiredText("stopId")
+                && $"{location}:".StartsWith($"Program.cs:{LineOf(Source, "// END")}:"),
+            $"The program stopped at {location}, not at the point of the other group.");
+
+        test.Check(
+            Json.Write(disabled).Contains(pause.Get("state").RequiredText("stopId")),
+            $"The reply does not tell where the program went: {Json.Write(disabled)}");
+
+        // The option is for disabling only.
+        await test.Ok(new BreakpointGroupEnable(test.Group, enabled: true, continueExecution: true));
+
+        test.Check(
+            (await test.Ok(new DebugStatus())).GetString("stopId") == pause.Get("state").GetString("stopId"),
+            "Enabling a group let the program go on.");
+    });
+
     /// <summary>Builds the program and sets the two points of its loop.</summary>
     private static async Task<string> PrepareAsync(ContractSteps test)
     {

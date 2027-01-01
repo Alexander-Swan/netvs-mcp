@@ -26,6 +26,7 @@ Breakpoint set/list/enable/remove, groups, hit counts, conditions, dependencies.
 | [S13-C011](#s13-c011--breakpoints-a-dependency-that-cannot-be-read-says-why) | Breakpoints: a dependency that cannot be read says why | P1 | state | FX-CONTRACTS |
 | [S13-C012](#s13-c012--breakpoints-a-point-merged-with-a-prerequisite-is-refused) | Breakpoints: a point merged with a prerequisite is refused | P1 | negative | FX-CONTRACTS |
 | [S13-C013](#s13-c013--breakpoints-one-is-enabled-and-disabled-by-its-file-and-line) | Breakpoints: one is enabled and disabled by its file and line | P1 | positive | FX-CONTRACTS |
+| [S13-C014](#s13-c014--breakpoints-disabling-a-group-can-let-the-program-go-on) | Breakpoints: disabling a group can let the program go on | P1 | positive | FX-CONTRACTS |
 
 ### S13-001 — Set, list, disable, enable, remove
 
@@ -541,3 +542,24 @@ Breakpoint set/list/enable/remove, groups, hit counts, conditions, dependencies.
 3. Do the same for a line without a breakpoint, and with a line but no file.
 
 **Expected result**: Only the breakpoint on the named line changes. A line without a breakpoint is reported as not updated, and a line without a file is refused. Neither changes anything.
+
+### S13-C014 — Breakpoints: disabling a group can let the program go on
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `breakpoint_group_enable`, `breakpoint_list`, `breakpoint_set`, `debug_start`, `debug_status`, `debug_wait_for_break` |
+| Execution | auto |
+| C# test | [S13_Breakpoints/EnableContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S13_Breakpoints/EnableContractTests.cs) |
+
+**Procedure**
+
+1. Set two breakpoints of one group in a loop, and one of another group after it. Start and stop at the first.
+2. Disable the first group with `continueExecution`.
+3. Enable it again with `continueExecution`.
+
+**Expected result**: Both points of the group are disabled before the program goes on, so that it stops at the point of the other group, and the reply identifies that stop. Enabling never lets the program go on.
