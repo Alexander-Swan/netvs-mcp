@@ -26,4 +26,21 @@ public sealed class ChangedOnDiskContractTests(RunFixture fixture) : QaSuite(fix
         var found = await test.Ok(new EditorFind("after", ContractSteps.Scratch));
         test.Check(found.Items("matches").Count == 1, $"The search reads another text: {Json.Write(found)}");
     });
+
+    [QaCase("S05-C009", "Documents: unsaved changes outlive a change by another program", Priority.P0,
+        Fixture.Contracts, Tools = "document_read document_write")]
+    public Task UnsavedChangesOutliveAChangeByAnotherProgram() => Contract(async test =>
+    {
+        const string Unsaved = "class Example { int unsaved; }\r\n";
+        var path = test.PathOf(ContractSteps.Scratch);
+        await test.Reset(Before);
+        await test.Write(ContractSteps.Scratch, Unsaved);
+        await File.WriteAllTextAsync(path, After);
+
+        // Long enough for Visual Studio to notice the change.
+        await Task.Delay(TimeSpan.FromSeconds(3));
+
+        test.Check(await test.Text() == Unsaved, "The unsaved text was lost.");
+        test.Check(await SharedFile.ReadAllTextAsync(path) == After, "Reading changed the file.");
+    });
 }
