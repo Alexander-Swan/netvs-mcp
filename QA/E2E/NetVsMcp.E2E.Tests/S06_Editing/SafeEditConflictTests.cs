@@ -236,6 +236,39 @@ public sealed class SafeEditConflictTests(RunFixture fixture) : QaSuite(fixture)
         }
     });
 
+    [QaCase("S06-C016", "SafeEdits: a change by another program to an open file refuses the approval",
+        Priority.P0, Fixture.Contracts,
+        Tools = "document_open edit_approve edit_list_pending edit_preview")]
+    public Task AChangeByAnotherProgramToAnOpenFileRefusesTheApproval() => Contract(async test =>
+    {
+        const string Other = "class ChangedByAnotherProgram {}\r\n";
+        var path = test.PathOf(Scratch);
+        await test.Reset();
+        await test.Ok(new DocumentOpen(Scratch));
+        var editId = await Preview(test, "insert", "// proposed");
+        await File.WriteAllTextAsync(path, Other);
+
+        var approval = await test.Try(new EditApprove(editId, saveAfterApply: true));
+
+        test.Check(
+            await SharedFile.ReadAllTextAsync(path) == Other,
+            "The approval overwrote the change of another program.");
+
+        test.Check(
+            !approval.Succeeded && approval.Text.Contains(Changed, StringComparison.OrdinalIgnoreCase),
+            $"The approval does not say that the document changed: {approval.Short()}");
+
+        test.Check(await PendingCount(test, editId) == 1, "The refused approval consumed the pending edit.");
+
+        // Visual Studio may not have noticed the change yet, but a fresh preview has to start from it.
+        var fresh = await Preview(test, "insert", "// fresh\r\n");
+        await test.Ok(new EditApprove(fresh, saveAfterApply: true));
+
+        test.Check(
+            await SharedFile.ReadAllTextAsync(path) == "// fresh\r\n" + Other,
+            "A fresh preview did not keep the change of the other program.");
+    });
+
     /// <summary>Previews an edit at the beginning of the scratch file.</summary>
     private static async Task<string> Preview(ContractSteps test, string operation, string text)
     {

@@ -4,13 +4,30 @@ using System.Linq;
 
 namespace NetVsMcp.Vsix.Capabilities.Editing;
 
-internal sealed class EditDocumentSnapshot(bool exists, string text)
+internal sealed class EditDocumentSnapshot(
+    bool exists, string text, string? fileHash = null, bool hasUnsavedChanges = false, bool? matchesFile = null)
 {
     public bool Exists { get; } = exists;
     public string Text { get; } = text;
 
-    public bool Matches(EditDocumentSnapshot other) =>
-        Exists == other.Exists && string.Equals(Text, other.Text, StringComparison.Ordinal);
+    /// <summary>The file under the document. The text of an open document does not show that another program changed it.</summary>
+    public string? FileHash { get; } = fileHash;
+    public bool HasUnsavedChanges { get; } = hasUnsavedChanges;
+
+    /// <summary>Whether a document without unsaved changes shows its file; null when unknown.</summary>
+    public bool? MatchesFile { get; } = matchesFile;
+
+    /// <summary>Whether an edit previewed on this snapshot can be applied to the current one.</summary>
+    public bool Matches(EditDocumentSnapshot current) =>
+        Exists == current.Exists && string.Equals(Text, current.Text, StringComparison.Ordinal) && IsFileCurrent(current);
+
+    private bool IsFileCurrent(EditDocumentSnapshot current)
+    {
+        // Saving the document itself also changes the file, so its text decides when there is nothing unsaved.
+        if (!current.HasUnsavedChanges && current.MatchesFile is { } matches)
+            return matches;
+        return FileHash is null || current.FileHash is null || FileHash == current.FileHash;
+    }
 }
 
 internal sealed class PendingEdit(

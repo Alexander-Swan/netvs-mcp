@@ -736,7 +736,7 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
                 if (!snapshot.Exists)
                     return snapshot;
                 document = OpenTextDocument(dte, edit.Request.Path, false, out textDocument);
-                return new EditDocumentSnapshot(true, textDocument.StartPoint.CreateEditPoint().GetText(textDocument.EndPoint));
+                return SnapshotOf(document, textDocument, edit.Request.Path);
             },
             edit =>
             {
@@ -974,6 +974,10 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
+        // A preview of text that the file no longer has could never be approved.
+        if (FindOpenDocument(dte, resolvedPath) is { Saved: true } && DocumentFile.Matches(resolvedPath) == false)
+            DocumentFile.Reload(resolvedPath);
+
         if (operation == "write")
         {
             snapshot = CaptureEditSnapshot(dte, resolvedPath);
@@ -985,14 +989,14 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
         if (operation == "insert")
         {
             ValidatePosition(request.Line, request.Column);
-            OpenTextDocument(dte, resolvedPath, createIfMissing: false, out var insertDocument);
-            snapshot = new EditDocumentSnapshot(true, insertDocument.StartPoint.CreateEditPoint().GetText(insertDocument.EndPoint));
+            var opened = OpenTextDocument(dte, resolvedPath, createIfMissing: false, out var insertDocument);
+            snapshot = SnapshotOf(opened, insertDocument, resolvedPath);
             return string.Empty;
         }
 
         ValidateRange(request.StartLine, request.StartColumn, request.EndLine, request.EndColumn);
-        OpenTextDocument(dte, resolvedPath, createIfMissing: false, out var textDocument);
-        snapshot = new EditDocumentSnapshot(true, textDocument.StartPoint.CreateEditPoint().GetText(textDocument.EndPoint));
+        var document = OpenTextDocument(dte, resolvedPath, createIfMissing: false, out var textDocument);
+        snapshot = SnapshotOf(document, textDocument, resolvedPath);
         var startPoint = textDocument.StartPoint.CreateEditPoint();
         var endPoint = textDocument.StartPoint.CreateEditPoint();
         startPoint.MoveToLineAndOffset(request.StartLine, request.StartColumn);
@@ -1314,12 +1318,20 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
         var document = FindOpenDocument(dte, path);
         if (document is not null)
         {
-            if (!TryReadTextDocument(document, out var text))
+            if (document.Object("TextDocument") is not TextDocument textDocument)
                 throw new NotSupportedException("The document is not a text document.");
-            return new EditDocumentSnapshot(true, text);
+            return SnapshotOf(document, textDocument, path);
         }
         return File.Exists(path)
-            ? new EditDocumentSnapshot(true, File.ReadAllText(path))
+            ? new EditDocumentSnapshot(true, File.ReadAllText(path), DocumentFile.Hash(path))
             : new EditDocumentSnapshot(false, string.Empty);
+    }
+
+    private static EditDocumentSnapshot SnapshotOf(Document document, TextDocument textDocument, string path)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var saved = document.Saved;
+        return new EditDocumentSnapshot(true, textDocument.StartPoint.CreateEditPoint().GetText(textDocument.EndPoint),
+            DocumentFile.Hash(path), !saved, saved ? DocumentFile.Matches(path) : null);
     }
 }

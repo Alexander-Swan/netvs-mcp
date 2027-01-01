@@ -58,6 +58,29 @@ public class PendingEditStoreTests
         }
     }
 
+    // Clean documents: the editor still shows the old text. Unsaved ones: the file below them was replaced.
+    [Theory]
+    [InlineData(false, false, "old", "new", false, false)]
+    [InlineData(false, false, "new", "new", false, false)]
+    [InlineData(true, true, "old", "new", null, false)]
+    [InlineData(true, true, "old", "old", null, true)]
+    [InlineData(true, false, "old", "saved", true, true)]
+    [InlineData(false, false, "old", "old", true, true)]
+    [InlineData(false, false, "old", "new", null, false)]
+    public void Approve_RejectsAFileThatAnotherProgramChanged(
+        bool wasUnsaved, bool isUnsaved, string previewedFile, string currentFile, bool? matchesFile, bool applied)
+    {
+        const string Text = "class Example {}\n";
+        var store = CreateStore(snapshot: new EditDocumentSnapshot(true, Text, previewedFile, wasUnsaved));
+
+        var result = store.Approve("edit-1",
+            _ => new EditDocumentSnapshot(true, Text, currentFile, isUnsaved, matchesFile), _ => Mutation(true));
+
+        Assert.Equal(applied, result.Applied);
+        Assert.Equal(applied ? 0 : 1, store.List().Length);
+        if (!applied) Assert.Contains("changed since", result.Message);
+    }
+
     [Fact]
     public void Approve_SuccessConsumesEdit_AndCannotApplyTwice()
     {

@@ -32,6 +32,7 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 | [S06-C013](#s06-c013--edits-and-previews-keep-the-active-document-active) | Edits and previews keep the active document active | P1 | state | FX-CONTRACTS |
 | [S06-C014](#s06-c014--code-actions-a-change-to-a-closed-file-can-be-reverted) | Code actions: a change to a closed file can be reverted | P0 | positive | FX-CONTRACTS |
 | [S06-C015](#s06-c015--selection-without-an-open-document-the-error-says-so) | Selection: without an open document the error says so | P2 | negative | FX-CONTRACTS |
+| [S06-C016](#s06-c016--safeedits-a-change-by-another-program-to-an-open-file-refuses-the-approval) | SafeEdits: a change by another program to an open file refuses the approval | P0 | negative | FX-CONTRACTS |
 
 ### S06-001 — Direct write, insert, replace, save
 
@@ -691,3 +692,24 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 2. `execute_command` `Window.CloseAllDocuments`, then `selection_get`.
 
 **Expected result**: The first `selection_get` returns the caret. The second fails with "No text document is active in Visual Studio" and says how to open one.
+
+### S06-C016 — SafeEdits: a change by another program to an open file refuses the approval
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P0 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `document_open`, `edit_approve`, `edit_list_pending`, `edit_preview` |
+| Execution | auto |
+| C# test | [S06_Editing/SafeEditConflictTests.cs](../E2E/NetVsMcp.E2E.Tests/S06_Editing/SafeEditConflictTests.cs) |
+
+**Procedure**
+
+1. Open a document and preview an edit.
+2. Write another text to its file from outside Visual Studio, and approve the edit at once, with saving.
+3. Preview and approve another edit right away.
+
+**Expected result**: The approval is refused because the document changed. The edit stays pending, and the file keeps the text of the other program. The second edit is applied to that text.
