@@ -39,6 +39,7 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 | [S11-C017](#s11-c017--start-an-error-in-a-project-the-program-does-not-need-is-no-obstacle) | Start: an error in a project the program does not need is no obstacle | P1 | positive | FX-CONTRACTS |
 | [S11-C018](#s11-c018--restart-a-failed-build-returns-the-compiler-errors) | Restart: a failed build returns the compiler errors | P1 | negative | FX-CONTRACTS |
 | [S11-C019](#s11-c019--start-right-after-a-solution-opened) | Start right after a solution opened | P1 | positive | FX-CPP |
+| [S11-C021](#s11-c021--debugging-a-net-framework-program) | Debugging a .NET Framework program | P1 | positive | FX-CONTRACTS |
 
 ### S11-001 — Start, break at breakpoint, continue, stop
 
@@ -932,3 +933,23 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 **Expected result**: The breakpoint is set. The F# editor used to lose a solution that was closed early in its load and refused every line until Visual Studio was restarted.
 
 **Cleanup**: Remove the case's own breakpoint group.
+
+### S11-C021 — Debugging a .NET Framework program
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `breakpoint_set`, `build_solution`, `debug_continue`, `debug_evaluate`, `debug_start`, `debug_step`, `debug_wait_for_break`, `module_list`, `solution_open`, `tracepoint_data`, `tracepoint_set` |
+| Execution | auto |
+| C# test | [S11_Debugger/NetFrameworkContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S11_Debugger/NetFrameworkContractTests.cs) |
+
+**Procedure**
+
+1. Open a solution with a program for `net472`, and set a breakpoint and a tracepoint.
+2. Start it. At the stop, read the locals, the version of the runtime and the modules. Step twice, then continue.
+
+**Expected result**: The program runs on .NET Framework and stops at its breakpoint. Locals, symbols, steps and the record of the tracepoint are right, and continue reports the end of the program.

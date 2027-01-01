@@ -78,6 +78,7 @@ public sealed class CatalogTests
         "S14-E09",
         "S13-C013",
         "S13-C014",
+        "S11-C021",
     ];
 
     /// <summary>The catalog calls these performance cases, but they judge routing and settings.</summary>
