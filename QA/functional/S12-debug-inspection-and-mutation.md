@@ -45,6 +45,7 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 | [S12-016](#s12-016--hot-reload-reports-a-change-that-visual-studio-rejects) | Hot Reload reports a change that Visual Studio rejects | P1 | negative | FX-CONSOLE |
 | [S12-C022](#s12-c022--expansion-the-reply-has-the-tree-of-members-its-next-offset-and-context) | Expansion: the reply has the tree of members, its next offset and context | P1 | positive | FX-CONTRACTS |
 | [S12-C023](#s12-c023--stops-a-location-has-the-column-of-the-statement) | Stops: a location has the column of the statement | P2 | positive | FX-CONTRACTS |
+| [S12-C024](#s12-c024--snapshot-an-action-is-carried-out-once-before-the-inspection) | Snapshot: an action is carried out once, before the inspection | P0 | positive | FX-CONTRACTS |
 
 ### S12-001 — Call stack, locals and frame selection
 
@@ -1145,3 +1146,24 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 1. Pause at a breakpoint, then step once.
 
 **Expected result**: Both locations have the column at which the statement starts.
+
+### S12-C024 — Snapshot: an action is carried out once, before the inspection
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P0 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `breakpoint_set`, `build_solution`, `debug_snapshot`, `debug_start`, `debug_status`, `debug_wait_for_break`, `document_write` |
+| Execution | auto |
+| C# test | [S12_Inspection/SnapshotActionContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S12_Inspection/SnapshotActionContractTests.cs) |
+
+**Procedure**
+
+1. Pause at a breakpoint. Call `debug_snapshot` with `stepOver`, `stepInto`, `stepOut` and `stepOver` again, each with the identity of the pause before it.
+2. Call it with `stepOver` and the identity of the first pause.
+3. Call it with `continue` up to the next breakpoint, then with `continue` and a short wait while the program runs on, then with `break`.
+
+**Expected result**: Every action runs exactly once, and the call stack and locals are those of the new stop. The call for an earlier pause is refused and moves nothing. The end of the wait is reported as `timedOut` and leaves the program running; `break` pauses it.
