@@ -25,6 +25,7 @@ Breakpoint set/list/enable/remove, groups, hit counts, conditions, dependencies.
 | [S13-C010](#s13-c010--breakpoints-the-list-has-the-hit-count-the-user-set-in-visual-studio) | Breakpoints: the list has the hit count the user set in Visual Studio | P1 | positive | FX-CONTRACTS |
 | [S13-C011](#s13-c011--breakpoints-a-dependency-that-cannot-be-read-says-why) | Breakpoints: a dependency that cannot be read says why | P1 | state | FX-CONTRACTS |
 | [S13-C012](#s13-c012--breakpoints-a-point-merged-with-a-prerequisite-is-refused) | Breakpoints: a point merged with a prerequisite is refused | P1 | negative | FX-CONTRACTS |
+| [S13-C013](#s13-c013--breakpoints-one-is-enabled-and-disabled-by-its-file-and-line) | Breakpoints: one is enabled and disabled by its file and line | P1 | positive | FX-CONTRACTS |
 
 ### S13-001 — Set, list, disable, enable, remove
 
@@ -519,3 +520,24 @@ Breakpoint set/list/enable/remove, groups, hit counts, conditions, dependencies.
 2. Set a tracepoint on the line of the first. Visual Studio adds no point and returns the first one.
 
 **Expected result**: The call fails as an invalid request that names the breakpoint already on the line. Nothing is added or changed.
+
+### S13-C013 — Breakpoints: one is enabled and disabled by its file and line
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `breakpoint_enable`, `breakpoint_list`, `breakpoint_set` |
+| Execution | auto |
+| C# test | [S13_Breakpoints/EnableContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S13_Breakpoints/EnableContractTests.cs) |
+
+**Procedure**
+
+1. Set breakpoints on two lines.
+2. Disable and enable one by `documentPath` and `line`, with the absolute path and with the path in the solution.
+3. Do the same for a line without a breakpoint, and with a line but no file.
+
+**Expected result**: Only the breakpoint on the named line changes. A line without a breakpoint is reported as not updated, and a line without a file is refused. Neither changes anything.
