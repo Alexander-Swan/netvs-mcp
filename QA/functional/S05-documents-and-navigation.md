@@ -26,6 +26,7 @@ Open/read/list, outline, symbols, definitions, references, call hierarchy, searc
 | [S05-C005](#s05-c005--documents-a-limited-search-keeps-its-matches-whatever-the-next-file-holds) | Documents: a limited search keeps its matches whatever the next file holds | P1 | positive | FX-CONTRACTS |
 | [S05-C006](#s05-c006--documents-a-folder-that-cannot-be-read-does-not-end-the-search) | Documents: a folder that cannot be read does not end the search | P1 | positive | FX-CONTRACTS |
 | [S05-C007](#s05-c007--document-symbols-each-has-a-name-a-kind-and-a-full-path) | Document symbols: each has a name, a kind and a full path | P2 | positive | FX-CONSOLE |
+| [S05-C008](#s05-c008--documents-an-open-document-shows-what-another-program-saved) | Documents: an open document shows what another program saved | P0 | positive | FX-CONTRACTS |
 
 ### S05-001 — Open, list, activate, read and close a document
 
@@ -469,3 +470,23 @@ Open/read/list, outline, symbols, definitions, references, call hierarchy, searc
 1. List the symbols of a program that has anonymous types.
 
 **Expected result**: Each symbol has a name, a kind and its full `path:line:column`.
+
+### S05-C008 — Documents: an open document shows what another program saved
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P0 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `document_open`, `document_read`, `editor_find` |
+| Execution | auto |
+| C# test | [S05_Navigation/ChangedOnDiskContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S05_Navigation/ChangedOnDiskContractTests.cs) |
+
+**Procedure**
+
+1. Open a document without unsaved changes.
+2. Write another text to its file from outside Visual Studio, and read and search the document.
+
+**Expected result**: Within 15 seconds, both tools see the new text.
