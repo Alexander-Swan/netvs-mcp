@@ -18,6 +18,7 @@ Discovery, runs, result paging, debugging tests, coverage.
 | [S10-C004](#s10-c004--testing-cli-runs-retain-parameterized-identities-failure-evidence-and-older-pages) | Testing: CLI runs retain parameterized identities failure evidence and older pages | P0 | positive | FX-CONTRACTS |
 | [S10-C005](#s10-c005--testing-debug-attach-owns-the-exact-runner-host-and-preserves-an-occupied-session) | Testing: debug attach owns the exact runner host and preserves an occupied session | P0 | positive | FX-CONTRACTS |
 | [S10-C006](#s10-c006--coverage-retained-run-identity-exact-line-hits-and-bounded-file-evidence) | Coverage: retained run identity exact line hits and bounded file evidence | P0 | positive | FX-CONTRACTS |
+| [S10-C007](#s10-c007--testing-a-run-has-the-results-of-every-framework-of-a-project) | Testing: a run has the results of every framework of a project | P1 | positive | FX-CONTRACTS |
 
 ### S10-001 — Discover and run all tests
 
@@ -333,3 +334,23 @@ Discovery, runs, result paging, debugging tests, coverage.
 **Independent oracle**: Executable buffer/disk comparisons, source markers and exact stop/frame/process/result identities; see the C# test.
 
 **Cleanup**: The suite always removes its owned points/watches/previews, discards its buffers, restores fixture bytes, verifies design mode and restores the original prepared solution. A cleanup failure fails the case.
+
+### S10-C007 — Testing: a run has the results of every framework of a project
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `solution_add_project`, `test_results_page`, `test_run_and_get_results` |
+| Execution | auto |
+| C# test | [S10_UnitTests/MultiTargetContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S10_UnitTests/MultiTargetContractTests.cs) |
+
+**Procedure**
+
+1. Add a test project for `net10.0` and `net472`, with one test for both and one for .NET Framework only.
+2. Run all its tests and read the results.
+
+**Expected result**: The run has three results: two of the first test and one of the second.

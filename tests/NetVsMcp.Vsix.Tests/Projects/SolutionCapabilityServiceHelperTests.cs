@@ -3,16 +3,17 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml.Linq;
 using NetVsMcp.Vsix.Capabilities.Projects;
+using NetVsMcp.Vsix.Capabilities.Testing;
 using TestCaseInfo = NetVsMcp.Vsix.Capabilities.Projects.TestCaseInfo;
 using TestResultInfo = NetVsMcp.Vsix.Capabilities.Projects.TestResultInfo;
 
 namespace NetVsMcp.Vsix.Tests.Projects;
 
 /// <summary>
-/// Covers <c>SolutionCapabilityService</c>'s pure TRX/`dotnet test` output parsing
-/// (<c>ParseTrxResults</c>, <c>ParseListedTests</c>). Both methods are private, so tests reach them via reflection
-/// instead of widening their visibility.
+/// Covers the parsing of TRX files and `dotnet test` output. <c>ParseListedTests</c> is private, so tests reach it via
+/// reflection instead of widening its visibility.
 /// </summary>
 public class SolutionCapabilityServiceHelperTests
 {
@@ -25,12 +26,8 @@ public class SolutionCapabilityServiceHelperTests
         return (IReadOnlyCollection<TestCaseInfo>)method.Invoke(null, new object?[] { output, projectName })!;
     }
 
-    private static IReadOnlyCollection<TestResultInfo> ParseTrxResults(string resultPath)
-    {
-        var method = ServiceType.GetMethod("ParseTrxResults", BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new InvalidOperationException("ParseTrxResults method not found.");
-        return (IReadOnlyCollection<TestResultInfo>)method.Invoke(null, new object?[] { resultPath })!;
-    }
+    private static IReadOnlyCollection<TestResultInfo> ParseTrxResults(string resultPath) =>
+        TrxResultReader.Read(XDocument.Load(resultPath));
 
     [Fact]
     public void ParseListedTests_ExtractsNamesBetweenHeaderAndSummary()

@@ -484,7 +484,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
             .Append("test ")
             .Append(QuoteArgument(target.Path))
             .Append(" --logger ")
-            .Append(QuoteArgument($"trx;LogFileName={runId}.trx"))
+            .Append(QuoteArgument($"trx;LogFilePrefix={runId}"))
             .Append(" --results-directory ")
             .Append(QuoteArgument(resultsDirectory));
         if (request.SingleCase) arguments.Append(" --no-build");
@@ -505,10 +505,7 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
                 arguments.ToString(),
                 target.WorkingDirectory,
                 cancellationToken).ConfigureAwait(false);
-            var resultPath = Path.Combine(resultsDirectory, $"{runId}.trx");
-            var results = File.Exists(resultPath)
-                ? ParseTrxResults(resultPath)
-                : Array.Empty<TestResultInfo>();
+            var results = TrxResultReader.ReadAll(resultsDirectory);
 
             var result = new TestOperationResult(
                 supported: process.ExitCode == 0 || results.Count > 0,
@@ -1569,11 +1566,6 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
         }
 
         return tests;
-    }
-
-    private static IReadOnlyCollection<TestResultInfo> ParseTrxResults(string resultPath)
-    {
-        return TrxResultReader.Read(XDocument.Load(resultPath));
     }
 
     private static string CreateProcessFailureMessage(string prefix, ProcessResult process)

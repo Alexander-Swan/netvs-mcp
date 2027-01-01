@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 using NetVsMcp.Vsix.Capabilities.Testing;
@@ -39,6 +40,25 @@ public class TrxResultReaderTests
     {
         var results = outcome is null ? Array.Empty<TestResultInfo>() : new[] { new TestResultInfo("test", outcome, null, null) };
         Assert.Equal(expected, TrxResultReader.Classify(exit, results));
+    }
+
+    [Fact]
+    public void EveryResultFileOfARunIsRead()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"netvsmcp-trx-{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            Assert.Empty(TrxResultReader.ReadAll(folder));
+            foreach (var (framework, outcome) in new[] { ("net10.0", "Passed"), ("net472", "Failed") })
+                File.WriteAllText(Path.Combine(folder, $"run_{framework}_20270101.trx"),
+                    $"""<TestRun xmlns="urn:trx"><Results><UnitTestResult testId="case-1" testName="Runs" outcome="{outcome}" /></Results></TestRun>""");
+
+            var results = TrxResultReader.ReadAll(folder);
+
+            Assert.Equal(new[] { "Passed", "Failed" }, results.Select(r => r.Outcome));
+            Assert.Equal("testsFailed", TrxResultReader.Classify(1, results));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 using TestResultInfo = NetVsMcp.Vsix.Capabilities.Projects.TestResultInfo;
@@ -8,6 +9,13 @@ namespace NetVsMcp.Vsix.Capabilities.Testing;
 
 internal static class TrxResultReader
 {
+    /// <summary>Reads every result file of a run. Each project and each of its target frameworks writes one.</summary>
+    public static IReadOnlyCollection<TestResultInfo> ReadAll(string directory) =>
+        Directory.GetFiles(directory, "*.trx")
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .SelectMany(path => Read(XDocument.Load(path)))
+            .ToArray();
+
     public static IReadOnlyCollection<TestResultInfo> Read(XDocument document) => document.Descendants()
         .Where(element => element.Name.LocalName == "UnitTestResult")
         .Select(element => new TestResultInfo(
