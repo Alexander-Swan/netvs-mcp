@@ -129,6 +129,7 @@ Generate >1100 known records split across two groups, ungrouped points, two file
 | E06 | Old cursors after partial clear and other-group clear report conservative truncation; cursor at/after cleanup behaves as contracted. In-flight evaluation may complete after clear; identify that token rather than labeling every post-clear record a bug. |
 | E07 | Remove breakpoint then read/clear historical name/group/location; metadata survives. Clearing VS Debug output does not clear retained data. |
 | E08 | >ordinary default record count and long messages retained without undocumented cap; explicit cleanup returns storage to expected steady state. Intentional unbounded retention must be distinguished from leaks after cleanup. |
+| E09 | Clear by exact name, by file and line, and by file alone. Each removes only its own records and keeps the points; a line without a file, or two scopes at once, is refused without removing anything. |
 
 ## F. Live JSONL file capture
 

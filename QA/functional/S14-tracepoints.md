@@ -57,6 +57,7 @@ Creation, formatting, side effects and VS hand-off, retention, files, dumps, lif
 | [S14-I04](#s14-i04--every-hit-is-recorded-once-on-one-and-four-threads) | Every hit is recorded once, on one and four threads | P1 | positive | FX-TP |
 | [S14-I05](#s14-i05--reads-and-dumps-miss-nothing-during-hits) | Reads and dumps miss nothing during hits | P1 | positive | FX-TP |
 | [S14-C16](#s14-c16--reply-paths-belong-to-the-session-the-call-names) | Reply paths belong to the session the call names | P1 | positive | FX-MULTI |
+| [S14-E09](#s14-e09--clear-by-name-line-and-file) | Clear by name, line and file | P0 | positive | FX-CONTRACTS |
 
 ### S14-A01 — Routing to the explicit session
 
@@ -1740,3 +1741,24 @@ Creation, formatting, side effects and VS hand-off, retention, files, dumps, lif
 2. Read the records with `session` naming the second instance, while the first one is active.
 
 **Expected result**: The location of every record is relative to the solution of the second instance.
+
+### S14-E09 — Clear by name, line and file
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P0 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `breakpoint_list`, `breakpoint_set`, `debug_start`, `debug_wait_for_break`, `tracepoint_data`, `tracepoint_data_clear`, `tracepoint_set` |
+| Execution | auto |
+| C# test | [S14_Tracepoints/RecordScopeContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S14_Tracepoints/RecordScopeContractTests.cs) |
+
+**Procedure**
+
+1. Set three tracepoints in one file and one in another, in one group. Run until each has five records.
+2. Call `tracepoint_data_clear` with a line but no file, and with a name and a file at once.
+3. Clear by the name of the first point, by the file and line of the second, and then by the file alone.
+
+**Expected result**: The calls without exactly one scope fail as invalid requests and remove nothing. Each other call removes the five records of its scope and reports that number; the records of every other point stay. The points stay as well.

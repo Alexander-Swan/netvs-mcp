@@ -75,6 +75,7 @@ public sealed class CatalogTests
         "S22-C001", "S22-C002", "S22-C003", "S22-C004",
         "S06-C014", "S16-C003", "S01-C001", "S17-C002", "S06-C015", "S01-C002",
         "S12-C024",
+        "S14-E09",
     ];
 
     /// <summary>The catalog calls these performance cases, but they judge routing and settings.</summary>
