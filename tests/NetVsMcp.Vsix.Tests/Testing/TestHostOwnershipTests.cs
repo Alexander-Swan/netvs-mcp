@@ -45,6 +45,18 @@ public class TestHostOwnershipTests
     public void ManagedHostMustBeTheEntryPoint(string command, bool expected) =>
         Assert.Equal(expected, TestHostOwnership.IsTestHost(P(1, 0, 1, command: command)));
 
+    [Theory]
+    [InlineData("testhost.exe", true)]
+    [InlineData("testhost.x86.exe", true)]
+    [InlineData("testhost.net472.exe", true)]
+    [InlineData("testhost.net48.x86.exe", true)]
+    [InlineData("TestHost.Net481.Arm64.exe", true)]
+    [InlineData("testhost.other.exe", false)]
+    [InlineData("mytesthost.exe", false)]
+    [InlineData("testhost.net472.exe.exe", false)]
+    public void HostsOfEveryFrameworkAreRecognizedByName(string name, bool expected) =>
+        Assert.Equal(expected, TestHostOwnership.IsTestHost(P(1, 0, 1, name)));
+
     [Fact]
     public void MultipleOwnedHostsRemainExplicitlyAmbiguous()
     {

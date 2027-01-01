@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Management;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 namespace NetVsMcp.Vsix.Capabilities.Testing;
 
@@ -21,6 +22,10 @@ internal sealed class TestProcessSnapshot(int id, int parentId, DateTime started
 /// <summary>Fail-closed attribution to the exact runner; elapsed time alone never establishes ownership.</summary>
 internal static class TestHostOwnership
 {
+    // .NET Framework has a host for each version and platform, such as testhost.net472.x86.exe.
+    private static readonly Regex HostName = new(@"\Atesthost(\.net4\d{1,2})?(\.(x86|arm64))?\.exe\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     internal static IReadOnlyList<TestProcessSnapshot> Capture()
     {
         var result = new List<TestProcessSnapshot>();
@@ -63,7 +68,7 @@ internal static class TestHostOwnership
 
     internal static bool IsTestHost(TestProcessSnapshot process)
     {
-        if (new[] { "testhost.exe", "testhost.x86.exe", "testhost.arm64.exe" }.Contains(process.Name, StringComparer.OrdinalIgnoreCase)) return true;
+        if (HostName.IsMatch(process.Name)) return true;
         if (!string.Equals(process.Name, "dotnet.exe", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(process.CommandLine)) return false;
         var argv = SplitCommandLine(process.CommandLine!);
         return HasTestHostEntryPoint(argv);

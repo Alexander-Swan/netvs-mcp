@@ -19,6 +19,7 @@ Discovery, runs, result paging, debugging tests, coverage.
 | [S10-C005](#s10-c005--testing-debug-attach-owns-the-exact-runner-host-and-preserves-an-occupied-session) | Testing: debug attach owns the exact runner host and preserves an occupied session | P0 | positive | FX-CONTRACTS |
 | [S10-C006](#s10-c006--coverage-retained-run-identity-exact-line-hits-and-bounded-file-evidence) | Coverage: retained run identity exact line hits and bounded file evidence | P0 | positive | FX-CONTRACTS |
 | [S10-C007](#s10-c007--testing-a-run-has-the-results-of-every-framework-of-a-project) | Testing: a run has the results of every framework of a project | P1 | positive | FX-CONTRACTS |
+| [S10-C008](#s10-c008--testing-a-test-can-be-debugged-on-each-framework-of-its-project) | Testing: a test can be debugged on each framework of its project | P1 | positive | FX-CONTRACTS |
 
 ### S10-001 — Discover and run all tests
 
@@ -354,3 +355,23 @@ Discovery, runs, result paging, debugging tests, coverage.
 2. Run all its tests and read the results.
 
 **Expected result**: The run has three results: two of the first test and one of the second.
+
+### S10-C008 — Testing: a test can be debugged on each framework of its project
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `breakpoint_set`, `debug_continue`, `debug_evaluate`, `debug_status`, `debug_wait_for_break`, `solution_add_project`, `test_debug` |
+| Execution | auto |
+| C# test | [S10_UnitTests/MultiTargetContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S10_UnitTests/MultiTargetContractTests.cs) |
+
+**Procedure**
+
+1. Add a test project for `net10.0` and `net472`, and set a breakpoint in a test.
+2. Debug the test with `framework` `net472`, and then with `net10.0`.
+
+**Expected result**: Each time the debugger stops in the test, and the program's own version shows that it runs on the chosen framework.

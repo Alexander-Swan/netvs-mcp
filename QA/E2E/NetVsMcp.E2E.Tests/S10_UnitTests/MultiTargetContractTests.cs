@@ -62,6 +62,51 @@ public sealed class MultiTargetContractTests(RunFixture fixture) : UnitTestSuite
             $"The results are those of {string.Join(", ", names)}.");
     });
 
+    [QaCase("S10-C008", "Testing: a test can be debugged on each framework of its project", Priority.P1,
+        Fixture.Contracts,
+        Tools = "breakpoint_set debug_continue debug_evaluate debug_status debug_wait_for_break "
+            + "solution_add_project test_debug",
+        SlowBecause = "It restores and builds a test project for two frameworks.")]
+    public Task ATestCanBeDebuggedOnEachFramework() => Contract(async test =>
+    {
+        var testFile = await AddTargetTests(test);
+        await test.Ok(new BreakpointSet(testFile, LineOf(Source, "// STOP"), groupName: test.Group));
+
+        foreach (var (framework, major) in new[] { ("net472", "4"), ("net10.0", "10") })
+        {
+            var debug = await test.Ok(
+                new TestDebug(
+                    "TargetTests",
+                    "FullyQualifiedName~OnBoth",
+                    attachTimeoutSeconds: 45,
+                    framework: framework));
+
+            test.Check(
+                debug.GetString("outcome") == "attached",
+                $"The debugger was not attached for {framework}: {Json.Write(debug)}");
+
+            var pause = await test.Ok(new DebugWaitForBreak(timeoutSeconds: 30));
+
+            if (IsHostEntry(pause))
+            {
+                await test.Ok(new DebugContinue());
+                pause = await test.Ok(new DebugWaitForBreak(timeoutSeconds: 30));
+            }
+
+            test.Check(FramesOf(pause, "TargetTests.OnBoth") == 1, $"The test did not stop: {Json.Write(pause)}");
+
+            var value = (await test.Ok(new DebugEvaluate("major"))).Get("expression");
+            test.Check(Shows(value.Get("major"), major), $"{framework} ran on {Json.Write(value)}");
+
+            await test.Ok(new DebugContinue());
+
+            await test.WaitFor(
+                "the end of the test run",
+                async () => (await test.Ok(new DebugStatus())).GetString("mode") == "dbgDesignMode" ? "ended" : null,
+                seconds: 30);
+        }
+    });
+
     /// <summary>Adds the test project to the solution and returns the path of its source file.</summary>
     private static async Task<string> AddTargetTests(ContractSteps test)
     {
