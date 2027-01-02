@@ -48,15 +48,38 @@ public class TrxResultReaderTests
         var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"netvsmcp-trx-{Guid.NewGuid():N}")).FullName;
         try
         {
-            Assert.Empty(TrxResultReader.ReadAll(folder));
+            Assert.Empty(TrxResultReader.ReadAll(folder, out _));
             foreach (var (framework, outcome) in new[] { ("net10.0", "Passed"), ("net472", "Failed") })
                 File.WriteAllText(Path.Combine(folder, $"run_{framework}_20270101.trx"),
                     $"""<TestRun xmlns="urn:trx"><Results><UnitTestResult testId="case-1" testName="Runs" outcome="{outcome}" /></Results></TestRun>""");
 
-            var results = TrxResultReader.ReadAll(folder);
+            var results = TrxResultReader.ReadAll(folder, out var unreadable);
+            Assert.Equal(0, unreadable);
 
             Assert.Equal(new[] { "Passed", "Failed" }, results.Select(r => r.Outcome));
             Assert.Equal("testsFailed", TrxResultReader.Classify(1, results));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("<TestRun xmlns=\"urn:trx\"><Results>")]
+    public void AnUnreadableResultFileDoesNotLoseTheOthers(string broken)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"netvsmcp-trx-{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "run_net10.0.trx"), broken);
+            File.WriteAllText(Path.Combine(folder, "run_net472.trx"),
+                """<TestRun xmlns="urn:trx"><Results><UnitTestResult testId="case-1" testName="Runs" outcome="Passed" /></Results></TestRun>""");
+
+            var results = TrxResultReader.ReadAll(folder, out var unreadable);
+
+            Assert.Equal("Runs", Assert.Single(results).Name);
+            Assert.Equal(1, unreadable);
+            Assert.Equal("incomplete", TrxResultReader.Classify(0, results, unreadable));
+            Assert.Equal("incomplete", TrxResultReader.Classify(1, results, unreadable));
         }
         finally { Directory.Delete(folder, recursive: true); }
     }

@@ -505,15 +505,16 @@ internal sealed partial class SolutionCapabilityService : ISolutionCapabilitySer
                 arguments.ToString(),
                 target.WorkingDirectory,
                 cancellationToken).ConfigureAwait(false);
-            var results = TrxResultReader.ReadAll(resultsDirectory);
+            var results = TrxResultReader.ReadAll(resultsDirectory, out var unreadable);
 
             var result = new TestOperationResult(
                 supported: process.ExitCode == 0 || results.Count > 0,
-                message: process.ExitCode == 0
+                message: (unreadable == 0 ? string.Empty : $"{unreadable} result file(s) could not be read, so results are missing. ")
+                    + (process.ExitCode == 0
                     ? $"CLI run produced {results.Count} test result(s) from {target.DisplayName}. RunId: {runId}."
-                    : CreateProcessFailureMessage($"Test run failed for {target.DisplayName}. RunId: {runId}", process),
+                    : CreateProcessFailureMessage($"Test run failed for {target.DisplayName}. RunId: {runId}", process)),
                 tests: [],
-                results: results, runId: runId, outcome: TrxResultReader.Classify(process.ExitCode, results), runnerExitCode: process.ExitCode,
+                results: results, runId: runId, outcome: TrxResultReader.Classify(process.ExitCode, results, unreadable), runnerExitCode: process.ExitCode,
                 coverage: request.CollectCoverage ? CoberturaCoverageReader.Read(runId, resultsDirectory) : null);
 
             var retained = await Task.Run(() => testResults.Add(result, target.Path), CancellationToken.None).ConfigureAwait(false);
