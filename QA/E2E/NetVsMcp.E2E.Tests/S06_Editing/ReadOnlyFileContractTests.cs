@@ -72,6 +72,45 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
         test.Check(wrong.Count == 0, string.Join(" ", wrong));
     });
 
+    [QaCase("S06-C019", "SafeEdits: an approved edit whose save is cancelled counts as applied", Priority.P1,
+        Fixture.Contracts,
+        Tools = "debug_status dialog_respond document_close document_read edit_approve edit_list_pending "
+            + "edit_preview editor_insert")]
+    public Task AnApprovedEditWhoseSaveIsCancelledCountsAsApplied() => Contract(async test =>
+    {
+        RequireEnglish(test);
+        var baseline = await test.Reset();
+        await test.Ok(new DocumentClose(Scratch, "Save"));
+
+        // A document with unsaved changes accepts more of them without a dialog, so that only the save asks.
+        await test.Ok(new EditorInsert(Scratch, 1, 1, "// unsaved\r\n"));
+        await test.Ok(new EditPreview("insert", Scratch, "// approved\r\n").With(new { line = 1, column = 1 }));
+        var path = test.PathOf(Scratch);
+        File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+
+        try
+        {
+            var editId = (await test.Ok(new EditListPending())).Items().Single().RequiredText("editId");
+            var (success, message) = await CancelAsync(test, new EditApprove(editId, saveAfterApply: true));
+
+            test.Check(
+                !success && message.Contains("is read-only") && message.Contains("\"applied\":true"),
+                $"The reply does not say that the edit is applied but not saved: {message}");
+
+            test.Check(
+                await test.Text() == "// approved\r\n// unsaved\r\n" + baseline,
+                "The document does not have the approved edit once.");
+
+            var pending = (await test.Ok(new EditListPending())).Items();
+            test.Check(pending.Count == 0, $"The applied edit is still pending: {Json.Write(pending)}");
+        }
+        finally
+        {
+            File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
+            await test.Try(new DocumentClose(Scratch, "Discard", allowDirtyDiscard: true));
+        }
+    });
+
     /// <summary>Makes the change and cancels every dialog it opens. Returns how it then ends.</summary>
     private static async Task<(bool Success, string Message)> CancelAsync(ContractSteps test, ToolCall change)
     {

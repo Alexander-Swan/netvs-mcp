@@ -1105,15 +1105,26 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
     private static void Save(Document document)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        document.Save();
+        Exception? failure = null;
+        try
+        {
+            document.Save();
+        }
+        catch (System.Runtime.InteropServices.COMException ex)
+        {
+            failure = ex;
+        }
 
         // Visual Studio reports no error when its dialog about the file is cancelled.
         if (!document.Saved)
-            throw new InvalidOperationException(
+            throw new DocumentNotSavedException(
                 (DocumentFile.IsReadOnly(document.FullName)
                     ? "The file is read-only, and Visual Studio did not save it. Make the file writable and call document_save. "
                     : "Visual Studio did not save the file. Call document_save to try again. ")
-                + "The open document still has its unsaved changes: do not repeat an edit.");
+                + "The open document still has its unsaved changes: do not repeat an edit."
+                + (failure is null ? string.Empty : " " + failure.Message), failure);
+        if (failure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
     private static void ValidatePosition(int line, int column)

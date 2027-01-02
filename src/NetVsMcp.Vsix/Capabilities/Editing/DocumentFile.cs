@@ -10,6 +10,9 @@ using Microsoft.VisualStudio.TextManager.Interop;
 
 namespace NetVsMcp.Vsix.Capabilities.Editing;
 
+/// <summary>The open document has the change, but its file does not.</summary>
+internal sealed class DocumentNotSavedException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
+
 /// <summary>
 /// The file under an open document. Visual Studio reloads a file that another program changed only after a moment, or
 /// not at all, and saving before that overwrites the change without a question.

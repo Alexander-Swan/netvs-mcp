@@ -35,6 +35,7 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 | [S06-C016](#s06-c016--safeedits-a-change-by-another-program-to-an-open-file-refuses-the-approval) | SafeEdits: a change by another program to an open file refuses the approval | P0 | negative | FX-CONTRACTS |
 | [S06-C017](#s06-c017--direct-edits-a-change-by-another-program-to-an-open-file-is-not-overwritten) | Direct edits: a change by another program to an open file is not overwritten | P0 | negative | FX-CONTRACTS |
 | [S06-C018](#s06-c018--edits-a-read-only-file-is-not-changed-when-its-dialog-is-cancelled) | Edits: a read-only file is not changed when its dialog is cancelled | P1 | negative | FX-CONTRACTS |
+| [S06-C019](#s06-c019--safeedits-an-approved-edit-whose-save-is-cancelled-counts-as-applied) | SafeEdits: an approved edit whose save is cancelled counts as applied | P1 | negative | FX-CONTRACTS |
 
 ### S06-001 — Direct write, insert, replace, save
 
@@ -756,3 +757,23 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 2. Change it with `editor_insert`, `editor_replace`, `document_write`, `rename_symbol_apply` and `project_add_reference`. Save a change made before the file was read-only with `document_save`. Cancel the dialog of Visual Studio if the reply reports one.
 
 **Expected result**: No call reports success in the end, and the file keeps its text. The editor tools and `document_save` say that the file is read-only. The session accepts the next call.
+
+### S06-C019 — SafeEdits: an approved edit whose save is cancelled counts as applied
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `debug_status`, `dialog_respond`, `document_close`, `document_read`, `edit_approve`, `edit_list_pending`, `edit_preview`, `editor_insert` |
+| Execution | auto |
+| C# test | [S06_Editing/ReadOnlyFileContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S06_Editing/ReadOnlyFileContractTests.cs) |
+
+**Procedure**
+
+1. Change a document without saving it, and preview another edit.
+2. Make the file read-only on disk, and approve the edit with `saveAfterApply`. Cancel the dialog of Visual Studio.
+
+**Expected result**: The approval fails, says that the file is read-only, and reports the edit as applied. The document has the edit once, and the edit is no longer pending.

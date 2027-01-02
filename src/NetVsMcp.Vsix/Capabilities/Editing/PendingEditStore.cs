@@ -107,6 +107,13 @@ internal sealed class PendingEditStore
         {
             throw;
         }
+        catch (DocumentNotSavedException ex)
+        {
+            // The document has the edit, so that approving it again could only fail.
+            lock (gate)
+                edits.Remove(editId);
+            return new EditDecisionResult(false, ex.Message, editId, true, edit.Info, null);
+        }
         catch (Exception ex)
         {
             return new EditDecisionResult(false, ex.Message, editId, false, edit.Info, null);

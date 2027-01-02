@@ -91,6 +91,7 @@ public sealed class CatalogTests
         "S06-C018",
         "S04-C014",
         "S11-C022",
+        "S06-C019",
     ];
 
     /// <summary>The catalog calls these performance cases, but they judge routing and settings.</summary>

@@ -156,6 +156,20 @@ public class PendingEditStoreTests
     }
 
     [Fact]
+    public void Approve_AnAppliedEditThatIsNotSavedIsConsumed()
+    {
+        var store = CreateStore();
+
+        var result = store.Approve("edit-1", edit => edit.Snapshot,
+            _ => throw new DocumentNotSavedException("The file is read-only."));
+
+        Assert.False(result.Success);
+        Assert.True(result.Applied);
+        Assert.Equal("The file is read-only.", result.Message);
+        Assert.Empty(store.List());
+    }
+
+    [Fact]
     public async System.Threading.Tasks.Task Approve_ConcurrentApprovalAndRejectionCannotConsumeAnApplyingEdit()
     {
         var store = CreateStore();
