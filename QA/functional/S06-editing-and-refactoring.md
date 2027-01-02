@@ -34,6 +34,7 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 | [S06-C015](#s06-c015--selection-without-an-open-document-the-error-says-so) | Selection: without an open document the error says so | P2 | negative | FX-CONTRACTS |
 | [S06-C016](#s06-c016--safeedits-a-change-by-another-program-to-an-open-file-refuses-the-approval) | SafeEdits: a change by another program to an open file refuses the approval | P0 | negative | FX-CONTRACTS |
 | [S06-C017](#s06-c017--direct-edits-a-change-by-another-program-to-an-open-file-is-not-overwritten) | Direct edits: a change by another program to an open file is not overwritten | P0 | negative | FX-CONTRACTS |
+| [S06-C018](#s06-c018--edits-a-read-only-file-is-not-changed-when-its-dialog-is-cancelled) | Edits: a read-only file is not changed when its dialog is cancelled | P1 | negative | FX-CONTRACTS |
 
 ### S06-001 — Direct write, insert, replace, save
 
@@ -735,3 +736,23 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 3. Do the same with `editor_replace`.
 
 **Expected result**: The first call is refused because the file changed on disk, and the file keeps the text of the other program. The document then shows that text, and the repeated call edits it.
+
+### S06-C018 — Edits: a read-only file is not changed when its dialog is cancelled
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `debug_status`, `dialog_respond`, `document_close`, `document_write`, `editor_insert`, `project_add_reference`, `rename_symbol_apply` |
+| Execution | auto |
+| C# test | [S06_Editing/ReadOnlyFileContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S06_Editing/ReadOnlyFileContractTests.cs) |
+
+**Procedure**
+
+1. Make a file read-only on disk.
+2. Change it with `editor_insert`, `document_write`, `rename_symbol_apply` and `project_add_reference`. Cancel the dialog of Visual Studio if the reply reports one.
+
+**Expected result**: No change reports success in the end, and the file keeps its text. The session accepts the next call.
