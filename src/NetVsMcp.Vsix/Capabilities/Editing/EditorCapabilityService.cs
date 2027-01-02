@@ -82,6 +82,19 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
             _ => vsSaveChanges.vsSaveChangesNo
         };
 
+        if (!document.Saved && request.Policy == DocumentClosePolicy.Save)
+        {
+            // Close does not tell whether the save was cancelled.
+            try
+            {
+                Save(document);
+            }
+            catch (DocumentNotSavedException ex)
+            {
+                return new DocumentCloseResult(false, "The document was not closed. " + ex.Message, info, request.Policy);
+            }
+        }
+
         document.Close(saveChanges);
         return new DocumentCloseResult(true, "Document closed.", CreateClosedDocumentInfo(info), request.Policy);
     }

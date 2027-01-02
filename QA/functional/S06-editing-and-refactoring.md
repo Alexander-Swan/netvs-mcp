@@ -754,9 +754,9 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 **Procedure**
 
 1. Make a file read-only on disk.
-2. Change it with `editor_insert`, `editor_replace`, `document_write`, `rename_symbol_apply` and `project_add_reference`. Save a change made before the file was read-only with `document_save`. Cancel the dialog of Visual Studio if the reply reports one.
+2. Change it with `editor_insert`, `editor_replace`, `document_write`, `rename_symbol_apply` and `project_add_reference`. Save a change made before the file was read-only with `document_save`, and with `document_close` and the policy `Save`. Cancel the dialog of Visual Studio if the reply reports one.
 
-**Expected result**: No call reports success in the end, and the file keeps its text. The editor tools and `document_save` say that the file is read-only. The session accepts the next call.
+**Expected result**: No call reports success in the end, and the file keeps its text. The editor tools, `document_save` and `document_close` say that the file is read-only. The session accepts the next call.
 
 ### S06-C019 — SafeEdits: an approved edit whose save is cancelled counts as applied
 

@@ -21,6 +21,7 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
             (Scratch, new EditorReplace(Scratch, 1, 1, 1, 2, "x", saveAfterEdit: true)),
             (Scratch, new DocumentWrite(Scratch, "class Other {}\r\n", saveAfterWrite: true)),
             (Scratch, new DocumentSave(Scratch)),
+            (Scratch, new DocumentClose(Scratch, "Save")),
             (Scratch, new RenameSymbolApply(Scratch, 1, 7, "Renamed")),
             (Project, new ProjectAddReference("NoSymbolsFixture", "System.Xml", "assembly")),
         };
@@ -34,7 +35,7 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
             var path = test.PathOf(file);
             var before = await SharedFile.ReadAllTextAsync(path);
 
-            if (change is DocumentSave)
+            if (change is DocumentSave or DocumentClose)
             {
                 await test.Ok(new EditorInsert(Scratch, 1, 1, "// unsaved\r\n"));
             }
@@ -56,7 +57,7 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
                 }
 
                 // Only these tools know that the file is the reason. The others pass on what Visual Studio reports.
-                if (change is EditorInsert or EditorReplace or DocumentWrite or DocumentSave
+                if (change is EditorInsert or EditorReplace or DocumentWrite or DocumentSave or DocumentClose
                     && !message.Contains("is read-only"))
                 {
                     wrong.Add($"{change.Tool} does not say that the file is read-only: {message}");

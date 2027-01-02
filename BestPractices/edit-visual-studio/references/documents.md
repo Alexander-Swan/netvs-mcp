@@ -20,4 +20,4 @@ The result reports `startLine`, returned `lineCount`, `totalLines`, and `truncat
 
 Preserves line endings. Empty documents have one line; trailing newlines start empty final lines. Starting beyond EOF returns empty text and `lineCount: 0`.
 
-`document_close.policy` is `NoSave` (default), `Save`, or `Discard`. `NoSave` closes only a saved document and fails when it has unsaved changes; discarding those requires `Discard` with `allowDirtyDiscard: true`.
+`document_close.policy` is `NoSave` (default), `Save`, or `Discard`. `NoSave` closes only a saved document and fails when it has unsaved changes; discarding those requires `Discard` with `allowDirtyDiscard: true`. `Save` fails and leaves the document open when Visual Studio does not save it.
