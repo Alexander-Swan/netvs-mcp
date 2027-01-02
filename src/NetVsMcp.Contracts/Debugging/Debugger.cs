@@ -241,7 +241,9 @@ public sealed record ThreadCallStackResult(
     bool Supported,
     string? Message,
     DebugThreadInfo? Thread,
-    IReadOnlyCollection<CallStackFrameInfo> Frames);
+    IReadOnlyCollection<CallStackFrameInfo> Frames,
+    /// <inheritdoc cref="CallStackResult.AwaitedBy"/>
+    IReadOnlyCollection<CallStackFrameInfo>? AwaitedBy = null);
 
 public sealed class ImmediateExecuteRequest
 {
@@ -405,7 +407,12 @@ public sealed record CallStackResult(
     IReadOnlyCollection<CallStackFrameInfo> Frames,
     /// <summary>True when additional frames were omitted from the response.</summary>
     bool HasMore = false,
-    DebugInspectionContext? Context = null);
+    DebugInspectionContext? Context = null,
+    /// <summary>
+    /// The methods that wait for the one the thread resumed after an await, nearest first. They are not on the thread's
+    /// stack, so they have no frame index and no locals.
+    /// </summary>
+    IReadOnlyCollection<CallStackFrameInfo>? AwaitedBy = null);
 
 /// <summary>Controls the number of call-stack frames returned by a debugger query.</summary>
 public sealed class CallStackRequest
@@ -415,6 +422,9 @@ public sealed class CallStackRequest
     /// compatibility default.
     /// </summary>
     public int? MaxFrames { get; set; }
+
+    /// <summary>Leaves out <see cref="CallStackResult.AwaitedBy"/>, for a caller that needs only the frames.</summary>
+    public bool OmitAwaitingMethods { get; set; }
 }
 
 public sealed record CallStackFrameInfo(

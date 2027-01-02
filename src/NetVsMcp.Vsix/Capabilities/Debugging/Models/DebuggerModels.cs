@@ -572,18 +572,21 @@ internal sealed class BreakpointMetadata
 
 internal sealed class CallStackResult
 {
-    public CallStackResult(DebuggerStateInfo state, IReadOnlyCollection<CallStackFrameInfo> frames, bool hasMore = false, NetVsMcp.Contracts.Debugging.DebugInspectionContext? context = null)
+    public CallStackResult(DebuggerStateInfo state, IReadOnlyCollection<CallStackFrameInfo> frames, bool hasMore = false, NetVsMcp.Contracts.Debugging.DebugInspectionContext? context = null,
+        IReadOnlyCollection<CallStackFrameInfo>? awaitedBy = null)
     {
         State = state;
         Frames = frames;
         HasMore = hasMore;
         Context = context;
+        AwaitedBy = awaitedBy;
     }
 
     public DebuggerStateInfo State { get; }
     public IReadOnlyCollection<CallStackFrameInfo> Frames { get; }
     public bool HasMore { get; }
     public NetVsMcp.Contracts.Debugging.DebugInspectionContext? Context { get; }
+    public IReadOnlyCollection<CallStackFrameInfo>? AwaitedBy { get; }
 }
 
 internal sealed class CallStackRequest
@@ -888,8 +891,10 @@ internal sealed class ThreadCallStackRequest
 
 internal sealed class ThreadCallStackResult
 {
-    public ThreadCallStackResult(bool supported, string? message, DebugThreadInfo? thread, IReadOnlyCollection<CallStackFrameInfo> frames)
+    public ThreadCallStackResult(bool supported, string? message, DebugThreadInfo? thread, IReadOnlyCollection<CallStackFrameInfo> frames,
+        IReadOnlyCollection<CallStackFrameInfo>? awaitedBy = null)
     {
+        AwaitedBy = awaitedBy;
         Supported = supported;
         Message = message;
         Thread = thread;
@@ -900,6 +905,7 @@ internal sealed class ThreadCallStackResult
     public string? Message { get; }
     public DebugThreadInfo? Thread { get; }
     public IReadOnlyCollection<CallStackFrameInfo> Frames { get; }
+    public IReadOnlyCollection<CallStackFrameInfo>? AwaitedBy { get; }
 }
 
 internal sealed class ImmediateExecuteRequest

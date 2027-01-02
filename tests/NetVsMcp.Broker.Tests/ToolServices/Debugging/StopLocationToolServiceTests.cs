@@ -30,6 +30,7 @@ public sealed class StopLocationToolServiceTests : BrokerToolServiceTestBase
                 Assert.Equal("next", request.ExpectedStopId);
                 Assert.Equal(1, request.ExpectedGeneration);
                 Assert.Equal(1, request.CallStack!.MaxFrames);
+                Assert.True(request.CallStack.OmitAwaitingMethods);
                 return Task.FromResult(Inspection(Line32));
             }
         };

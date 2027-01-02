@@ -17,10 +17,15 @@ public sealed class AsyncContractTests(RunFixture fixture) : QaSuite(fixture)
             {
                 int value = 1;
                 value = await AddAsync(value); // STOP
-                value = await AddAsync(value); // NEXT
+                value = await PassAsync(value); // NEXT
                 try { await FailAsync(); }
                 catch (InvalidOperationException) { value = -1; }
                 Console.WriteLine(value); // LAST
+            }
+            static async Task<int> PassAsync(int number)
+            {
+                int result = await AddAsync(number); // MIDDLE
+                return result;
             }
             static async Task<int> AddAsync(int number)
             {
@@ -37,7 +42,8 @@ public sealed class AsyncContractTests(RunFixture fixture) : QaSuite(fixture)
 
     [QaCase("S11-C022", "Debugging across an await", Priority.P0, Fixture.Contracts,
         Tools = "breakpoint_set build_solution debug_continue debug_evaluate debug_exception debug_get_callstack "
-            + "debug_start debug_step debug_wait_for_break document_write exception_settings_set")]
+            + "debug_get_threads debug_start debug_step debug_wait_for_break document_write exception_settings_set "
+            + "thread_get_callstack")]
     public Task DebuggingAcrossAnAwait() => Contract(async test =>
     {
         var path = test.PathOf("Program.cs");
@@ -46,6 +52,11 @@ public sealed class AsyncContractTests(RunFixture fixture) : QaSuite(fixture)
         await test.Ok(new BreakpointSet(path, LineOf(Source, "// STOP"), groupName: test.Group));
         await test.Ok(new DebugStart());
         await test.WaitForBreak(seconds: 60);
+        var first = await test.Ok(new DebugGetCallstack());
+
+        test.Check(
+            first.Get("awaitedBy") is null,
+            $"Awaiting methods are listed before any await: {Json.Write(first)}");
 
         // The step ends on the same thread or another, but always after the awaited task.
         await test.Ok(new DebugStep("over"));
@@ -55,14 +66,30 @@ public sealed class AsyncContractTests(RunFixture fixture) : QaSuite(fixture)
         await test.Ok(new DebugContinue());
         await IsAt(test, "// INNER", "number", "11");
 
-        // The frames are those of the thread. The awaiting method is not on it, and the reply does not name it.
-        var frames = (await test.Ok(new DebugGetCallstack(maxFrames: 30))).Items("frames");
+        // The frames are those of the thread. The awaiting methods are not on it, so they have a list of their own.
+        var stack = await test.Ok(new DebugGetCallstack(maxFrames: 30));
+        var frames = stack.Items("frames");
 
         test.Check(
             frames.Count > 2
                 && frames[0].GetString("function")!.EndsWith("AddAsync")
                 && frames[1].GetString("function") == "[Resuming Async Method]",
             $"The call stack does not show a method that goes on after an await: {Json.Write(frames)}");
+
+        var thread = (await test.Ok(new DebugGetThreads())).Items("threads")
+            .First(item => item.Get("isCurrent") is true)
+            .RequiredNumber("id");
+
+        foreach (var reply in new[] { stack, await test.Ok(new ThreadGetCallstack(thread)) })
+        {
+            var awaiting = reply.Items("awaitedBy");
+
+            test.Check(
+                awaiting.Count == 2
+                    && IsFrame(awaiting[0], "PassAsync", "// MIDDLE")
+                    && IsFrame(awaiting[1], "Main", "// NEXT"),
+                $"The call stack does not name the awaiting methods: {Json.Write(reply)}");
+        }
 
         await test.Ok(new ExceptionSettingsSet(Exception, breakOnThrown: true));
         await test.Ok(new DebugContinue());
@@ -91,6 +118,10 @@ public sealed class AsyncContractTests(RunFixture fixture) : QaSuite(fixture)
 
         await IsAt(test, "// LAST", "value", "-1");
     });
+
+    private static bool IsFrame(object? frame, string method, string marker) =>
+        frame.GetString("function")!.EndsWith(method)
+            && frame.GetString("location")!.StartsWith($"Program.cs:{LineOf(Source, marker)}");
 
     private static async Task<string> Location(ContractSteps test) =>
         Json.Write((await test.Ok(new DebugGetCallstack())).Items("frames")[0]);

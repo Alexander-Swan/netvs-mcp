@@ -564,8 +564,9 @@ internal sealed class CompactMcpResponseFormatter : IMcpResponseFormatter
 
     private static void CompactFrames(JsonObject stack)
     {
-        if (stack["frames"] is JsonArray frames)
-            foreach (var frame in frames.OfType<JsonObject>()) CompactFrame(frame);
+        foreach (var list in new[] { "frames", "awaitedBy" })
+            if (stack[list] is JsonArray frames)
+                foreach (var frame in frames.OfType<JsonObject>()) CompactFrame(frame);
     }
 
     private static void CompactRange(JsonObject edit)

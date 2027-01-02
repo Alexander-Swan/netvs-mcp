@@ -47,13 +47,17 @@ internal sealed partial class DebuggerCapabilityService
     private static DkmSourcePosition? ReadManagedSource(int? processId, int threadId)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (processId is null) return null;
-        var process = DkmProcess.GetProcesses().SingleOrDefault(p => !p.IsUnloaded && p.LivePart?.Id == processId);
-        if (process is null || !process.GetRuntimeInstances().OfType<DkmClrRuntimeInstance>().Any()) return null;
-        var frame = process.GetThreads().SingleOrDefault(t => t.SystemPart?.Id == threadId)?.GetTopStackFrame();
+        var frame = FindManagedProcess(processId)?.GetThreads().SingleOrDefault(t => t.SystemPart?.Id == threadId)?.GetTopStackFrame();
         return frame?.InstructionAddress is DkmClrInstructionAddress
             ? frame.GetInstructionSymbol()?.GetSourcePosition(DkmSourcePositionFlags.None, null, out _)
             : null;
+    }
+
+    private static DkmProcess? FindManagedProcess(int? processId)
+    {
+        if (processId is null) return null;
+        var process = DkmProcess.GetProcesses().SingleOrDefault(p => !p.IsUnloaded && p.LivePart?.Id == processId);
+        return process is not null && process.GetRuntimeInstances().OfType<DkmClrRuntimeInstance>().Any() ? process : null;
     }
 
     private static int? ProcessIdOf(EnvDTE.Thread thread)

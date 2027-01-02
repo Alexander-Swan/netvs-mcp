@@ -904,7 +904,8 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
             if (frames.Count > 0) frames[0] = WithTopFrameColumn(frames[0], context.ProcessId, thread.ID);
             if (frames.Count == 0)
                 throw new InspectionUnavailableException("Visual Studio reports a pause but stack enumeration is not ready. Wait for frame readiness without repeating execution.");
-            callStack = new CallStackResult(state, frames, availableFrames.Count > frames.Count, context);
+            callStack = new CallStackResult(state, frames, availableFrames.Count > frames.Count, context,
+                request.CallStack.OmitAwaitingMethods ? null : ReadAwaitingMethods(availableFrames, context.ProcessId));
         }
         execution.Validate(debugger.CurrentMode.ToString(), pinnedStopId, pinnedGeneration);
         cancellationToken.ThrowIfCancellationRequested();
@@ -1388,7 +1389,7 @@ internal sealed partial class DebuggerCapabilityService : IDebuggerCapabilitySer
         }
 
         if (frames.Count > 0) frames[0] = WithTopFrameColumn(frames[0], ProcessIdOf(thread), thread.ID);
-        return new ThreadCallStackResult(true, null, DebugThreadInfo.FromThread(thread, debugger.CurrentThread), frames);
+        return new ThreadCallStackResult(true, null, DebugThreadInfo.FromThread(thread, debugger.CurrentThread), frames, ReadAwaitingMethods(stackFrames, ProcessIdOf(thread)));
     }
 
 

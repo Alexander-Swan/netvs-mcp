@@ -263,7 +263,7 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
 
     [BrokerToolMetadata(BrokerToolCategory.Read, requiresVisualStudioSession: true, CompactOutput = true)]
     [McpServerTool(Name = "debug_get_callstack", Title = "Debug Get Callstack", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Lists paused call frames with function/location, 1-based index and isCurrent. maxFrames defaults to 2; hasMore appears when frames are omitted. Use an index with debug_get_locals/debug_evaluate to inspect without changing selection, or debug_select_frame to select it. threadId targets another thread. expectedStopId/expectedGeneration atomically reject a changed pause without fallback.")]
+    [Description("Lists paused call frames with function/location, 1-based index and isCurrent. maxFrames defaults to 2; hasMore appears when frames are omitted. After an await, awaitedBy lists the methods that await the resumed one, nearest first; they are not frames. Use an index with debug_get_locals/debug_evaluate to inspect without changing selection, or debug_select_frame to select it. threadId targets another thread. expectedStopId/expectedGeneration atomically reject a changed pause without fallback.")]
     public Task<ToolResponse<CallStackResult>> DebugGetCallstack(
         string? sessionId = null,
         string? solutionName = null,
@@ -454,7 +454,8 @@ internal sealed partial class DebuggingToolService : BrokerToolServiceBase
         if (state.Mode != "dbgBreakMode" || state.Outcome is "pending" or "timedOut" or "unknown") return state;
         var request = new DebugFrameInspectionRequest
         {
-            ExpectedStopId = state.StopId, ExpectedGeneration = state.Generation, CallStack = new CallStackRequest { MaxFrames = 1 }
+            ExpectedStopId = state.StopId, ExpectedGeneration = state.Generation,
+            CallStack = new CallStackRequest { MaxFrames = 1, OmitAwaitingMethods = true }
         };
         var stopwatch = Stopwatch.StartNew();
         while (true)

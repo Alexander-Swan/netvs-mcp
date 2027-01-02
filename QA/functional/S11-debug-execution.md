@@ -964,14 +964,14 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 | Type | positive |
 | Endpoint | /mcp |
 | Fixture | FX-CONTRACTS |
-| Tools | `breakpoint_set`, `build_solution`, `debug_continue`, `debug_evaluate`, `debug_exception`, `debug_get_callstack`, `debug_start`, `debug_step`, `debug_wait_for_break`, `document_write`, `exception_settings_set` |
+| Tools | `breakpoint_set`, `build_solution`, `debug_continue`, `debug_evaluate`, `debug_exception`, `debug_get_callstack`, `debug_get_threads`, `debug_start`, `debug_step`, `debug_wait_for_break`, `document_write`, `exception_settings_set`, `thread_get_callstack` |
 | Execution | auto |
 | C# test | [S11_Debugger/AsyncContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S11_Debugger/AsyncContractTests.cs) |
 
 **Procedure**
 
-1. Stop at a statement that awaits a method, and step over it.
-2. Continue to a breakpoint after the `await` in the awaited method, and read the call stack.
+1. Stop at a statement that awaits a method, read the call stack, and step over the statement.
+2. Continue to a breakpoint after the `await` in a method that a second method awaits, which `Main` awaits. Read the call stack with both tools.
 3. Stop on an exception that an awaited method throws after its own `await`, then continue to the last statement.
 
-**Expected result**: The step ends at the next statement, with the result of the task. The call stack shows the method and that it goes on after an `await`; it does not name the awaiting method. The exception has its own message and line, and the program catches it.
+**Expected result**: The step ends at the next statement, with the result of the task. The call stack shows the method and that it goes on after an `await`. `awaitedBy` lists the two awaiting methods, nearest first, each at its `await`; before the first `await` it is absent. The exception has its own message and line, and the program catches it.

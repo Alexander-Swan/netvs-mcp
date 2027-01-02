@@ -6,6 +6,8 @@ Inspect in `dbgBreakMode`. Step or move the breakpoint to where values are live;
 
 Get thread IDs from `debug_get_threads` and 1-based frame indices from `thread_get_callstack`/`debug_get_callstack`. Stacks default to two frames; use `maxFrames`/`hasMore` for deeper callers. Updated frames expose `index`/`isCurrent`.
 
+A method that goes on after an `await` runs without its callers on the stack. `awaitedBy` then lists the methods that await it, nearest first, each at its `await`. They are not frames: no `stackFrame` index, no locals. It is absent when nothing awaits the method or the debugger cannot tell.
+
 | Arguments | Inspection target |
 | --- | --- |
 | Neither `threadId` nor `stackFrame` | Selected frame, which need not be frame 1 |
