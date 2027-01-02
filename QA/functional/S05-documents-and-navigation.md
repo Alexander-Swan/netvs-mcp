@@ -28,6 +28,7 @@ Open/read/list, outline, symbols, definitions, references, call hierarchy, searc
 | [S05-C007](#s05-c007--document-symbols-each-has-a-name-a-kind-and-a-full-path) | Document symbols: each has a name, a kind and a full path | P2 | positive | FX-CONSOLE |
 | [S05-C008](#s05-c008--documents-an-open-document-shows-what-another-program-saved) | Documents: an open document shows what another program saved | P0 | positive | FX-CONTRACTS |
 | [S05-C009](#s05-c009--documents-unsaved-changes-outlive-a-change-by-another-program) | Documents: unsaved changes outlive a change by another program | P0 | positive | FX-CONTRACTS |
+| [S05-C010](#s05-c010--documents-both-searches-obey-their-options) | Documents: both searches obey their options | P1 | positive | FX-CONTRACTS |
 
 ### S05-001 — Open, list, activate, read and close a document
 
@@ -511,3 +512,24 @@ Open/read/list, outline, symbols, definitions, references, call hierarchy, searc
 2. Write another text to its file from outside Visual Studio, and read the document.
 
 **Expected result**: The document still has the unsaved text, and the file has the text of the other program. No dialog blocks the calls.
+
+### S05-C010 — Documents: both searches obey their options
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `editor_find`, `find_in_files` |
+| Execution | auto |
+| C# test | [S05_Navigation/SearchOptionContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S05_Navigation/SearchOptionContractTests.cs) |
+
+**Procedure**
+
+1. Write a file with one word in several spellings.
+2. Search it with `editor_find` and `find_in_files`, with `matchCase`, `wholeWord` and `useRegex`, alone and together.
+3. Search with `maxResults` 2, and with `contextLines` 1.
+
+**Expected result**: Both tools find the same, expected lines. A limited search returns two matches and reports that it left some out. With context, a match shows exactly one line on each side.
