@@ -46,6 +46,7 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 | [S12-C022](#s12-c022--expansion-the-reply-has-the-tree-of-members-its-next-offset-and-context) | Expansion: the reply has the tree of members, its next offset and context | P1 | positive | FX-CONTRACTS |
 | [S12-C023](#s12-c023--stops-a-location-has-the-column-of-the-statement) | Stops: a location has the column of the statement | P2 | positive | FX-CONTRACTS |
 | [S12-C024](#s12-c024--snapshot-an-action-is-carried-out-once-before-the-inspection) | Snapshot: an action is carried out once, before the inspection | P0 | positive | FX-CONTRACTS |
+| [S12-C025](#s12-c025--hot-reload-applies-a-change-that-another-program-saved) | Hot Reload applies a change that another program saved | P0 | positive | FX-CONSOLE |
 
 ### S12-001 — Call stack, locals and frame selection
 
@@ -1167,3 +1168,24 @@ Stack, locals, evaluation, expansion, watches, threads, modules, Hot Reload.
 3. Call it with `continue` up to the next breakpoint, then with `continue` and a short wait while the program runs on, then with `break`.
 
 **Expected result**: Every action runs exactly once, and the call stack and locals are those of the new stop. The call for an earlier pause is refused and moves nothing. The end of the wait is reported as `timedOut` and leaves the program running; `break` pauses it.
+
+### S12-C025 — Hot Reload applies a change that another program saved
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P0 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONSOLE |
+| Tools | `breakpoint_set`, `debug_continue`, `debug_evaluate`, `debug_hot_reload_apply`, `debug_start`, `debug_wait_for_break`, `startup_project_set` |
+| Execution | auto |
+| C# test | [S12_Inspection/HotReloadMethodTests.cs](../E2E/NetVsMcp.E2E.Tests/S12_Inspection/HotReloadMethodTests.cs) |
+
+**Procedure**
+
+1. Stop in a loop after a method has run twice.
+2. Change the method in its file from outside Visual Studio, and apply Hot Reload at once.
+3. Continue once.
+
+**Expected result**: The change is applied. The counter is 2 before and 8 after: the third call used the new code.
