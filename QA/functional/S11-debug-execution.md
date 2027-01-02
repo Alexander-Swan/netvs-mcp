@@ -40,6 +40,7 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 | [S11-C018](#s11-c018--restart-a-failed-build-returns-the-compiler-errors) | Restart: a failed build returns the compiler errors | P1 | negative | FX-CONTRACTS |
 | [S11-C019](#s11-c019--start-right-after-a-solution-opened) | Start right after a solution opened | P1 | positive | FX-CPP |
 | [S11-C021](#s11-c021--debugging-a-net-framework-program) | Debugging a .NET Framework program | P1 | positive | FX-CONTRACTS |
+| [S11-C022](#s11-c022--debugging-across-an-await) | Debugging across an await | P0 | positive | FX-CONTRACTS |
 
 ### S11-001 — Start, break at breakpoint, continue, stop
 
@@ -953,3 +954,24 @@ Start/stop/restart/break/continue/step/run-to, stop identity, no-debug launch.
 2. Start it. At the stop, read the locals, the version of the runtime and the modules. Step twice, then continue.
 
 **Expected result**: The program runs on .NET Framework and stops at its breakpoint. Locals, symbols, steps and the record of the tracepoint are right, and continue reports the end of the program.
+
+### S11-C022 — Debugging across an await
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P0 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `breakpoint_set`, `build_solution`, `debug_continue`, `debug_evaluate`, `debug_exception`, `debug_get_callstack`, `debug_start`, `debug_step`, `debug_wait_for_break`, `document_write`, `exception_settings_set` |
+| Execution | auto |
+| C# test | [S11_Debugger/AsyncContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S11_Debugger/AsyncContractTests.cs) |
+
+**Procedure**
+
+1. Stop at a statement that awaits a method, and step over it.
+2. Continue to a breakpoint after the `await` in the awaited method, and read the call stack.
+3. Stop on an exception that an awaited method throws after its own `await`, then continue to the last statement.
+
+**Expected result**: The step ends at the next statement, with the result of the task. The call stack shows the method and that it goes on after an `await`; it does not name the awaiting method. The exception has its own message and line, and the program catches it.
