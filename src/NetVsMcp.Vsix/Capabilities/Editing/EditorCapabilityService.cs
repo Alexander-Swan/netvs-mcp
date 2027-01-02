@@ -455,8 +455,7 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
             var document = OpenTextDocument(dte, request.Path, request.CreateIfMissing, out var textDocument);
 
             var editPoint = textDocument.StartPoint.CreateEditPoint();
-            editPoint.Delete(textDocument.EndPoint);
-            editPoint.Insert(request.Text ?? string.Empty);
+            ChangeText(document, editPoint, textDocument.EndPoint, request.Text);
 
             var saved = SaveIfRequested(document, request.SaveAfterWrite);
             return new DocumentMutationResult(
@@ -480,7 +479,7 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
         {
             var dte = await GetDteAsync() ?? throw new InvalidOperationException("Visual Studio DTE service is unavailable.");
             var document = GetDocumentForOptionalPath(dte, request.Path, openIfNeeded: false);
-            document.Save();
+            Save(document);
 
             return new DocumentMutationResult(
                 true,
@@ -508,7 +507,7 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
             RefuseIfFileChanged(document, textDocument);
             var editPoint = textDocument.StartPoint.CreateEditPoint();
             editPoint.MoveToLineAndOffset(request.Line, request.Column);
-            editPoint.Insert(request.Text ?? string.Empty);
+            ChangeText(document, editPoint, null, request.Text);
 
             var saved = SaveIfRequested(document, request.SaveAfterEdit);
             return new DocumentMutationResult(
@@ -539,8 +538,7 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
             var endPoint = textDocument.StartPoint.CreateEditPoint();
             startPoint.MoveToLineAndOffset(request.StartLine, request.StartColumn);
             endPoint.MoveToLineAndOffset(request.EndLine, request.EndColumn);
-            startPoint.Delete(endPoint);
-            startPoint.Insert(request.Text ?? string.Empty);
+            ChangeText(document, startPoint, endPoint, request.Text);
 
             var saved = SaveIfRequested(document, request.SaveAfterEdit);
             return new DocumentMutationResult(
@@ -761,24 +759,25 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
                 }
 
                 var start = textDocument.StartPoint.CreateEditPoint();
+                TextPoint? end = null;
                 switch (edit.Info.Operation)
                 {
                     case "write":
-                        start.Delete(textDocument.EndPoint);
+                        end = textDocument.EndPoint;
                         break;
                     case "insert":
                         start.MoveToLineAndOffset(preview.Line, preview.Column);
                         break;
                     case "replace":
-                        var end = textDocument.StartPoint.CreateEditPoint();
+                        var endPoint = textDocument.StartPoint.CreateEditPoint();
                         start.MoveToLineAndOffset(preview.StartLine, preview.StartColumn);
-                        end.MoveToLineAndOffset(preview.EndLine, preview.EndColumn);
-                        start.Delete(end);
+                        endPoint.MoveToLineAndOffset(preview.EndLine, preview.EndColumn);
+                        end = endPoint;
                         break;
                     default:
                         throw new InvalidOperationException("Unsupported pending edit operation.");
                 }
-                start.Insert(preview.Text ?? string.Empty);
+                ChangeText(document, start, end, preview.Text);
                 var saved = SaveIfRequested(document, request.SaveAfterApply || preview.SaveAfterEdit);
                 return new DocumentMutationResult(true, null, EditorDocumentInfo.FromDocument(document),
                     saved, preview.Text?.Length ?? 0);
@@ -1082,8 +1081,39 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
             return false;
         }
 
-        document.Save();
+        Save(document);
         return true;
+    }
+
+    /// <summary>Puts the text at the start, in place of the text up to the end if there is one.</summary>
+    private static void ChangeText(Document document, EditPoint start, TextPoint? end, string? text)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try
+        {
+            if (end is not null) start.Delete(end);
+            start.Insert(text ?? string.Empty);
+        }
+        catch (System.Runtime.InteropServices.COMException ex) when (DocumentFile.IsReadOnly(document.FullName))
+        {
+            // Visual Studio asks what to do with a read-only file. A cancelled dialog gives only an error number.
+            throw new InvalidOperationException(
+                "The file is read-only, and Visual Studio did not change the document. Make the file writable and repeat the edit.", ex);
+        }
+    }
+
+    private static void Save(Document document)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        document.Save();
+
+        // Visual Studio reports no error when its dialog about the file is cancelled.
+        if (!document.Saved)
+            throw new InvalidOperationException(
+                (DocumentFile.IsReadOnly(document.FullName)
+                    ? "The file is read-only, and Visual Studio did not save it. Make the file writable and call document_save. "
+                    : "Visual Studio did not save the file. Call document_save to try again. ")
+                + "The open document still has its unsaved changes: do not repeat an edit.");
     }
 
     private static void ValidatePosition(int line, int column)

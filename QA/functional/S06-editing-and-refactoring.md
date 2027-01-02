@@ -746,13 +746,13 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 | Type | negative |
 | Endpoint | /mcp |
 | Fixture | FX-CONTRACTS |
-| Tools | `debug_status`, `dialog_respond`, `document_close`, `document_write`, `editor_insert`, `project_add_reference`, `rename_symbol_apply` |
+| Tools | `debug_status`, `dialog_respond`, `document_close`, `document_save`, `document_write`, `editor_insert`, `editor_replace`, `project_add_reference`, `rename_symbol_apply` |
 | Execution | auto |
 | C# test | [S06_Editing/ReadOnlyFileContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S06_Editing/ReadOnlyFileContractTests.cs) |
 
 **Procedure**
 
 1. Make a file read-only on disk.
-2. Change it with `editor_insert`, `document_write`, `rename_symbol_apply` and `project_add_reference`. Cancel the dialog of Visual Studio if the reply reports one.
+2. Change it with `editor_insert`, `editor_replace`, `document_write`, `rename_symbol_apply` and `project_add_reference`. Save a change made before the file was read-only with `document_save`. Cancel the dialog of Visual Studio if the reply reports one.
 
-**Expected result**: No change reports success in the end, and the file keeps its text. The session accepts the next call.
+**Expected result**: No call reports success in the end, and the file keeps its text. The editor tools and `document_save` say that the file is read-only. The session accepts the next call.

@@ -8,8 +8,8 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
 {
     [QaCase("S06-C018", "Edits: a read-only file is not changed when its dialog is cancelled", Priority.P1,
         Fixture.Contracts,
-        Tools = "debug_status dialog_respond document_close document_write editor_insert project_add_reference "
-            + "rename_symbol_apply")]
+        Tools = "debug_status dialog_respond document_close document_save document_write editor_insert "
+            + "editor_replace project_add_reference rename_symbol_apply")]
     public Task AReadOnlyFileIsNotChangedWhenItsDialogIsCancelled() => Contract(async test =>
     {
         RequireEnglish(test);
@@ -18,7 +18,9 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
         var attempts = new (string File, ToolCall Change)[]
         {
             (Scratch, new EditorInsert(Scratch, 1, 1, "// edit\r\n", saveAfterEdit: true)),
+            (Scratch, new EditorReplace(Scratch, 1, 1, 1, 2, "x", saveAfterEdit: true)),
             (Scratch, new DocumentWrite(Scratch, "class Other {}\r\n", saveAfterWrite: true)),
+            (Scratch, new DocumentSave(Scratch)),
             (Scratch, new RenameSymbolApply(Scratch, 1, 7, "Renamed")),
             (Project, new ProjectAddReference("NoSymbolsFixture", "System.Xml", "assembly")),
         };
@@ -31,11 +33,17 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
             await test.Ok(new DocumentClose(Scratch, "Save"));
             var path = test.PathOf(file);
             var before = await SharedFile.ReadAllTextAsync(path);
+
+            if (change is DocumentSave)
+            {
+                await test.Ok(new EditorInsert(Scratch, 1, 1, "// unsaved\r\n"));
+            }
+
             File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
 
             try
             {
-                var success = await SucceedsWithCancelAsync(test, change);
+                var (success, message) = await CancelAsync(test, change);
 
                 if (await SharedFile.ReadAllTextAsync(path) != before)
                 {
@@ -45,6 +53,13 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
                 if (success)
                 {
                     wrong.Add($"{change.Tool} reports success.");
+                }
+
+                // Only these tools know that the file is the reason. The others pass on what Visual Studio reports.
+                if (change is EditorInsert or EditorReplace or DocumentWrite or DocumentSave
+                    && !message.Contains("is read-only"))
+                {
+                    wrong.Add($"{change.Tool} does not say that the file is read-only: {message}");
                 }
             }
             finally
@@ -57,14 +72,14 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
         test.Check(wrong.Count == 0, string.Join(" ", wrong));
     });
 
-    /// <summary>Makes the change and cancels every dialog it opens. Returns whether it then succeeds.</summary>
-    private static async Task<bool> SucceedsWithCancelAsync(ContractSteps test, ToolCall change)
+    /// <summary>Makes the change and cancels every dialog it opens. Returns how it then ends.</summary>
+    private static async Task<(bool Success, string Message)> CancelAsync(ContractSteps test, ToolCall change)
     {
         var reply = await test.Try(change);
 
         if (reply.ErrorCode != "dialog_blocked")
         {
-            return reply.Succeeded;
+            return (reply.Succeeded, Json.Write(reply.Json));
         }
 
         var operationId = reply.Json.Get("metadata").RequiredText("operationId");
@@ -87,6 +102,6 @@ public sealed class ReadOnlyFileContractTests(RunFixture fixture) : QaSuite(fixt
             },
             seconds: 30);
 
-        return operation.GetString("status") == "completed";
+        return (operation.GetString("status") == "completed", Json.Write(operation));
     }
 }

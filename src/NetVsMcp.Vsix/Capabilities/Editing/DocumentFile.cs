@@ -24,6 +24,8 @@ internal static class DocumentFile
         return Convert.ToBase64String(hash.ComputeHash(file));
     }
 
+    internal static bool IsReadOnly(string path) => File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0;
+
     /// <summary>Loads the file again. Only for a document without unsaved changes, which this would discard.</summary>
     internal static void Reload(string path)
     {
