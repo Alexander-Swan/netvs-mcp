@@ -33,6 +33,7 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 | [S06-C014](#s06-c014--code-actions-a-change-to-a-closed-file-can-be-reverted) | Code actions: a change to a closed file can be reverted | P0 | positive | FX-CONTRACTS |
 | [S06-C015](#s06-c015--selection-without-an-open-document-the-error-says-so) | Selection: without an open document the error says so | P2 | negative | FX-CONTRACTS |
 | [S06-C016](#s06-c016--safeedits-a-change-by-another-program-to-an-open-file-refuses-the-approval) | SafeEdits: a change by another program to an open file refuses the approval | P0 | negative | FX-CONTRACTS |
+| [S06-C017](#s06-c017--direct-edits-a-change-by-another-program-to-an-open-file-is-not-overwritten) | Direct edits: a change by another program to an open file is not overwritten | P0 | negative | FX-CONTRACTS |
 
 ### S06-001 — Direct write, insert, replace, save
 
@@ -713,3 +714,24 @@ Direct edits, safe-edit previews/approval, rename, code actions, formatting.
 3. Preview and approve another edit right away.
 
 **Expected result**: The approval is refused because the document changed. The edit stays pending, and the file keeps the text of the other program. The second edit is applied to that text.
+
+### S06-C017 — Direct edits: a change by another program to an open file is not overwritten
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P0 |
+| Type | negative |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `document_open`, `document_read`, `editor_insert`, `editor_replace` |
+| Execution | auto |
+| C# test | [S06_Editing/DirectEditConflictTests.cs](../E2E/NetVsMcp.E2E.Tests/S06_Editing/DirectEditConflictTests.cs) |
+
+**Procedure**
+
+1. Open a document without unsaved changes.
+2. Write another text to its file from outside Visual Studio, and call `editor_insert` at once, with saving. Read the document, and repeat the call.
+3. Do the same with `editor_replace`.
+
+**Expected result**: The first call is refused because the file changed on disk, and the file keeps the text of the other program. The document then shows that text, and the repeated call edits it.

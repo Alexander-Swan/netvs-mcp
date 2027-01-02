@@ -10,3 +10,5 @@ document_save({ "path": "Project/File.cs", "sessionId": "..." })
 ```
 
 `saveAfterEdit` and `saveAfterWrite` default to `false`; otherwise edits may remain unsaved in the editor.
+
+`editor_insert` and `editor_replace` refuse an edit when another program changed the file of an open document without unsaved changes. Nothing is applied, and the document then shows the new text: read it and repeat the edit with positions in that text.

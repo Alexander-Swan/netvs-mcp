@@ -505,6 +505,7 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
 
             var dte = await GetDteAsync() ?? throw new InvalidOperationException("Visual Studio DTE service is unavailable.");
             var document = OpenTextDocument(dte, request.Path, createIfMissing: false, out var textDocument);
+            RefuseIfFileChanged(document, textDocument);
             var editPoint = textDocument.StartPoint.CreateEditPoint();
             editPoint.MoveToLineAndOffset(request.Line, request.Column);
             editPoint.Insert(request.Text ?? string.Empty);
@@ -533,6 +534,7 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
 
             var dte = await GetDteAsync() ?? throw new InvalidOperationException("Visual Studio DTE service is unavailable.");
             var document = OpenTextDocument(dte, request.Path, createIfMissing: false, out var textDocument);
+            RefuseIfFileChanged(document, textDocument);
             var startPoint = textDocument.StartPoint.CreateEditPoint();
             var endPoint = textDocument.StartPoint.CreateEditPoint();
             startPoint.MoveToLineAndOffset(request.StartLine, request.StartColumn);
@@ -1325,6 +1327,25 @@ internal sealed class EditorCapabilityService : IEditorCapabilityService
         return File.Exists(path)
             ? new EditDocumentSnapshot(true, File.ReadAllText(path), DocumentFile.Hash(path))
             : new EditDocumentSnapshot(false, string.Empty);
+    }
+
+    /// <summary>
+    /// Refuses a direct edit when another program changed the file: saving would overwrite that change, and the position
+    /// of the edit belongs to the old text. Shows the new text, so that the caller can read it and edit again.
+    /// </summary>
+    private static void RefuseIfFileChanged(Document document, TextDocument textDocument)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (!document.Saved || DocumentFile.Matches(document.FullName) != false)
+            return;
+
+        var before = textDocument.StartPoint.CreateEditPoint().GetText(textDocument.EndPoint);
+        DocumentFile.Reload(document.FullName);
+        var after = textDocument.StartPoint.CreateEditPoint().GetText(textDocument.EndPoint);
+        if (!string.Equals(before, after, StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                "The file changed on disk since Visual Studio loaded it. No changes were applied. "
+                + "The document now shows the new text: read it and repeat the edit with positions in that text.");
     }
 
     private static EditDocumentSnapshot SnapshotOf(Document document, TextDocument textDocument, string path)
