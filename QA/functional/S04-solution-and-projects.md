@@ -28,6 +28,7 @@ Open/close, overview, project files, references, startup project, configuration.
 | [S04-C011](#s04-c011--projects-a-file-outside-every-project-adds-none) | Projects: a file outside every project adds none | P2 | positive | FX-FULL |
 | [S04-C012](#s04-c012--references-removing-one-keeps-those-whose-names-start-with-it) | References: removing one keeps those whose names start with it | P1 | positive | FX-CONTRACTS |
 | [S04-C013](#s04-c013--files-adding-a-file-twice-is-refused-without-a-dialog) | Files: adding a file twice is refused without a dialog | P1 | negative | FX-FULL |
+| [S04-C014](#s04-c014--solutions-a-sln-file-and-a-solution-filter-are-opened-and-built) | Solutions: a .sln file and a solution filter are opened and built | P1 | positive | FX-CONTRACTS |
 
 ### S04-001 — Solution info, overview and project list
 
@@ -517,3 +518,23 @@ Open/close, overview, project files, references, startup project, configuration.
 2. Add the same file again.
 
 **Expected result**: The second call is refused as an invalid request that says the file is already in the project. No dialog opens.
+
+### S04-C014 — Solutions: a .sln file and a solution filter are opened and built
+
+| Field | Value |
+|---|---|
+| Area | Functional |
+| Priority | P1 |
+| Type | positive |
+| Endpoint | /mcp |
+| Fixture | FX-CONTRACTS |
+| Tools | `build_solution`, `find_in_files`, `project_list`, `solution_info`, `solution_open` |
+| Execution | auto |
+| C# test | [S04_Projects/SolutionFormatContractTests.cs](../E2E/NetVsMcp.E2E.Tests/S04_Projects/SolutionFormatContractTests.cs) |
+
+**Procedure**
+
+1. Open a `.slnf` file that names one of the two projects of a `.sln` file. List the projects, search the solution and build it.
+2. Do the same with the `.sln` file.
+
+**Expected result**: With the filter, the other project is listed as not loaded, and it is neither searched nor built. With the `.sln` file, both projects are.
